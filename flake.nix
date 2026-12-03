@@ -673,6 +673,18 @@
             pkgs.wasm-bindgen-cli
             pkgs.lld
           ];
+        } // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
+          # The Bevy examples and visual-parity's Bevy capture dlopen X11 and
+          # Vulkan at runtime; outside NixOS's /run/opengl-driver they are not
+          # on the loader path otherwise.
+          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (with pkgs; [
+            libx11
+            libxcursor
+            libxi
+            libxrandr
+            libxkbcommon
+            vulkan-loader
+          ]) + ":/run/opengl-driver/lib";
         });
       });
     in

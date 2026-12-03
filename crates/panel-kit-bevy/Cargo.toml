@@ -25,6 +25,13 @@ bevy = { version = "0.16", default-features = false, features = ["std", "multi_t
 # Glyph coverage when choosing the theme font; already in Bevy's text stack.
 ttf-parser = "0.21"
 
+# winit needs a windowing backend on Linux and the BSDs; macOS and Windows have
+# theirs built in. X11 is loaded at runtime (dlopen), so it adds no build-time
+# system dependency; Wayland sessions run it through XWayland. (Bevy's
+# `wayland` feature would need pkg-config and libwayland at build time.)
+[target.'cfg(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))'.dependencies]
+bevy = { version = "0.16", default-features = false, features = ["x11"] }
+
 [dev-dependencies]
 # The PanelKind test enum needs the trait's serde bounds; the binding itself
 # does not (it accepts PanelKey, which carries no serde bound).
