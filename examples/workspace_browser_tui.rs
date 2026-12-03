@@ -31,7 +31,7 @@ mod browser {
         use panel_kit_core::badge::BadgeSpec;
         use panel_kit_core::{Mode, SpecPanelId, SurfaceProfile};
         use panel_kit_core::widgets::graph::{GraphModel, GraphView};
-        use panel_kit_tui::charts::{boxplot, flame, funnel, gauges, histogram, time_series};
+        use panel_kit_tui::charts::{boxplot, flame, forest, funnel, gauges, histogram, time_series};
         use panel_kit_tui::forms::FormHost;
         use panel_kit_tui::graph::graph;
         use panel_kit_tui::scroll::{self, PanelScroll};
@@ -43,7 +43,7 @@ mod browser {
         use ratatui::widgets::Paragraph;
 
         use crate::workspace_canary::{
-            capacity_items, dataset_funnel, node_rows, node_table_state, Metrics,
+            adapter_estimates, capacity_items, dataset_funnel, node_rows, node_table_state, Metrics,
         };
 
         /// Borrowed drawing inputs shared by the browser-hosted panel body painters.
@@ -101,6 +101,7 @@ mod browser {
                     &context.theme,
                     &panel_kit_core::widgets::funnel::Funnel::new(&dataset_funnel()),
                 ),
+                "Estimates" => forest(frame, rect, &context.theme, &adapter_estimates().view(), "pass@1"),
                 "Nodes" => draw_nodes_body(frame, rect, key, context),
                 "Notes" => draw_notes_body(frame, rect, key, context),
                 "Theme" => draw_theme_body(frame, rect, context),

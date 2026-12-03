@@ -25,6 +25,7 @@ use panel_kit_core::widgets::charts::{
 use panel_kit_core::widgets::data_table::ColumnKind;
 use panel_kit_core::widgets::forms::{FormModel, FormState};
 use panel_kit_core::widgets::graph::{GraphLayout, GraphModel, GraphView};
+use panel_kit_core::widgets::forest::ForestModel;
 use panel_kit_core::widgets::funnel::{Funnel, FunnelStage};
 use panel_kit_core::widgets::histogram::HistogramModel;
 use panel_kit_core::widgets::meter::MeterModel;
@@ -298,6 +299,10 @@ fn render_content(
             DataSource::Inline { value } => paint_funnel(value),
             DataSource::Binding { id } => binding(id, content),
         },
+        ContentSpec::Forest { source, unit } => match source {
+            DataSource::Inline { value } => paint_forest(value, unit),
+            DataSource::Binding { id } => binding(id, content),
+        },
         ContentSpec::Meter { source } => match source {
             DataSource::Inline { value } => paint_meter(value),
             DataSource::Binding { id } => binding(id, content),
@@ -338,6 +343,7 @@ pub fn canary_content(id: &str, content: &ContentSpec) -> Element {
         ContentSpec::Boxplot { .. } => paint_boxplot(&bound_boxplot(id)),
         ContentSpec::Histogram { unit, .. } => paint_histogram(&bound_histogram(id), unit),
         ContentSpec::Funnel { .. } => paint_funnel(&bound_funnel(id)),
+        ContentSpec::Forest { unit, .. } => paint_forest(&bound_forest(id), unit),
         ContentSpec::Meter { .. } => paint_meter(&bound_meter(id)),
         ContentSpec::Status { .. } => paint_status(&bound_status(id)),
         ContentSpec::Spinner { .. } => paint_spinner(bound_spinner_label(id)),
@@ -506,6 +512,11 @@ fn paint_histogram(model: &HistogramModel, unit: &str) -> Element {
 fn paint_funnel(stages: &[FunnelStage]) -> Element {
     let funnel = Funnel::new(stages);
     crate::widgets::content_view(ContentView::Funnel(&funnel), 0, noop_badge_action())
+}
+
+fn paint_forest(model: &ForestModel, unit: &str) -> Element {
+    let forest = model.view();
+    crate::widgets::content_view(ContentView::Forest { forest: &forest, unit }, 0, noop_badge_action())
 }
 
 fn paint_meter(meter: &MeterModel) -> Element {
@@ -729,6 +740,14 @@ fn bound_funnel(id: &str) -> Vec<FunnelStage> {
         return fixtures::dataset_funnel();
     }
     Vec::new()
+}
+
+/// The Estimates panel's model; an unregistered id paints the empty note.
+fn bound_forest(id: &str) -> ForestModel {
+    if id == "canary.estimates" {
+        return fixtures::adapter_estimates();
+    }
+    ForestModel::default()
 }
 
 fn bound_meter(_id: &str) -> MeterModel {

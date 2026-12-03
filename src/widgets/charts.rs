@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use panel_kit_core::badge::Rgb;
 use panel_kit_core::widgets::charts::{BoxItemView, FlameSpanModel, GaugeModel, SeriesView};
+use panel_kit_core::widgets::forest::Forest;
 use panel_kit_core::widgets::funnel::Funnel;
 use panel_kit_core::widgets::histogram::Histogram;
 
@@ -341,6 +342,64 @@ pub fn histogram(histogram: &Histogram, unit: &str) -> Element {
 /// is empty or a stage grew.
 pub fn funnel(funnel: &Funnel) -> Element {
     captioned_gauges("pk-funnel", &funnel.caption(), &funnel.gauges(), funnel.note())
+}
+
+/// Paint a forest plot: caption, one row per estimate (label beside a shared
+/// axis track holding the reference line, the interval bar, and the point,
+/// with the value and verdict under it), and a note when nothing plots.
+/// Every mark is placed at a core-computed fraction of the track.
+pub fn forest(forest: &Forest, unit: &str) -> Element {
+    let caption = forest.caption(unit);
+    let reference = forest.reference_frac.map(|r| format!("left:{:.3}%;", r * 100.0));
+    let rows: Vec<ForestPaint> = forest
+        .rows
+        .iter()
+        .map(|row| ForestPaint {
+            label: row.estimate.label.clone(),
+            ci: format!(
+                "left:{:.3}%;width:{:.3}%;",
+                row.lo_frac * 100.0,
+                (row.hi_frac - row.lo_frac) * 100.0
+            ),
+            point: format!("left:{:.3}%;", row.mean_frac * 100.0),
+            detail: row.detail(),
+            aria: format!("{}: {}", row.estimate.label, row.detail()),
+        })
+        .collect();
+    rsx! {
+        figure { class: "pk-widget pk-chart pk-forest",
+            figcaption { "{caption}" }
+            if !rows.is_empty() {
+                ol { class: "pk-forest-rows", role: "list",
+                    for ForestPaint { label, ci, point, detail, aria } in rows.iter() {
+                        li { class: "pk-forest-row",
+                            span { class: "pk-forest-label", "{label}" }
+                            span { class: "pk-forest-track", role: "img", aria_label: "{aria}",
+                                if let Some(reference) = &reference {
+                                    span { class: "pk-forest-ref", aria_hidden: "true", style: "{reference}" }
+                                }
+                                span { class: "pk-forest-ci", aria_hidden: "true", style: "{ci}" }
+                                span { class: "pk-forest-point", aria_hidden: "true", style: "{point}" }
+                            }
+                            span { class: "pk-forest-detail", aria_hidden: "true", "{detail}" }
+                        }
+                    }
+                }
+            }
+            if let Some(note) = forest.note() {
+                p { class: "pk-chart-note", "{note}" }
+            }
+        }
+    }
+}
+
+/// One forest row's precomputed paint: text and inline mark positions.
+struct ForestPaint {
+    label: String,
+    ci: String,
+    point: String,
+    detail: String,
+    aria: String,
 }
 
 /// The shape histogram and funnel share: a `.pk-chart` figure with a

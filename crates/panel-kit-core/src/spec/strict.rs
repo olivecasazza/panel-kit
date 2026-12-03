@@ -372,6 +372,12 @@ fn walk_content(value: &serde_json::Value, pointer: &str, errors: &mut ErrorSink
                 );
             }
         }
+        "forest" => {
+            check_fields(object, pointer, CONTENT_TIME_SERIES_FIELDS, errors);
+            if let Some(source) = object.get("source") {
+                walk_data_source(source, &join(pointer, "source"), errors, walk_forest_model);
+            }
+        }
         "meter" => {
             check_fields(object, pointer, CONTENT_SOURCE_FIELDS, errors);
             if let Some(source) = object.get("source") {
@@ -802,6 +808,23 @@ fn walk_funnel_stage(value: &serde_json::Value, pointer: &str, errors: &mut Erro
     check_fields(object, pointer, FUNNEL_STAGE_FIELDS, errors);
 }
 
+fn walk_forest_model(value: &serde_json::Value, pointer: &str, errors: &mut ErrorSink) {
+    let Some(object) = object_at(value, pointer, errors) else {
+        return;
+    };
+    check_fields(object, pointer, FOREST_MODEL_FIELDS, errors);
+    if let Some(estimates) = object.get("estimates") {
+        walk_array_items(estimates, &join(pointer, "estimates"), errors, walk_estimate);
+    }
+}
+
+fn walk_estimate(value: &serde_json::Value, pointer: &str, errors: &mut ErrorSink) {
+    let Some(object) = object_at(value, pointer, errors) else {
+        return;
+    };
+    check_fields(object, pointer, ESTIMATE_FIELDS, errors);
+}
+
 fn walk_meter_model(value: &serde_json::Value, pointer: &str, errors: &mut ErrorSink) {
     let Some(object) = object_at(value, pointer, errors) else {
         return;
@@ -1176,6 +1199,8 @@ const FLAME_SPAN_MODEL_FIELDS: &[&str] = &["label", "depth", "value", "color"];
 const BOX_ITEM_MODEL_FIELDS: &[&str] = &["label", "samples", "color"];
 const HISTOGRAM_MODEL_FIELDS: &[&str] = &["samples", "bins"];
 const FUNNEL_STAGE_FIELDS: &[&str] = &["label", "count"];
+const FOREST_MODEL_FIELDS: &[&str] = &["estimates", "reference"];
+const ESTIMATE_FIELDS: &[&str] = &["label", "mean", "lo", "hi", "n"];
 const METER_MODEL_FIELDS: &[&str] = &["label", "ratio", "text", "color"];
 const STATUS_MODEL_FIELDS: &[&str] = &["label", "state", "color"];
 const FORM_MODEL_FIELDS: &[&str] = &["fields"];

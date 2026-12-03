@@ -284,3 +284,50 @@ fn every_track_in_a_stack_has_the_same_length(#[case] texts: Vec<&str>, #[case] 
     let html = dioxus_ssr::render_element(rsx! { GaugeColumnProbe { texts } });
     assert_eq!(html.matches(&format!("min-width:{ch}ch;")).count(), rows, "{html}");
 }
+
+#[component]
+fn ForestProbe(estimates: Vec<(String, f64, f64, f64, u32)>, reference: Option<f64>) -> Element {
+    use panel_kit_core::widgets::forest::{Estimate, ForestModel};
+    let model = ForestModel {
+        estimates: estimates
+            .into_iter()
+            .map(|(label, mean, lo, hi, n)| Estimate { label, mean, lo, hi, n })
+            .collect(),
+        reference,
+    };
+    let forest = model.view();
+    content_view(ContentView::Forest { forest: &forest, unit: "pass@1" }, 0, noop_action())
+}
+
+type ForestRowCase = (&'static str, f64, f64, f64, u32);
+
+#[rstest::rstest]
+#[case::marks_at_core_fractions(
+    vec![("base", 1.0, 0.0, 2.0, 5), ("lora", 3.0, 2.5, 4.0, 5)], Some(1.0), 2,
+    &["left:0.000%;width:50.000%;", "left:25.000%;", "left:62.500%;width:37.500%;", "left:75.000%;", "pk-forest-ref", "above 1.0"],
+    &["pk-chart-note"]
+)]
+#[case::no_reference_no_line(vec![("a", 1.0, 0.0, 2.0, 5)], None, 1, &["1.000 [0.000, 2.000] n=5"], &["pk-forest-ref", "above", "overlaps"])]
+#[case::empty_says_why(vec![], None, 0, &["no estimates", "Estimates (pass@1)"], &["pk-forest-rows"])]
+#[case::single_sample_is_flagged(vec![("one", 2.0, 2.0, 2.0, 1)], Some(0.0), 1, &["no spread (n=1)"], &["above"])]
+#[case::label_is_escaped(vec![("<b>", 1.0, 0.0, 2.0, 5)], None, 1, &[r#"<span class="pk-forest-label">&lt;b&gt;</span>"#], &["<b></b>", "><b>"])]
+fn forest_places_marks_and_names_the_verdict(
+    #[case] rows: Vec<ForestRowCase>,
+    #[case] reference: Option<f64>,
+    #[case] plotted: usize,
+    #[case] present: &[&str],
+    #[case] absent: &[&str],
+) {
+    let estimates = rows
+        .into_iter()
+        .map(|(label, mean, lo, hi, n)| (label.to_owned(), mean, lo, hi, n))
+        .collect();
+    let html = dioxus_ssr::render_element(rsx! { ForestProbe { estimates, reference } });
+    assert_eq!(html.matches("pk-forest-row\"").count(), plotted, "{html}");
+    for needle in present {
+        assert!(html.contains(needle), "missing {needle:?}: {html}");
+    }
+    for needle in absent {
+        assert!(!html.contains(needle), "unexpected {needle:?}: {html}");
+    }
+}

@@ -13,8 +13,8 @@ use std::time::Duration;
 use bevy::prelude::*;
 use panel_kit_bevy::widgets::forms::{self, Form};
 use panel_kit_bevy::widgets::{
-    self, boxplot, content, flamegraph, gauges, graph, histogram, scroll, spinner, styled_text,
-    time_series,
+    self, boxplot, content, flamegraph, forest, gauges, graph, histogram, scroll, spinner,
+    styled_text, time_series,
     TextStyle,
 };
 use panel_kit_bevy::BevyTheme;
@@ -124,6 +124,13 @@ pub fn paint(
             theme,
             &panel_kit_core::widgets::funnel::Funnel::new(&dataset_funnel()),
         ),
+        "canary.estimates" => {
+            let unit = match content_spec {
+                ContentSpec::Forest { unit, .. } => unit.as_str(),
+                _ => "",
+            };
+            forest::spawn(parent, theme, &adapter_estimates().view(), unit);
+        }
         "canary.theme" => theme_panel(parent, theme, data),
         "canary.inputs" => {
             forms::spawn(parent, theme, data.inputs.clone());

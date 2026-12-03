@@ -15,6 +15,7 @@ pub mod dropdown;
 pub mod flamegraph;
 pub mod forms;
 pub mod gauges;
+pub mod forest;
 pub mod graph;
 pub mod histogram;
 mod raster;

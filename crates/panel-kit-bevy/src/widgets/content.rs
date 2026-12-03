@@ -64,6 +64,10 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, content: &Con
             ),
             DataSource::Binding { id } => binding_placeholder(parent, theme, id),
         },
+        ContentSpec::Forest { source, unit } => match source {
+            DataSource::Inline { value } => super::forest::spawn(parent, theme, &value.view(), unit),
+            DataSource::Binding { id } => binding_placeholder(parent, theme, id),
+        },
         ContentSpec::Meter { source } => match source {
             DataSource::Inline { value } => super::meter(parent, theme, value),
             DataSource::Binding { id } => binding_placeholder(parent, theme, id),

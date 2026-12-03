@@ -177,6 +177,9 @@ let
     else if kind == "funnel" then
       let content = allowed pointer [ "kind" "source" ] input; in
       { inherit kind; source = normalizeDataSource (join pointer "source") normalizeFunnel (require pointer content "source"); }
+    else if kind == "forest" then
+      let content = allowed pointer [ "kind" "source" "unit" ] input; in
+      { inherit kind; source = normalizeDataSource (join pointer "source") normalizeForest (require pointer content "source"); unit = require pointer content "unit"; }
     else if kind == "meter" then
       let content = allowed pointer [ "kind" "source" ] input; in
       { inherit kind; source = normalizeDataSource (join pointer "source") normalizeMeter (require pointer content "source"); }
@@ -295,6 +298,9 @@ let
     let input = allowed pointer [ "samples" "bins" ] value; in
     { samples = require pointer input "samples"; } // lib.optionalAttrs (input ? bins) { inherit (input) bins; };
   normalizeFunnel = _pointer: value: value;
+  normalizeForest = pointer: value:
+    let input = allowed pointer [ "estimates" "reference" ] value; in
+    { estimates = require pointer input "estimates"; } // lib.optionalAttrs (input ? reference) { inherit (input) reference; };
   normalizeFlameList = _pointer: value: value;
   normalizeBoxList = _pointer: value: value;
   normalizeMeter = _pointer: value: value;

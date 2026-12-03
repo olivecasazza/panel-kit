@@ -148,6 +148,10 @@ mkWorkspaceSpec {
     (panel "Funnel" "Funnel" "funnel"
       (window 161.0 0.0 29.0 12.0 13 1 3)
       { kind = "funnel"; source = bindingSource "canary.funnel"; })
+
+    (panel "Estimates" "Estimates" "estimates"
+      (window 161.0 13.0 29.0 15.0 14 1 3)
+      { kind = "forest"; source = bindingSource "canary.estimates"; unit = "pass@1"; })
   ];
 
   # Satisfied on every backend: it requires no capability, so each paints the
