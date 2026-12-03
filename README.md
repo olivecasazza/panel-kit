@@ -339,7 +339,7 @@ explain:
 nix develop -c cargo run -p visual-parity -- check   # exit 0 = parity holds
 ```
 
-It renders the Bevy workspace example offscreen (1800×900 logical, scale 2,
+It renders the Bevy workspace example offscreen (2160×900 logical, scale 2,
 authored layout, no saved layout read or written), builds the Dioxus
 workspace example to wasm, serves it on a loopback port, and captures it in
 headless Chrome at the same size with `prefers-reduced-motion: reduce`, so

@@ -299,6 +299,8 @@ pub enum ContentKind {
     Boxplot,
     /// Histogram.
     Histogram,
+    /// Funnel.
+    Funnel,
     /// Meter.
     Meter,
     /// Status.
@@ -558,6 +560,7 @@ impl ContentSpec {
             Self::Flamegraph { source } => source.binding_id(),
             Self::Boxplot { source } => source.binding_id(),
             Self::Histogram { source, .. } => source.binding_id(),
+            Self::Funnel { source } => source.binding_id(),
             Self::Meter { source } => source.binding_id(),
             Self::Status { source } => source.binding_id(),
             Self::Spinner { label } => label.binding_id(),
@@ -596,6 +599,7 @@ impl ContentKind {
             ContentSpec::Gauges { .. } => Self::Gauges,
             ContentSpec::Flamegraph { .. } => Self::Flamegraph,
             ContentSpec::Histogram { .. } => Self::Histogram,
+            ContentSpec::Funnel { .. } => Self::Funnel,
             ContentSpec::Boxplot { .. } => Self::Boxplot,
             ContentSpec::Meter { .. } => Self::Meter,
             ContentSpec::Status { .. } => Self::Status,
@@ -1054,6 +1058,9 @@ mod tests {
             "histogram" => {
                 json!({ "kind": "histogram", "source": { "source": "inline", "value": { "samples": [1.0, 2.0, 3.0], "bins": 2 } }, "unit": "ms" })
             }
+            "funnel" => {
+                json!({ "kind": "funnel", "source": { "source": "inline", "value": [{ "label": "generated", "count": 10 }, { "label": "kept", "count": 6 }] } })
+            }
             "meter" => {
                 json!({ "kind": "meter", "source": { "source": "inline", "value": { "label": "memory", "ratio": 0.5, "text": "50%", "color": null } } })
             }
@@ -1118,6 +1125,7 @@ mod tests {
             "flamegraph",
             "boxplot",
             "histogram",
+            "funnel",
             "meter",
             "status",
             "spinner",

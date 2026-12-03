@@ -17,8 +17,8 @@ use tungstenite::stream::MaybeTlsStream;
 use tungstenite::{Message, WebSocket};
 
 /// Logical capture size and device scale, shared by both backends. The
-/// canary's 160x52-cell viewport maps onto it at 11.25 px per column.
-pub const VIEWPORT: (u32, u32) = (1800, 900);
+/// canary's 192x52-cell viewport maps onto it at 11.25 px per column.
+pub const VIEWPORT: (u32, u32) = (2160, 900);
 pub const DEVICE_SCALE: u32 = 2;
 
 const DUMP_JS: &str = include_str!("dump.js");

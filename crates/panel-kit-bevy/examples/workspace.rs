@@ -12,7 +12,7 @@
 //! pixels, the same conversion the web host applies to the browser window.
 //! `p` switches between the spec theme and the paper preset; `q`
 //! quits. Set `PANEL_KIT_BEVY_SCREENSHOT=<path.png>` to render the workspace
-//! offscreen at 1800×900 logical pixels and scale factor 2 (independent of the
+//! offscreen at 2160×900 logical pixels and scale factor 2 (independent of the
 //! display the window lands on) with the initial metric samples, save it to
 //! that path plus every UI node's rect, text and paint to
 //! `<path.png>.nodes.jsonl`, and exit. Run inside the dev shell, which sets
@@ -57,7 +57,7 @@ use dock_controls::{paint_dock_controls, press_dock_controls, CanaryDefaults, Ca
 use workspace_canary::{CanaryData, WorkspaceFacts, LIVE_BINDINGS};
 
 /// Logical window size the cell-authored canary maps onto.
-const WINDOW_PX: (f64, f64) = (1800.0, 900.0);
+const WINDOW_PX: (f64, f64) = (2160.0, 900.0);
 
 /// Scale factor of the offscreen capture target.
 const CAPTURE_SCALE: f32 = 2.0;

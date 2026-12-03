@@ -11,6 +11,7 @@ pub mod charts;
 pub mod data_table;
 pub mod detect;
 pub mod dropdown;
+pub mod funnel;
 #[cfg(feature = "spec-json")]
 pub mod frontmatter;
 pub mod forms;
@@ -32,6 +33,7 @@ use crate::badge::BadgeSpec;
 use charts::{BoxItemModel, BoxItemView, FlameSpanModel, GaugeModel, SeriesModel, SeriesView};
 use forms::{FormModel, FormState};
 use graph::{GraphLayout, GraphModel, GraphView};
+use funnel::{Funnel, FunnelStage};
 use histogram::{Histogram, HistogramModel};
 use meter::MeterModel;
 use status::StatusModel;
@@ -156,6 +158,11 @@ pub enum ContentSpec {
         /// Unit of the sampled value.
         unit: String,
     },
+    /// Stage-by-stage attrition.
+    Funnel {
+        /// Authored or bound stages, first to last.
+        source: DataSource<Vec<FunnelStage>>,
+    },
     /// Single labeled meter.
     Meter {
         /// Authored or bound meter.
@@ -201,6 +208,7 @@ impl ContentSpec {
             Self::Flamegraph { .. } => "flamegraph",
             Self::Boxplot { .. } => "boxplot",
             Self::Histogram { .. } => "histogram",
+            Self::Funnel { .. } => "funnel",
             Self::Meter { .. } => "meter",
             Self::Status { .. } => "status",
             Self::Spinner { .. } => "spinner",
@@ -259,6 +267,8 @@ pub enum ContentView<'a> {
         /// Unit of the sampled value.
         unit: &'a str,
     },
+    /// Borrowed funnel rows.
+    Funnel(&'a Funnel),
     /// Borrowed meter.
     Meter(&'a MeterModel),
     /// Borrowed status.
@@ -302,6 +312,7 @@ impl ContentView<'_> {
             Self::Flamegraph(_) => "flamegraph",
             Self::Boxplot(_) => "boxplot",
             Self::Histogram { .. } => "histogram",
+            Self::Funnel(_) => "funnel",
             Self::Meter(_) => "meter",
             Self::Status(_) => "status",
             Self::Spinner { .. } => "spinner",
@@ -319,6 +330,7 @@ impl ContentView<'_> {
             Self::Flamegraph(items) => Some(items.len()),
             Self::Boxplot(items) => Some(items.len()),
             Self::Histogram { histogram, .. } => Some(histogram.bins.len()),
+            Self::Funnel(funnel) => Some(funnel.rows.len()),
             Self::Table { view, .. } => Some(view.rows.len()),
             Self::External { graph, .. } => Some(graph.nodes.len()),
             Self::Form { model, .. } => Some(model.fields.len()),

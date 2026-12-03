@@ -1,11 +1,13 @@
-//! Bevy UI port of panel-kit's `histogram` painter.
+//! Bevy UI ports of panel-kit's `histogram` and `funnel` painters.
 //!
-//! Mirrors the web `figure.pk-chart.pk-histogram`: a `.4rem`-gapped column
-//! holding the `.62rem` tracked-caps caption, one gauge per bin (the shared
+//! Both mirror the web `figure.pk-chart`: a `.4rem`-gapped column holding the
+//! `.62rem` tracked-caps caption, one gauge per bin or stage (the shared
 //! [`gauges`](super::gauges) port), and the `.6rem` muted note. Every string
-//! comes from core's [`Histogram`], so the text matches the other renderers.
+//! comes from core, so the text matches the other renderers.
 
 use bevy::prelude::*;
+use panel_kit_core::widgets::charts::GaugeModel;
+use panel_kit_core::widgets::funnel::Funnel;
 use panel_kit_core::widgets::histogram::Histogram;
 
 use super::{styled_text, TextStyle};
@@ -19,6 +21,34 @@ pub fn spawn(
     histogram: &Histogram,
     unit: &str,
 ) {
+    captioned_gauges(
+        parent,
+        theme,
+        histogram.caption(unit),
+        &histogram.gauges(),
+        histogram.note(),
+    );
+}
+
+/// Spawn a funnel: caption, stage gauges, and the note when the funnel is
+/// empty or a stage grew.
+pub fn spawn_funnel(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, funnel: &Funnel) {
+    captioned_gauges(
+        parent,
+        theme,
+        funnel.caption(),
+        &funnel.gauges(),
+        funnel.note(),
+    );
+}
+
+fn captioned_gauges(
+    parent: &mut ChildSpawnerCommands,
+    theme: &BevyTheme,
+    caption: String,
+    rows: &[GaugeModel],
+    note: Option<String>,
+) {
     let m = &theme.metrics;
     parent
         .spawn(Node {
@@ -31,7 +61,7 @@ pub fn spawn(
             // `.pk-chart figcaption`, as the boxplot port paints it.
             styled_text(
                 figure,
-                histogram.caption(unit),
+                caption,
                 TextStyle {
                     size: m.rem(0.62),
                     line_height: 1.5,
@@ -41,11 +71,10 @@ pub fn spawn(
                     ..TextStyle::body(theme)
                 },
             );
-            let rows = histogram.gauges();
             if !rows.is_empty() {
-                super::gauges::spawn(figure, theme, &rows);
+                super::gauges::spawn(figure, theme, rows);
             }
-            if let Some(note) = histogram.note() {
+            if let Some(note) = note {
                 // `.pk-chart-note`
                 styled_text(
                     figure,

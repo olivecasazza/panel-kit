@@ -76,6 +76,7 @@ pub fn content_view(
         ContentView::Flamegraph(spans) => charts::flamegraph(spans),
         ContentView::Boxplot(items) => charts::boxplot(items),
         ContentView::Histogram { histogram, unit } => charts::histogram(histogram, unit),
+        ContentView::Funnel(funnel) => charts::funnel(funnel),
         ContentView::Meter(model) => meter::meter(model),
         ContentView::Status(model) => status::status(model),
         ContentView::Spinner { label } => spinner::spinner(label, spinner_tick),

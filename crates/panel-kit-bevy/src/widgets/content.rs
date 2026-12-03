@@ -56,6 +56,14 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, content: &Con
             DataSource::Inline { value } => super::histogram::spawn(parent, theme, &value.binned(), unit),
             DataSource::Binding { id } => binding_placeholder(parent, theme, id),
         },
+        ContentSpec::Funnel { source } => match source {
+            DataSource::Inline { value } => super::histogram::spawn_funnel(
+                parent,
+                theme,
+                &panel_kit_core::widgets::funnel::Funnel::new(value),
+            ),
+            DataSource::Binding { id } => binding_placeholder(parent, theme, id),
+        },
         ContentSpec::Meter { source } => match source {
             DataSource::Inline { value } => super::meter(parent, theme, value),
             DataSource::Binding { id } => binding_placeholder(parent, theme, id),

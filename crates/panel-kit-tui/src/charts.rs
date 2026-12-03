@@ -13,7 +13,7 @@ mod time_series;
 pub use boxplot::boxplot;
 pub use flame::flame;
 pub use gauges::gauges;
-pub use histogram::histogram;
+pub use histogram::{funnel, histogram};
 pub use time_series::time_series;
 
 use panel_kit_core::badge::Rgb;

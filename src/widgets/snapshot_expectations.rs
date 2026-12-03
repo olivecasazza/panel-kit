@@ -31,7 +31,7 @@ node div.snapshot > section.pk-widget pk-gauges > div.pk-gauge > span.pk-gauge-l
 text div.snapshot > section.pk-widget pk-gauges > div.pk-gauge > span.pk-gauge-label => queue
 node div.snapshot > section.pk-widget pk-gauges > div.pk-gauge > span.pk-gauge-track class="pk-gauge-track"
 node div.snapshot > section.pk-widget pk-gauges > div.pk-gauge > span.pk-gauge-track > span.pk-gauge-fill class="pk-gauge-fill" style="width:38%;"
-node div.snapshot > section.pk-widget pk-gauges > div.pk-gauge > span.pk-gauge-value class="pk-gauge-value"
+node div.snapshot > section.pk-widget pk-gauges > div.pk-gauge > span.pk-gauge-value class="pk-gauge-value" style="min-width:3ch;"
 text div.snapshot > section.pk-widget pk-gauges > div.pk-gauge > span.pk-gauge-value => 3/8
 node div.snapshot > section.pk-widget pk-flamegraph class="pk-widget pk-flamegraph" role="tree" aria-label="flamegraph"
 node div.snapshot > section.pk-widget pk-flamegraph > div.pk-flame-frame class="pk-flame-frame" role="treeitem" data-depth="0" aria-label="root depth 0 value 8" style="--widget-c:rgb(10,20,30);--flame-depth:0;--flame-w:100.0%;"

@@ -231,3 +231,56 @@ fn histogram_paints_caption_bin_gauges_and_note(
         assert!(!html.contains(needle), "unexpected {needle:?}: {html}");
     }
 }
+
+#[component]
+fn FunnelProbe(counts: Vec<u64>) -> Element {
+    let stages: Vec<panel_kit_core::widgets::funnel::FunnelStage> = counts
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| panel_kit_core::widgets::funnel::FunnelStage::new(format!("stage{i}"), c))
+        .collect();
+    let funnel = panel_kit_core::widgets::funnel::Funnel::new(&stages);
+    content_view(ContentView::Funnel(&funnel), 0, noop_action())
+}
+
+#[rstest::rstest]
+#[case::attrition(vec![1000, 800], 2, &["Funnel 1000 -&gt; 800 (80.0% kept)", ">stage0<", "800 (80.0% kept)", "width:80%"], &["pk-chart-note"])]
+#[case::empty_says_why(vec![], 0, &["no stages"], &["pk-gauges"])]
+#[case::growth_is_called_out(vec![10, 15], 2, &["15 (grew +5)", "stage1 has more items than the stage before it", "width:100%"], &[])]
+#[case::empty_start_has_no_bars(vec![0, 3], 2, &["Funnel 0 -&gt; 3", "width:0%"], &[])]
+fn funnel_paints_caption_stage_gauges_and_note(
+    #[case] counts: Vec<u64>,
+    #[case] bars: usize,
+    #[case] present: &[&str],
+    #[case] absent: &[&str],
+) {
+    let html = dioxus_ssr::render_element(rsx! { FunnelProbe { counts } });
+    assert_eq!(html.matches(r#"role="progressbar""#).count(), bars, "{html}");
+    for needle in present {
+        assert!(html.contains(needle), "missing {needle:?}: {html}");
+    }
+    for needle in absent {
+        assert!(!html.contains(needle), "unexpected {needle:?}: {html}");
+    }
+}
+
+#[component]
+fn GaugeColumnProbe(texts: Vec<String>) -> Element {
+    let items: Vec<GaugeModel> = texts
+        .into_iter()
+        .map(|text| GaugeModel { label: "g".into(), ratio: 0.5, text })
+        .collect();
+    content_view(ContentView::Gauges(&items), 0, noop_action())
+}
+
+#[rstest::rstest]
+#[case::one_value(vec!["3/8"], 3)]
+#[case::the_widest_value_sizes_every_row(vec!["12000", "11480 (95.7% kept)", "6000"], 18)]
+#[case::empty_texts(vec!["", ""], 0)]
+#[case::multibyte_counts_characters(vec!["5 µs", "10 ms"], 5)]
+fn every_track_in_a_stack_has_the_same_length(#[case] texts: Vec<&str>, #[case] ch: usize) {
+    let texts: Vec<String> = texts.into_iter().map(String::from).collect();
+    let rows = texts.len();
+    let html = dioxus_ssr::render_element(rsx! { GaugeColumnProbe { texts } });
+    assert_eq!(html.matches(&format!("min-width:{ch}ch;")).count(), rows, "{html}");
+}

@@ -15,13 +15,14 @@ pub mod content {
         five_num, BoxItemModel, BoxItemView, SeriesModel, SeriesView,
     };
     use panel_kit_core::widgets::graph::{GraphLayout, GraphModel, GraphView};
+    use panel_kit_core::widgets::funnel::{Funnel, FunnelStage};
     use panel_kit_core::widgets::histogram::HistogramModel;
     use panel_kit_core::widgets::meter::MeterModel;
     use panel_kit_core::widgets::status::StatusModel;
     use panel_kit_core::widgets::table::{TableModel, TableView};
     use panel_kit_core::widgets::{ContentSpec, DataSource, ScrollPolicy, TextModel};
     use panel_kit_core::{ResolvedWorkspace, SpecPanelId};
-    use panel_kit_tui::charts::{boxplot, flame, gauges, histogram, time_series};
+    use panel_kit_tui::charts::{boxplot, flame, funnel, gauges, histogram, time_series};
     use panel_kit_tui::forms::{form, FormHost};
     use panel_kit_tui::graph::graph;
     use panel_kit_tui::scroll::PanelScroll;
@@ -35,8 +36,8 @@ pub mod content {
     use panel_kit_graph_layout::solve_2d;
 
     use crate::workspace_canary::{
-        canary_graph, canary_inputs, capacity_items, demo_badges, node_rows, node_table_state,
-        Metrics,
+        canary_graph, canary_inputs, capacity_items, dataset_funnel, demo_badges, node_rows,
+        node_table_state, Metrics,
     };
 
     /// Mutable demo-provider state used by the executable native canary.
@@ -140,6 +141,7 @@ pub mod content {
             ContentSpec::Histogram { source, unit } => {
                 render_histogram(frame, area, context.theme, source, unit, demo)
             }
+            ContentSpec::Funnel { source } => render_funnel(frame, area, context.theme, source),
             ContentSpec::Meter { source } => render_meter(frame, area, context.theme, source),
             ContentSpec::Status { source } => render_status(frame, area, source),
             ContentSpec::Spinner { label } => {
@@ -467,6 +469,20 @@ pub mod content {
             DataSource::Binding { .. } => Default::default(),
         };
         histogram(frame, area, theme, &binned, unit);
+    }
+
+    fn render_funnel(
+        frame: &mut ratatui::Frame,
+        area: Rect,
+        theme: &ResolvedTuiTheme,
+        source: &DataSource<Vec<FunnelStage>>,
+    ) {
+        let stages = match source {
+            DataSource::Inline { value } => value.clone(),
+            DataSource::Binding { id } if id == "canary.funnel" => dataset_funnel(),
+            DataSource::Binding { .. } => Vec::new(),
+        };
+        funnel(frame, area, theme, &Funnel::new(&stages));
     }
 
     fn render_meter(

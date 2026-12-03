@@ -25,6 +25,7 @@ use panel_kit_core::widgets::charts::{
 use panel_kit_core::widgets::data_table::ColumnKind;
 use panel_kit_core::widgets::forms::{FormModel, FormState};
 use panel_kit_core::widgets::graph::{GraphLayout, GraphModel, GraphView};
+use panel_kit_core::widgets::funnel::{Funnel, FunnelStage};
 use panel_kit_core::widgets::histogram::HistogramModel;
 use panel_kit_core::widgets::meter::MeterModel;
 use panel_kit_core::widgets::status::{StatusModel, StatusState};
@@ -293,6 +294,10 @@ fn render_content(
             DataSource::Inline { value } => paint_histogram(value, unit),
             DataSource::Binding { id } => binding(id, content),
         },
+        ContentSpec::Funnel { source } => match source {
+            DataSource::Inline { value } => paint_funnel(value),
+            DataSource::Binding { id } => binding(id, content),
+        },
         ContentSpec::Meter { source } => match source {
             DataSource::Inline { value } => paint_meter(value),
             DataSource::Binding { id } => binding(id, content),
@@ -332,6 +337,7 @@ pub fn canary_content(id: &str, content: &ContentSpec) -> Element {
         ContentSpec::Flamegraph { .. } => paint_flamegraph(&bound_flamegraph(id)),
         ContentSpec::Boxplot { .. } => paint_boxplot(&bound_boxplot(id)),
         ContentSpec::Histogram { unit, .. } => paint_histogram(&bound_histogram(id), unit),
+        ContentSpec::Funnel { .. } => paint_funnel(&bound_funnel(id)),
         ContentSpec::Meter { .. } => paint_meter(&bound_meter(id)),
         ContentSpec::Status { .. } => paint_status(&bound_status(id)),
         ContentSpec::Spinner { .. } => paint_spinner(bound_spinner_label(id)),
@@ -495,6 +501,11 @@ fn paint_boxplot(items: &[BoxItemModel]) -> Element {
 fn paint_histogram(model: &HistogramModel, unit: &str) -> Element {
     let histogram = model.binned();
     crate::widgets::content_view(ContentView::Histogram { histogram: &histogram, unit }, 0, noop_badge_action())
+}
+
+fn paint_funnel(stages: &[FunnelStage]) -> Element {
+    let funnel = Funnel::new(stages);
+    crate::widgets::content_view(ContentView::Funnel(&funnel), 0, noop_badge_action())
 }
 
 fn paint_meter(meter: &MeterModel) -> Element {
@@ -710,6 +721,14 @@ fn bound_histogram(id: &str) -> HistogramModel {
         return fixtures::Metrics::new().frame_histogram();
     }
     HistogramModel { samples: Vec::new(), bins: 1 }
+}
+
+/// The Funnel panel's stages; an unregistered id paints the empty note.
+fn bound_funnel(id: &str) -> Vec<FunnelStage> {
+    if id == "canary.funnel" {
+        return fixtures::dataset_funnel();
+    }
+    Vec::new()
 }
 
 fn bound_meter(_id: &str) -> MeterModel {

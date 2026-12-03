@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use panel_kit_core::badge::Rgb;
 use panel_kit_core::widgets::charts::{BoxItemView, FlameSpanModel, GaugeModel, SeriesView};
+use panel_kit_core::widgets::funnel::Funnel;
 use panel_kit_core::widgets::histogram::Histogram;
 
 /// Categorical series colours, in the same order the terminal chart painters
@@ -175,7 +176,11 @@ pub fn time_series(series: &[SeriesView<'_>], unit: &str) -> Element {
 }
 
 /// Paint borrowed gauge models as web progress bars.
+///
+/// The value column is as wide as the stack's longest value text, so every
+/// track in one stack has the same length and the bars are comparable.
 pub fn gauges(items: &[GaugeModel]) -> Element {
+    let value_ch = value_column_ch(items);
     rsx! {
         section { class: "pk-widget pk-gauges", role: "group", aria_label: "gauges",
             for item in items.iter() {
@@ -184,11 +189,16 @@ pub fn gauges(items: &[GaugeModel]) -> Element {
                     span { class: "pk-gauge-track",
                         span { class: "pk-gauge-fill", style: "width:{percent(item.ratio)}%;" }
                     }
-                    span { class: "pk-gauge-value", "{item.text}" }
+                    span { class: "pk-gauge-value", style: "min-width:{value_ch}ch;", "{item.text}" }
                 }
             }
         }
     }
+}
+
+/// Characters in a gauge stack's longest value text.
+fn value_column_ch(items: &[GaugeModel]) -> usize {
+    items.iter().map(|item| item.text.chars().count()).max().unwrap_or(0)
 }
 
 /// Paint borrowed flamegraph spans as a semantic tree of stack frames.
@@ -316,19 +326,39 @@ pub fn boxplot(items: &[BoxItemView<'_>]) -> Element {
     }
 }
 
-/// Paint a binned histogram: a caption, then one gauge per bin (range,
-/// bar scaled to the fullest bin, count), then a note when samples are
-/// missing. The bars are [`gauges`], so they match every other renderer.
+/// Paint a binned histogram: caption, one gauge per bin, and a note when
+/// samples are missing.
 pub fn histogram(histogram: &Histogram, unit: &str) -> Element {
-    let caption = histogram.caption(unit);
-    let rows = histogram.gauges();
+    captioned_gauges(
+        "pk-histogram",
+        &histogram.caption(unit),
+        &histogram.gauges(),
+        histogram.note(),
+    )
+}
+
+/// Paint a funnel: caption, one gauge per stage, and a note when the funnel
+/// is empty or a stage grew.
+pub fn funnel(funnel: &Funnel) -> Element {
+    captioned_gauges("pk-funnel", &funnel.caption(), &funnel.gauges(), funnel.note())
+}
+
+/// The shape histogram and funnel share: a `.pk-chart` figure with a
+/// caption, a [`gauges`] stack, and an optional note. The bars are the gauge
+/// painter, so they match every other renderer.
+fn captioned_gauges(
+    class: &str,
+    caption: &str,
+    rows: &[GaugeModel],
+    note: Option<String>,
+) -> Element {
     rsx! {
-        figure { class: "pk-widget pk-chart pk-histogram",
+        figure { class: "pk-widget pk-chart {class}",
             figcaption { "{caption}" }
             if !rows.is_empty() {
-                {gauges(&rows)}
+                {gauges(rows)}
             }
-            if let Some(note) = histogram.note() {
+            if let Some(note) = note {
                 p { class: "pk-chart-note", "{note}" }
             }
         }

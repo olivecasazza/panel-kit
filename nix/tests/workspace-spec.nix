@@ -83,6 +83,7 @@ mkWorkspaceSpec {
       };
     })
     (panel 14 "histogram" "Histogram" { kind = "histogram"; source = { source = "inline"; value = { samples = [ 1.0 2.0 2.5 3.0 ]; bins = 3; }; }; unit = "ms"; })
+    (panel 15 "funnel" "Funnel" { kind = "funnel"; source = { source = "inline"; value = [ { label = "generated"; count = 10; } { label = "kept"; count = 6; } ]; }; })
   ];
   components = [
     {

@@ -119,6 +119,11 @@ pub fn paint(
             };
             histogram::spawn(parent, theme, &data.metrics.frame_histogram().binned(), unit);
         }
+        "canary.funnel" => histogram::spawn_funnel(
+            parent,
+            theme,
+            &panel_kit_core::widgets::funnel::Funnel::new(&dataset_funnel()),
+        ),
         "canary.theme" => theme_panel(parent, theme, data),
         "canary.inputs" => {
             forms::spawn(parent, theme, data.inputs.clone());

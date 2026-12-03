@@ -110,6 +110,7 @@ fn expected_marker(binding: &str) -> String {
         "canary.capacity" => workspace_canary::capacity_items()[0].label.clone(),
         "canary.distribution" => workspace_canary::STAGES[0].to_owned(),
         "canary.frames" => data.metrics.frame_histogram().binned().gauges()[0].label.clone(),
+        "canary.funnel" => workspace_canary::dataset_funnel()[0].label.clone(),
         "canary.theme" => workspace_canary::theme_preset_label(false).to_owned(),
         "canary.inputs" => workspace_canary::canary_inputs()
             .field("region")

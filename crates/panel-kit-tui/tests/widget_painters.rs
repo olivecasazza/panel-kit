@@ -657,3 +657,50 @@ fn histogram_paints_the_shared_caption_edges_and_note_in_cells() {
         }
     }
 }
+
+#[test]
+fn funnel_safely_handles_buffer_overflow_boundaries() {
+    let funnel = panel_kit_core::widgets::funnel::Funnel::new(&workspace_canary::dataset_funnel());
+    let theme = ResolvedTuiTheme::default();
+
+    for (buf_w, buf_h) in [(95, 15), (40, 5), (29, 12), (80, 24)] {
+        for (area_y, area_h) in [(0, 15), (1, 15), (2, 15), (5, 20), (0, 1), (0, 2)] {
+            let mut terminal = Terminal::new(TestBackend::new(buf_w, buf_h)).unwrap();
+            terminal.draw(|f| {
+                let rect = Rect::new(0, area_y, buf_w, area_h);
+                charts::funnel(f, rect, &theme, &funnel);
+            }).expect("funnel must never panic when area overflows frame buffer");
+        }
+    }
+}
+
+#[test]
+fn funnel_paints_the_shared_caption_counts_and_growth_note_in_cells() {
+    use panel_kit_core::widgets::funnel::{Funnel, FunnelStage};
+    let theme = ResolvedTuiTheme::default();
+    // (case, counts, rows tall, text that must appear)
+    type Case = (&'static str, Vec<u64>, u16, Vec<&'static str>);
+    let cases: [Case; 3] = [
+        ("caption and kept share", vec![1000, 800], 5, vec!["Funnel 1000 -> 800 (80.0% kept)", "800 (80.0%"]),
+        ("empty funnel says why", vec![], 4, vec!["no stages"]),
+        ("growth noted on the last row", vec![10, 15], 6, vec!["grew +5", "s1 has more items"]),
+    ];
+    for (case, counts, rows, present) in cases {
+        let stages: Vec<FunnelStage> = counts
+            .iter()
+            .enumerate()
+            .map(|(i, &c)| FunnelStage::new(format!("s{i}"), c))
+            .collect();
+        let mut terminal = Terminal::new(TestBackend::new(60, rows)).unwrap();
+        terminal
+            .draw(|f| charts::funnel(f, Rect::new(0, 0, 60, rows), &theme, &Funnel::new(&stages)))
+            .unwrap();
+        let buffer = terminal.backend().buffer().clone();
+        let text: String = (0..rows)
+            .map(|y| (0..60).map(|x| buffer[(x, y)].symbol().to_owned()).collect::<String>() + "\n")
+            .collect();
+        for needle in &present {
+            assert!(text.contains(needle), "{case}: missing {needle:?} in\n{text}");
+        }
+    }
+}

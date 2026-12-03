@@ -13,6 +13,7 @@ use panel_kit_core::widgets::badge::hue_color;
 use panel_kit_core::widgets::charts::{five_num, BoxItemView, FlameSpanModel, GaugeModel, SeriesView};
 use panel_kit_core::widgets::data_table::{ColumnKind, TableDefaults, TableState};
 use panel_kit_core::widgets::graph::{GraphEdge, GraphModel, GraphNode};
+use panel_kit_core::widgets::funnel::FunnelStage;
 use panel_kit_core::widgets::histogram::HistogramModel;
 use panel_kit_core::widgets::forms::{ChoiceModel, ControlModel, FieldModel, FormModel, TextEntry};
 use panel_kit_core::widgets::table::{
@@ -42,7 +43,7 @@ fn provider_declaration(
 }
 
 /// `(panel id, content kind, binding id)` for every canary panel.
-pub const CANARY_PROVIDERS: [(&str, ContentKind, &str); 12] = [
+pub const CANARY_PROVIDERS: [(&str, ContentKind, &str); 13] = [
     ("Workspace", ContentKind::Custom, "canary.workspace"),
     ("Activity", ContentKind::TimeSeries, "canary.activity"),
     ("Flame", ContentKind::Flamegraph, "canary.flame"),
@@ -55,7 +56,19 @@ pub const CANARY_PROVIDERS: [(&str, ContentKind, &str); 12] = [
     ("Theme", ContentKind::Custom, "canary.theme"),
     ("Inputs", ContentKind::Form, "canary.inputs"),
     ("Frames", ContentKind::Histogram, "canary.frames"),
+    ("Funnel", ContentKind::Funnel, "canary.funnel"),
 ];
+
+/// The Funnel panel: a generated dataset filtered stage by stage.
+pub fn dataset_funnel() -> Vec<FunnelStage> {
+    vec![
+        FunnelStage::new("generated", 12_000),
+        FunnelStage::new("parsed", 11_480),
+        FunnelStage::new("verified", 7_912),
+        FunnelStage::new("deduped", 6_300),
+        FunnelStage::new("kept", 6_000),
+    ]
+}
 
 /// The Inputs panel's form: one field per control kind, a disabled field,
 /// and a select with nothing chosen. Every host seeds its form from this.

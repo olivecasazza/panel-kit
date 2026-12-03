@@ -13,14 +13,18 @@ use crate::theme::BevyTheme;
 /// Stack one row per [`GaugeModel`] in model order.
 ///
 /// Every gauge row is a flex row: label (max 8rem), track (flex 1), value
-/// (auto), with `.5rem` gap, matching the web `.pk-gauge` grid. The fill
-/// colour is the model's colour or `theme.highlight`, and the ratio is
+/// (auto), with `.5rem` gap, matching the web `.pk-gauge` grid. The value
+/// cell is at least as wide as the stack's longest value text (web:
+/// `min-width: <n>ch`), so every track in one stack has the same length. The
+/// fill colour is the model's colour or `theme.highlight`, and the ratio is
 /// clamped to `0.0..=1.0` before it becomes a percentage width.
 pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, items: &[GaugeModel]) {
     let font = TextStyle::rem(theme, 0.72);
     let label_style = font.color(theme.text);
     let value_style = font.color(theme.text_muted);
     let gap = theme.metrics.rem(0.5);
+    let value_chars = items.iter().map(|item| item.text.chars().count()).max().unwrap_or(0);
+    let value_min_width = value_chars as f32 * crate::fonts::ch_em() * value_style.size;
 
     parent
         .spawn(Node {
@@ -97,6 +101,7 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, items: &[Gaug
                             TextColor(value_style.color),
                             TextLayout::new_with_no_wrap(),
                             Node {
+                                min_width: Val::Px(value_min_width),
                                 height: Val::Px(value_style.line_box()),
                                 ..default()
                             },

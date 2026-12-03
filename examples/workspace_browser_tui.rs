@@ -31,7 +31,7 @@ mod browser {
         use panel_kit_core::badge::BadgeSpec;
         use panel_kit_core::{Mode, SpecPanelId, SurfaceProfile};
         use panel_kit_core::widgets::graph::{GraphModel, GraphView};
-        use panel_kit_tui::charts::{boxplot, flame, gauges, histogram, time_series};
+        use panel_kit_tui::charts::{boxplot, flame, funnel, gauges, histogram, time_series};
         use panel_kit_tui::forms::FormHost;
         use panel_kit_tui::graph::graph;
         use panel_kit_tui::scroll::{self, PanelScroll};
@@ -42,7 +42,9 @@ mod browser {
         use ratatui::text::{Line, Span};
         use ratatui::widgets::Paragraph;
 
-        use crate::workspace_canary::{capacity_items, node_rows, node_table_state, Metrics};
+        use crate::workspace_canary::{
+            capacity_items, dataset_funnel, node_rows, node_table_state, Metrics,
+        };
 
         /// Borrowed drawing inputs shared by the browser-hosted panel body painters.
         pub(crate) struct BodyDrawContext<'a> {
@@ -92,6 +94,12 @@ mod browser {
                     &context.theme,
                     &context.metrics.frame_histogram().binned(),
                     "ms",
+                ),
+                "Funnel" => funnel(
+                    frame,
+                    rect,
+                    &context.theme,
+                    &panel_kit_core::widgets::funnel::Funnel::new(&dataset_funnel()),
                 ),
                 "Nodes" => draw_nodes_body(frame, rect, key, context),
                 "Notes" => draw_notes_body(frame, rect, key, context),
