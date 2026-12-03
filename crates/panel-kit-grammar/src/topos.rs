@@ -650,6 +650,7 @@ fn sheaf_binding(content: &ContentSpec) -> Option<(&str, &'static str)> {
         ContentSpec::Gauges { source } => source.binding_id().map(|id| (id, "gauges")),
         ContentSpec::Flamegraph { source } => source.binding_id().map(|id| (id, "flamegraph")),
         ContentSpec::Boxplot { source } => source.binding_id().map(|id| (id, "boxplot")),
+        ContentSpec::Histogram { source, .. } => source.binding_id().map(|id| (id, "histogram")),
         ContentSpec::Meter { source } => source.binding_id().map(|id| (id, "meter")),
         ContentSpec::Status { source } => source.binding_id().map(|id| (id, "status")),
         ContentSpec::Form { source } => source.binding_id().map(|id| (id, "form")),

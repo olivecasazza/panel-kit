@@ -13,6 +13,7 @@ use panel_kit_core::widgets::badge::hue_color;
 use panel_kit_core::widgets::charts::{five_num, BoxItemView, FlameSpanModel, GaugeModel, SeriesView};
 use panel_kit_core::widgets::data_table::{ColumnKind, TableDefaults, TableState};
 use panel_kit_core::widgets::graph::{GraphEdge, GraphModel, GraphNode};
+use panel_kit_core::widgets::histogram::HistogramModel;
 use panel_kit_core::widgets::forms::{ChoiceModel, ControlModel, FieldModel, FormModel, TextEntry};
 use panel_kit_core::widgets::table::{
     ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TextAlign,
@@ -41,7 +42,7 @@ fn provider_declaration(
 }
 
 /// `(panel id, content kind, binding id)` for every canary panel.
-pub const CANARY_PROVIDERS: [(&str, ContentKind, &str); 11] = [
+pub const CANARY_PROVIDERS: [(&str, ContentKind, &str); 12] = [
     ("Workspace", ContentKind::Custom, "canary.workspace"),
     ("Activity", ContentKind::TimeSeries, "canary.activity"),
     ("Flame", ContentKind::Flamegraph, "canary.flame"),
@@ -53,6 +54,7 @@ pub const CANARY_PROVIDERS: [(&str, ContentKind, &str); 11] = [
     ("Distribution", ContentKind::Boxplot, "canary.distribution"),
     ("Theme", ContentKind::Custom, "canary.theme"),
     ("Inputs", ContentKind::Form, "canary.inputs"),
+    ("Frames", ContentKind::Histogram, "canary.frames"),
 ];
 
 /// The Inputs panel's form: one field per control kind, a disabled field,
@@ -420,6 +422,15 @@ impl Metrics {
                 points: &self.frame,
             },
         ]
+    }
+
+    /// The Frames histogram: the rolling `frame/ms` window binned, so the
+    /// rare spikes over the 16.6 ms budget show as a separate tail.
+    pub fn frame_histogram(&self) -> HistogramModel {
+        HistogramModel {
+            samples: self.frame.iter().map(|&(_, ms)| ms).collect(),
+            bins: 6,
+        }
     }
 
     /// Box-and-whisker items, one per pipeline stage.

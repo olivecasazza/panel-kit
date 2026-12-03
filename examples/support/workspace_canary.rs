@@ -15,12 +15,13 @@ pub mod content {
         five_num, BoxItemModel, BoxItemView, SeriesModel, SeriesView,
     };
     use panel_kit_core::widgets::graph::{GraphLayout, GraphModel, GraphView};
+    use panel_kit_core::widgets::histogram::HistogramModel;
     use panel_kit_core::widgets::meter::MeterModel;
     use panel_kit_core::widgets::status::StatusModel;
     use panel_kit_core::widgets::table::{TableModel, TableView};
     use panel_kit_core::widgets::{ContentSpec, DataSource, ScrollPolicy, TextModel};
     use panel_kit_core::{ResolvedWorkspace, SpecPanelId};
-    use panel_kit_tui::charts::{boxplot, flame, gauges, time_series};
+    use panel_kit_tui::charts::{boxplot, flame, gauges, histogram, time_series};
     use panel_kit_tui::forms::{form, FormHost};
     use panel_kit_tui::graph::graph;
     use panel_kit_tui::scroll::PanelScroll;
@@ -135,6 +136,9 @@ pub mod content {
             }
             ContentSpec::Boxplot { source } => {
                 render_boxplot(frame, area, context.theme, source, demo)
+            }
+            ContentSpec::Histogram { source, unit } => {
+                render_histogram(frame, area, context.theme, source, unit, demo)
             }
             ContentSpec::Meter { source } => render_meter(frame, area, context.theme, source),
             ContentSpec::Status { source } => render_status(frame, area, source),
@@ -445,6 +449,24 @@ pub mod content {
             DataSource::Binding { .. } => &[],
         };
         boxplot(frame, area, theme, items);
+    }
+
+    fn render_histogram(
+        frame: &mut ratatui::Frame,
+        area: Rect,
+        theme: &ResolvedTuiTheme,
+        source: &DataSource<HistogramModel>,
+        unit: &str,
+        demo: &DemoData,
+    ) {
+        let binned = match source {
+            DataSource::Inline { value } => value.binned(),
+            DataSource::Binding { id } if id == "canary.frames" => {
+                demo.metrics.frame_histogram().binned()
+            }
+            DataSource::Binding { .. } => Default::default(),
+        };
+        histogram(frame, area, theme, &binned, unit);
     }
 
     fn render_meter(

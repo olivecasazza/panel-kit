@@ -13,7 +13,8 @@ use std::time::Duration;
 use bevy::prelude::*;
 use panel_kit_bevy::widgets::forms::{self, Form};
 use panel_kit_bevy::widgets::{
-    self, boxplot, content, flamegraph, gauges, graph, scroll, spinner, styled_text, time_series,
+    self, boxplot, content, flamegraph, gauges, graph, histogram, scroll, spinner, styled_text,
+    time_series,
     TextStyle,
 };
 use panel_kit_bevy::BevyTheme;
@@ -111,6 +112,13 @@ pub fn paint(
         }
         "canary.capacity" => gauges::spawn(parent, theme, &capacity_items()),
         "canary.distribution" => boxplot::spawn(parent, theme, &data.metrics.boxes()),
+        "canary.frames" => {
+            let unit = match content_spec {
+                ContentSpec::Histogram { unit, .. } => unit.as_str(),
+                _ => "",
+            };
+            histogram::spawn(parent, theme, &data.metrics.frame_histogram().binned(), unit);
+        }
         "canary.theme" => theme_panel(parent, theme, data),
         "canary.inputs" => {
             forms::spawn(parent, theme, data.inputs.clone());

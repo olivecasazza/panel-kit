@@ -297,6 +297,8 @@ pub enum ContentKind {
     Flamegraph,
     /// Boxplot.
     Boxplot,
+    /// Histogram.
+    Histogram,
     /// Meter.
     Meter,
     /// Status.
@@ -555,6 +557,7 @@ impl ContentSpec {
             Self::Gauges { source } => source.binding_id(),
             Self::Flamegraph { source } => source.binding_id(),
             Self::Boxplot { source } => source.binding_id(),
+            Self::Histogram { source, .. } => source.binding_id(),
             Self::Meter { source } => source.binding_id(),
             Self::Status { source } => source.binding_id(),
             Self::Spinner { label } => label.binding_id(),
@@ -592,6 +595,7 @@ impl ContentKind {
             ContentSpec::TimeSeries { .. } => Self::TimeSeries,
             ContentSpec::Gauges { .. } => Self::Gauges,
             ContentSpec::Flamegraph { .. } => Self::Flamegraph,
+            ContentSpec::Histogram { .. } => Self::Histogram,
             ContentSpec::Boxplot { .. } => Self::Boxplot,
             ContentSpec::Meter { .. } => Self::Meter,
             ContentSpec::Status { .. } => Self::Status,
@@ -1047,6 +1051,9 @@ mod tests {
             "boxplot" => {
                 json!({ "kind": "boxplot", "source": { "source": "inline", "value": [{ "label": "latency", "samples": [1.0, 2.0, 3.0], "color": null }] } })
             }
+            "histogram" => {
+                json!({ "kind": "histogram", "source": { "source": "inline", "value": { "samples": [1.0, 2.0, 3.0], "bins": 2 } }, "unit": "ms" })
+            }
             "meter" => {
                 json!({ "kind": "meter", "source": { "source": "inline", "value": { "label": "memory", "ratio": 0.5, "text": "50%", "color": null } } })
             }
@@ -1110,6 +1117,7 @@ mod tests {
             "gauges",
             "flamegraph",
             "boxplot",
+            "histogram",
             "meter",
             "status",
             "spinner",

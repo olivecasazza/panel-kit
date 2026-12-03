@@ -25,6 +25,7 @@ use panel_kit_core::widgets::charts::{
 use panel_kit_core::widgets::data_table::ColumnKind;
 use panel_kit_core::widgets::forms::{FormModel, FormState};
 use panel_kit_core::widgets::graph::{GraphLayout, GraphModel, GraphView};
+use panel_kit_core::widgets::histogram::HistogramModel;
 use panel_kit_core::widgets::meter::MeterModel;
 use panel_kit_core::widgets::status::{StatusModel, StatusState};
 use panel_kit_core::widgets::table::{
@@ -288,6 +289,10 @@ fn render_content(
             DataSource::Inline { value } => paint_boxplot(value),
             DataSource::Binding { id } => binding(id, content),
         },
+        ContentSpec::Histogram { source, unit } => match source {
+            DataSource::Inline { value } => paint_histogram(value, unit),
+            DataSource::Binding { id } => binding(id, content),
+        },
         ContentSpec::Meter { source } => match source {
             DataSource::Inline { value } => paint_meter(value),
             DataSource::Binding { id } => binding(id, content),
@@ -326,6 +331,7 @@ pub fn canary_content(id: &str, content: &ContentSpec) -> Element {
         ContentSpec::Gauges { .. } => paint_gauges(&bound_gauges(id)),
         ContentSpec::Flamegraph { .. } => paint_flamegraph(&bound_flamegraph(id)),
         ContentSpec::Boxplot { .. } => paint_boxplot(&bound_boxplot(id)),
+        ContentSpec::Histogram { unit, .. } => paint_histogram(&bound_histogram(id), unit),
         ContentSpec::Meter { .. } => paint_meter(&bound_meter(id)),
         ContentSpec::Status { .. } => paint_status(&bound_status(id)),
         ContentSpec::Spinner { .. } => paint_spinner(bound_spinner_label(id)),
@@ -484,6 +490,11 @@ fn paint_flamegraph(spans: &[FlameSpanModel]) -> Element {
 fn paint_boxplot(items: &[BoxItemModel]) -> Element {
     let views = box_item_views(items);
     crate::widgets::content_view(ContentView::Boxplot(&views), 0, noop_badge_action())
+}
+
+fn paint_histogram(model: &HistogramModel, unit: &str) -> Element {
+    let histogram = model.binned();
+    crate::widgets::content_view(ContentView::Histogram { histogram: &histogram, unit }, 0, noop_badge_action())
 }
 
 fn paint_meter(meter: &MeterModel) -> Element {
@@ -691,6 +702,14 @@ fn bound_boxplot(id: &str) -> Vec<BoxItemModel> {
             color: None,
         },
     ]
+}
+
+/// The Frames panel's samples; an unregistered id paints the empty note.
+fn bound_histogram(id: &str) -> HistogramModel {
+    if id == "canary.frames" {
+        return fixtures::Metrics::new().frame_histogram();
+    }
+    HistogramModel { samples: Vec::new(), bins: 1 }
 }
 
 fn bound_meter(_id: &str) -> MeterModel {

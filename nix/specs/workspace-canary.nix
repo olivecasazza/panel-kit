@@ -139,6 +139,10 @@ mkWorkspaceSpec {
     (panel "Inputs" "Inputs" "inputs"
       (window 129.0 0.0 29.0 34.0 11 1 3)
       { kind = "form"; source = bindingSource "canary.inputs"; })
+
+    (panel "Frames" "Frames" "frames"
+      (window 129.0 37.0 29.0 15.0 12 1 3)
+      { kind = "histogram"; source = bindingSource "canary.frames"; unit = "ms"; })
   ];
 
   # Satisfied on every backend: it requires no capability, so each paints the

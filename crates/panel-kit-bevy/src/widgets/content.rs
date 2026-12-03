@@ -52,6 +52,10 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, content: &Con
             DataSource::Inline { value } => super::boxplot::spawn_models(parent, theme, value),
             DataSource::Binding { id } => binding_placeholder(parent, theme, id),
         },
+        ContentSpec::Histogram { source, unit } => match source {
+            DataSource::Inline { value } => super::histogram::spawn(parent, theme, &value.binned(), unit),
+            DataSource::Binding { id } => binding_placeholder(parent, theme, id),
+        },
         ContentSpec::Meter { source } => match source {
             DataSource::Inline { value } => super::meter(parent, theme, value),
             DataSource::Binding { id } => binding_placeholder(parent, theme, id),

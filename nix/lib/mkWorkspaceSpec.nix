@@ -171,6 +171,9 @@ let
     else if kind == "boxplot" then
       let content = allowed pointer [ "kind" "source" ] input; in
       { inherit kind; source = normalizeDataSource (join pointer "source") normalizeBoxList (require pointer content "source"); }
+    else if kind == "histogram" then
+      let content = allowed pointer [ "kind" "source" "unit" ] input; in
+      { inherit kind; source = normalizeDataSource (join pointer "source") normalizeHistogram (require pointer content "source"); unit = require pointer content "unit"; }
     else if kind == "meter" then
       let content = allowed pointer [ "kind" "source" ] input; in
       { inherit kind; source = normalizeDataSource (join pointer "source") normalizeMeter (require pointer content "source"); }
@@ -285,6 +288,9 @@ let
     let input = allowed pointer [ "columns" "rows" ] value; in { columns = require pointer input "columns"; rows = require pointer input "rows"; };
   normalizeSeriesList = _pointer: value: value;
   normalizeGaugeList = _pointer: value: value;
+  normalizeHistogram = pointer: value:
+    let input = allowed pointer [ "samples" "bins" ] value; in
+    { samples = require pointer input "samples"; } // lib.optionalAttrs (input ? bins) { inherit (input) bins; };
   normalizeFlameList = _pointer: value: value;
   normalizeBoxList = _pointer: value: value;
   normalizeMeter = _pointer: value: value;

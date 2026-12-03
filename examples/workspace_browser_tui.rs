@@ -31,7 +31,7 @@ mod browser {
         use panel_kit_core::badge::BadgeSpec;
         use panel_kit_core::{Mode, SpecPanelId, SurfaceProfile};
         use panel_kit_core::widgets::graph::{GraphModel, GraphView};
-        use panel_kit_tui::charts::{boxplot, flame, gauges, time_series};
+        use panel_kit_tui::charts::{boxplot, flame, gauges, histogram, time_series};
         use panel_kit_tui::forms::FormHost;
         use panel_kit_tui::graph::graph;
         use panel_kit_tui::scroll::{self, PanelScroll};
@@ -86,6 +86,13 @@ mod browser {
                     graph(frame, rect, &context.theme, view, positions, None);
                 }
                 "Distribution" => boxplot(frame, rect, &context.theme, &context.metrics.boxes()),
+                "Frames" => histogram(
+                    frame,
+                    rect,
+                    &context.theme,
+                    &context.metrics.frame_histogram().binned(),
+                    "ms",
+                ),
                 "Nodes" => draw_nodes_body(frame, rect, key, context),
                 "Notes" => draw_notes_body(frame, rect, key, context),
                 "Theme" => draw_theme_body(frame, rect, context),

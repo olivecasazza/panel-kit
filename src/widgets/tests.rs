@@ -203,3 +203,31 @@ fn a_form_painted_without_a_handler_is_inert_and_closed() {
     assert!(!html.contains("pk-dropdown-popup"), "a closed select paints no list: {html}");
     assert!(html.contains(r#"aria-expanded="false""#), "{html}");
 }
+
+#[component]
+fn HistogramProbe(samples: Vec<f64>, bins: usize) -> Element {
+    let binned = panel_kit_core::widgets::histogram::histogram(&samples, bins);
+    content_view(ContentView::Histogram { histogram: &binned, unit: "ms" }, 0, noop_action())
+}
+
+#[rstest::rstest]
+#[case::bars_for_every_bin(vec![0.0, 0.0, 0.0, 2.0], 2, 2, &["Histogram (ms), n=4, bin 1.0", ">0.0<", ">1.0<", ">3<"], &["pk-chart-note"])]
+#[case::empty_says_why(vec![], 4, 0, &["Histogram (ms), n=0", "no finite samples"], &["pk-gauges"])]
+#[case::dropped_samples_are_counted(vec![1.0, 2.0, f64::NAN], 2, 2, &["1 non-finite sample left out"], &[])]
+#[case::one_value_is_one_full_bar(vec![7.0, 7.0], 5, 1, &["Histogram (ms), n=2<", "width:100%"], &["pk-chart-note"])]
+fn histogram_paints_caption_bin_gauges_and_note(
+    #[case] samples: Vec<f64>,
+    #[case] bins: usize,
+    #[case] bars: usize,
+    #[case] present: &[&str],
+    #[case] absent: &[&str],
+) {
+    let html = dioxus_ssr::render_element(rsx! { HistogramProbe { samples, bins } });
+    assert_eq!(html.matches(r#"role="progressbar""#).count(), bars, "{html}");
+    for needle in present {
+        assert!(html.contains(needle), "missing {needle:?}: {html}");
+    }
+    for needle in absent {
+        assert!(!html.contains(needle), "unexpected {needle:?}: {html}");
+    }
+}

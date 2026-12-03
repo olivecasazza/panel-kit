@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use panel_kit_core::badge::Rgb;
 use panel_kit_core::widgets::charts::{BoxItemView, FlameSpanModel, GaugeModel, SeriesView};
+use panel_kit_core::widgets::histogram::Histogram;
 
 /// Categorical series colours, in the same order the terminal chart painters
 /// cycle through (`text, primary, secondary, tertiary, info, error`), expressed as
@@ -310,6 +311,25 @@ pub fn boxplot(items: &[BoxItemView<'_>]) -> Element {
                         span { class: "pk-box-summary", aria_hidden: "true", "{row.summary}" }
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Paint a binned histogram: a caption, then one gauge per bin (range,
+/// bar scaled to the fullest bin, count), then a note when samples are
+/// missing. The bars are [`gauges`], so they match every other renderer.
+pub fn histogram(histogram: &Histogram, unit: &str) -> Element {
+    let caption = histogram.caption(unit);
+    let rows = histogram.gauges();
+    rsx! {
+        figure { class: "pk-widget pk-chart pk-histogram",
+            figcaption { "{caption}" }
+            if !rows.is_empty() {
+                {gauges(&rows)}
+            }
+            if let Some(note) = histogram.note() {
+                p { class: "pk-chart-note", "{note}" }
             }
         }
     }

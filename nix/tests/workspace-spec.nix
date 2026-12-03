@@ -82,6 +82,7 @@ mkWorkspaceSpec {
         };
       };
     })
+    (panel 14 "histogram" "Histogram" { kind = "histogram"; source = { source = "inline"; value = { samples = [ 1.0 2.0 2.5 3.0 ]; bins = 3; }; }; unit = "ms"; })
   ];
   components = [
     {

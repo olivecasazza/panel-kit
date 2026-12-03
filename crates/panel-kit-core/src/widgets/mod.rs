@@ -17,6 +17,7 @@ pub mod forms;
 pub mod frame_ring;
 pub mod graph;
 pub mod hints;
+pub mod histogram;
 pub mod trace;
 pub mod meter;
 pub mod scroll;
@@ -31,6 +32,7 @@ use crate::badge::BadgeSpec;
 use charts::{BoxItemModel, BoxItemView, FlameSpanModel, GaugeModel, SeriesModel, SeriesView};
 use forms::{FormModel, FormState};
 use graph::{GraphLayout, GraphModel, GraphView};
+use histogram::{Histogram, HistogramModel};
 use meter::MeterModel;
 use status::StatusModel;
 use table::{TableModel, TableView};
@@ -147,6 +149,13 @@ pub enum ContentSpec {
         /// Authored or bound boxplot distributions.
         source: DataSource<Vec<BoxItemModel>>,
     },
+    /// Equal-width histogram of raw samples.
+    Histogram {
+        /// Authored or bound samples and bin count.
+        source: DataSource<HistogramModel>,
+        /// Unit of the sampled value.
+        unit: String,
+    },
     /// Single labeled meter.
     Meter {
         /// Authored or bound meter.
@@ -191,6 +200,7 @@ impl ContentSpec {
             Self::Gauges { .. } => "gauges",
             Self::Flamegraph { .. } => "flamegraph",
             Self::Boxplot { .. } => "boxplot",
+            Self::Histogram { .. } => "histogram",
             Self::Meter { .. } => "meter",
             Self::Status { .. } => "status",
             Self::Spinner { .. } => "spinner",
@@ -242,6 +252,13 @@ pub enum ContentView<'a> {
     Flamegraph(&'a [FlameSpanModel]),
     /// Borrowed boxplot summaries.
     Boxplot(&'a [BoxItemView<'a>]),
+    /// Borrowed binned histogram and its unit.
+    Histogram {
+        /// Binned samples.
+        histogram: &'a Histogram,
+        /// Unit of the sampled value.
+        unit: &'a str,
+    },
     /// Borrowed meter.
     Meter(&'a MeterModel),
     /// Borrowed status.
@@ -284,6 +301,7 @@ impl ContentView<'_> {
             Self::Gauges(_) => "gauges",
             Self::Flamegraph(_) => "flamegraph",
             Self::Boxplot(_) => "boxplot",
+            Self::Histogram { .. } => "histogram",
             Self::Meter(_) => "meter",
             Self::Status(_) => "status",
             Self::Spinner { .. } => "spinner",
@@ -300,6 +318,7 @@ impl ContentView<'_> {
             Self::Gauges(items) => Some(items.len()),
             Self::Flamegraph(items) => Some(items.len()),
             Self::Boxplot(items) => Some(items.len()),
+            Self::Histogram { histogram, .. } => Some(histogram.bins.len()),
             Self::Table { view, .. } => Some(view.rows.len()),
             Self::External { graph, .. } => Some(graph.nodes.len()),
             Self::Form { model, .. } => Some(model.fields.len()),

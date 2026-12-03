@@ -599,3 +599,61 @@ fn time_series_safely_handles_buffer_overflow_boundaries() {
         }
     }
 }
+
+#[test]
+fn histogram_safely_handles_buffer_overflow_boundaries() {
+    let binned = workspace_canary::Metrics::new().frame_histogram().binned();
+    let theme = ResolvedTuiTheme::default();
+
+    for (buf_w, buf_h) in [(95, 15), (40, 5), (29, 17), (80, 24)] {
+        for (area_y, area_h) in [(0, 15), (1, 15), (2, 15), (5, 20), (0, 1), (0, 2)] {
+            let mut terminal = Terminal::new(TestBackend::new(buf_w, buf_h)).unwrap();
+            terminal.draw(|f| {
+                let rect = Rect::new(0, area_y, buf_w, area_h);
+                charts::histogram(f, rect, &theme, &binned, "ms");
+            }).expect("histogram must never panic when area overflows frame buffer");
+        }
+    }
+}
+
+#[test]
+fn histogram_paints_the_shared_caption_edges_and_note_in_cells() {
+    use panel_kit_core::widgets::histogram::histogram as bin;
+    let theme = ResolvedTuiTheme::default();
+    // (case, samples, rows tall, text that must appear, text that must not)
+    type Case = (&'static str, Vec<f64>, u16, Vec<String>, Vec<&'static str>);
+    let cases: [Case; 3] = [
+        (
+            "caption, one row per bin, counts",
+            vec![0.0, 0.0, 0.0, 2.0],
+            6,
+            vec!["Histogram (ms), n=4, bin 1.0".into(), "0.0".into(), "1.0".into()],
+            vec!["left out"],
+        ),
+        ("empty chart says why", vec![], 4, vec!["no finite samples".into()], vec![]),
+        (
+            "dropped samples noted on the last row",
+            vec![1.0, 2.0, f64::NAN],
+            6,
+            vec!["1 non-finite sample left out".into()],
+            vec![],
+        ),
+    ];
+    for (case, samples, rows, present, absent) in cases {
+        let binned = bin(&samples, 2);
+        let mut terminal = Terminal::new(TestBackend::new(40, rows)).unwrap();
+        terminal
+            .draw(|f| charts::histogram(f, Rect::new(0, 0, 40, rows), &theme, &binned, "ms"))
+            .unwrap();
+        let buffer = terminal.backend().buffer().clone();
+        let text: String = (0..rows)
+            .map(|y| (0..40).map(|x| buffer[(x, y)].symbol().to_owned()).collect::<String>() + "\n")
+            .collect();
+        for needle in &present {
+            assert!(text.contains(needle.as_str()), "{case}: missing {needle:?} in\n{text}");
+        }
+        for needle in &absent {
+            assert!(!text.contains(needle), "{case}: unexpected {needle:?} in\n{text}");
+        }
+    }
+}

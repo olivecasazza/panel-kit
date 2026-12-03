@@ -9,5 +9,6 @@ provider mismatch: panel manifest differs
 /panels/8/id: nix=<missing>, rust="Distribution"
 /panels/9/id: nix=<missing>, rust="Theme"
 /panels/10/id: nix=<missing>, rust="Inputs"
-/panels/length: nix=7, rust=11
-missing from Nix: Flame, Graph, Distribution, Inputs
+/panels/11/id: nix=<missing>, rust="Frames"
+/panels/length: nix=7, rust=12
+missing from Nix: Flame, Graph, Distribution, Inputs, Frames
