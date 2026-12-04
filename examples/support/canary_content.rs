@@ -13,6 +13,9 @@ use panel_kit_core::widgets::badge::hue_color;
 use panel_kit_core::widgets::charts::{five_num, BoxItemView, FlameSpanModel, GaugeModel, SeriesView};
 use panel_kit_core::widgets::data_table::{ColumnKind, TableDefaults, TableState};
 use panel_kit_core::widgets::graph::{GraphEdge, GraphModel, GraphNode};
+use panel_kit_core::widgets::forest::{Estimate, ForestModel};
+use panel_kit_core::widgets::funnel::FunnelStage;
+use panel_kit_core::widgets::histogram::HistogramModel;
 use panel_kit_core::widgets::forms::{ChoiceModel, ControlModel, FieldModel, FormModel, TextEntry};
 use panel_kit_core::widgets::table::{
     ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TextAlign,
@@ -41,7 +44,7 @@ fn provider_declaration(
 }
 
 /// `(panel id, content kind, binding id)` for every canary panel.
-pub const CANARY_PROVIDERS: [(&str, ContentKind, &str); 11] = [
+pub const CANARY_PROVIDERS: [(&str, ContentKind, &str); 14] = [
     ("Workspace", ContentKind::Custom, "canary.workspace"),
     ("Activity", ContentKind::TimeSeries, "canary.activity"),
     ("Flame", ContentKind::Flamegraph, "canary.flame"),
@@ -53,7 +56,42 @@ pub const CANARY_PROVIDERS: [(&str, ContentKind, &str); 11] = [
     ("Distribution", ContentKind::Boxplot, "canary.distribution"),
     ("Theme", ContentKind::Custom, "canary.theme"),
     ("Inputs", ContentKind::Form, "canary.inputs"),
+    ("Frames", ContentKind::Histogram, "canary.frames"),
+    ("Funnel", ContentKind::Funnel, "canary.funnel"),
+    ("Estimates", ContentKind::Forest, "canary.estimates"),
 ];
+
+/// The Funnel panel: a generated dataset filtered stage by stage.
+pub fn dataset_funnel() -> Vec<FunnelStage> {
+    vec![
+        FunnelStage::new("generated", 12_000),
+        FunnelStage::new("parsed", 11_480),
+        FunnelStage::new("verified", 7_912),
+        FunnelStage::new("deduped", 6_300),
+        FunnelStage::new("kept", 6_000),
+    ]
+}
+
+/// The Estimates panel: pass@1 over five seeds for a base model and three
+/// adapter ranks, against the base model's mean. One rank has a single seed,
+/// so it shows a point with no spread.
+pub fn adapter_estimates() -> ForestModel {
+    let runs: [(&str, &[f64]); 4] = [
+        ("base", &[0.41, 0.44, 0.39, 0.42, 0.43]),
+        ("lora r8", &[0.48, 0.51, 0.47, 0.50, 0.49]),
+        ("lora r16", &[0.45, 0.52, 0.40, 0.47, 0.44]),
+        ("lora r64", &[0.55]),
+    ];
+    let estimates: Vec<Estimate> = runs
+        .iter()
+        .filter_map(|(label, samples)| Estimate::from_samples(*label, samples, 1.96))
+        .collect();
+    let reference = estimates.first().map(|base| base.mean);
+    ForestModel {
+        estimates,
+        reference,
+    }
+}
 
 /// The Inputs panel's form: one field per control kind, a disabled field,
 /// and a select with nothing chosen. Every host seeds its form from this.
@@ -420,6 +458,15 @@ impl Metrics {
                 points: &self.frame,
             },
         ]
+    }
+
+    /// The Frames histogram: the rolling `frame/ms` window binned, so the
+    /// rare spikes over the 16.6 ms budget show as a separate tail.
+    pub fn frame_histogram(&self) -> HistogramModel {
+        HistogramModel {
+            samples: self.frame.iter().map(|&(_, ms)| ms).collect(),
+            bins: 6,
+        }
     }
 
     /// Box-and-whisker items, one per pipeline stage.

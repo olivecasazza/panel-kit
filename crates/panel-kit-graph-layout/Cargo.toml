@@ -1,6 +1,6 @@
 [package]
 name = "panel-kit-graph-layout"
-version = "0.1.0"
+version = "2.1.0"
 edition = "2021"
 license = "MIT"
 description = "Layout solving for panel-kit's `graph` external component: one position per node for every backend"
@@ -10,7 +10,7 @@ repository = "https://github.com/ocasazza/panel-kit"
 publish = false
 
 [dependencies]
-panel-kit-core = { version = "1.2.0", path = "../panel-kit-core" }
+panel-kit-core = { version = "2.0.0", path = "../panel-kit-core" }
 graph-layouts = { path = "../../vendor/jump-cannon/graph-layouts" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

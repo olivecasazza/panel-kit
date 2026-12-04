@@ -82,6 +82,9 @@ mkWorkspaceSpec {
         };
       };
     })
+    (panel 14 "histogram" "Histogram" { kind = "histogram"; source = { source = "inline"; value = { samples = [ 1.0 2.0 2.5 3.0 ]; bins = 3; }; }; unit = "ms"; })
+    (panel 15 "funnel" "Funnel" { kind = "funnel"; source = { source = "inline"; value = [ { label = "generated"; count = 10; } { label = "kept"; count = 6; } ]; }; })
+    (panel 16 "forest" "Forest" { kind = "forest"; source = { source = "inline"; value = { estimates = [ { label = "base"; mean = 0.4; lo = 0.35; hi = 0.45; n = 5; } ]; reference = 0.4; }; }; unit = "pass@1"; })
   ];
   components = [
     {

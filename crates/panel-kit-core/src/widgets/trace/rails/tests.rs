@@ -431,6 +431,268 @@ fn a_merge_edge_ends_the_span_used_for_packing_but_not_for_membership() {
     );
 }
 
+// -- per-branch columns -------------------------------------------------------
+
+fn per_branch() -> RailOptions {
+    RailOptions {
+        columns: LaneColumns::PerBranch,
+        ..RailOptions::default()
+    }
+}
+
+fn vgraph_for(events: &[Event], tree: &SessionTree, opts: &RailOptions) -> VerticalGraph {
+    vertical_for(
+        events,
+        &ItemRef {
+            id: "imp-16".to_owned(),
+            status: Some("claimed".to_owned()),
+        },
+        tree,
+        &Expansion::new(),
+        opts,
+    )
+}
+
+fn child_of(parent: &str, id: &str, from: i64, to: i64) -> Lane {
+    let mut lane = vlane(id, from, to, None, LaneKind::Path, id);
+    lane.parent = Some(parent.to_owned());
+    lane
+}
+
+fn branch(id: &str, from: i64, to: i64) -> Lane {
+    vlane(id, from, to, None, LaneKind::Branch, id)
+}
+
+fn sorted_cols(g: &VerticalGraph) -> Vec<(String, u32)> {
+    let mut cols = lane_cols(g);
+    cols.sort();
+    cols
+}
+
+#[test]
+fn per_branch_gives_disjoint_top_level_lanes_their_own_columns_in_fork_order() {
+    let tree = vtree(vec![collab(20, 30, "b"), collab(0, 10, "a")], vec![]);
+    let g = vgraph_for(&[], &tree, &per_branch());
+    assert_eq!(
+        sorted_cols(&g),
+        [("imp-16/collab/a".into(), 1), ("imp-16/collab/b".into(), 2)]
+    );
+    assert_eq!(g.gutter, col_x(2) + 7);
+}
+
+#[test]
+fn per_branch_disjoint_sub_lanes_share_the_column_after_their_parent() {
+    let tree = vtree(
+        vec![
+            branch("q", 200, 300),
+            child_of("p", "k2", 30, 40),
+            branch("p", 0, 100),
+            child_of("p", "k1", 10, 20),
+        ],
+        vec![],
+    );
+    let g = vgraph_for(&[], &tree, &per_branch());
+    assert_eq!(
+        sorted_cols(&g),
+        [
+            ("k1".into(), 2),
+            ("k2".into(), 2),
+            ("p".into(), 1),
+            ("q".into(), 3)
+        ]
+    );
+}
+
+#[test]
+fn per_branch_overlapping_sub_lanes_stack_and_grandchildren_follow_them() {
+    let tree = vtree(
+        vec![
+            branch("p", 0, 100),
+            child_of("p", "k1", 10, 50),
+            child_of("p", "k2", 20, 60),
+            child_of("k1", "g", 30, 40),
+            branch("q", 200, 300),
+        ],
+        vec![],
+    );
+    let g = vgraph_for(&[], &tree, &per_branch());
+    assert_eq!(
+        sorted_cols(&g),
+        [
+            ("g".into(), 4),
+            ("k1".into(), 2),
+            ("k2".into(), 3),
+            ("p".into(), 1),
+            ("q".into(), 5)
+        ]
+    );
+}
+
+#[test]
+fn per_branch_places_unknown_self_and_cyclic_parents_once_as_branches() {
+    let tree = vtree(
+        vec![
+            child_of("missing", "a", 0, 10),
+            child_of("b", "b", 20, 30),
+            child_of("d", "c", 40, 50),
+            child_of("c", "d", 60, 70),
+        ],
+        vec![],
+    );
+    let g = vgraph_for(&[], &tree, &per_branch());
+    assert_eq!(
+        sorted_cols(&g),
+        [
+            ("a".into(), 1),
+            ("b".into(), 2),
+            ("c".into(), 3),
+            ("d".into(), 4)
+        ]
+    );
+}
+
+#[test]
+fn per_branch_is_independent_of_input_order_and_rows_follow_their_lane() {
+    let lanes = vec![
+        collab(0, 10, "a"),
+        collab(20, 30, "b"),
+        child_of("imp-16/collab/a", "k", 2, 8),
+    ];
+    let mut reversed = lanes.clone();
+    reversed.reverse();
+    let events = [vev("e", 25, "b")];
+    let a = vgraph_for(&events, &vtree(lanes, vec![]), &per_branch());
+    let b = vgraph_for(&events, &vtree(reversed, vec![]), &per_branch());
+    assert_eq!(a, b);
+    // b sits after a and a's sub-lane, and b's event is drawn in b's column.
+    let e = a.item.rows.iter().find(|row| row.id == "e").expect("e");
+    assert_eq!((e.col, e.x), (3, col_x(3)));
+}
+
+#[test]
+fn vertical_for_with_default_options_matches_vertical_with() {
+    let tree = vtree(vec![collab(0, 10, "a"), collab(20, 30, "b")], vec![]);
+    let events = [vev("e1", 5, "a"), vev("e2", 25, "b")];
+    let opts = RailOptions::default();
+    assert_eq!(vgraph_for(&events, &tree, &opts), vgraph(&events, &tree));
+}
+
+// -- staggered columns --------------------------------------------------------
+
+fn staggered() -> RailOptions {
+    RailOptions {
+        columns: LaneColumns::Staggered,
+        ..RailOptions::default()
+    }
+}
+
+#[test]
+fn staggered_disjoint_branches_alternate_instead_of_widening() {
+    let tree = vtree(
+        vec![branch("c", 40, 50), branch("a", 0, 10), branch("b", 20, 30)],
+        vec![],
+    );
+    let g = vgraph_for(&[], &tree, &staggered());
+    assert_eq!(
+        sorted_cols(&g),
+        [("a".into(), 1), ("b".into(), 2), ("c".into(), 1)]
+    );
+    assert_eq!(g.gutter, col_x(2) + 7);
+}
+
+#[test]
+fn staggered_sub_lanes_sit_right_of_their_parent_and_the_next_branch_clears_the_block() {
+    let tree = vtree(
+        vec![
+            branch("p", 0, 100),
+            child_of("p", "k1", 10, 20),
+            child_of("p", "k2", 30, 40),
+            branch("q", 200, 300),
+            child_of("q", "k3", 210, 220),
+            branch("r", 400, 500),
+        ],
+        vec![],
+    );
+    let g = vgraph_for(&[], &tree, &staggered());
+    assert_eq!(
+        sorted_cols(&g),
+        [
+            ("k1".into(), 2),
+            ("k2".into(), 2),
+            ("k3".into(), 4),
+            ("p".into(), 1),
+            ("q".into(), 3),
+            ("r".into(), 1)
+        ]
+    );
+}
+
+#[test]
+fn staggered_never_shares_a_column_with_an_overlapping_lane() {
+    let tree = vtree(
+        vec![
+            branch("a", 0, 100),
+            branch("b", 10, 20),
+            branch("c", 50, 60),
+        ],
+        vec![],
+    );
+    let g = vgraph_for(&[], &tree, &staggered());
+    // c overlaps a (column 1) and follows b (column 2).
+    assert_eq!(
+        sorted_cols(&g),
+        [("a".into(), 1), ("b".into(), 2), ("c".into(), 3)]
+    );
+}
+
+#[test]
+fn staggered_places_unknown_self_and_cyclic_parents_once_and_ignores_input_order() {
+    let lanes = vec![
+        child_of("missing", "a", 0, 10),
+        child_of("b", "b", 20, 30),
+        child_of("d", "c", 40, 50),
+        child_of("c", "d", 60, 70),
+    ];
+    let mut reversed = lanes.clone();
+    reversed.reverse();
+    let g = vgraph_for(&[], &vtree(lanes, vec![]), &staggered());
+    assert_eq!(g, vgraph_for(&[], &vtree(reversed, vec![]), &staggered()));
+    // c starts a branch after b, so it skips b's column; d hangs right of c.
+    assert_eq!(
+        sorted_cols(&g),
+        [
+            ("a".into(), 1),
+            ("b".into(), 2),
+            ("c".into(), 1),
+            ("d".into(), 3)
+        ]
+    );
+}
+
+#[test]
+fn a_stamp_override_formats_every_row_by_month_or_year() {
+    let events = [
+        Event::new("old", from_utc(2019, 11, 6, 12, 0, 0), EventKind::Note).item("imp-16"),
+        Event::new("new", from_utc(2026, 6, 16, 12, 0, 0), EventKind::Note).item("imp-16"),
+    ];
+    let g = vgraph(&events, &vtree(vec![], vec![]));
+    let stamps = |stamp: Option<Stamp>| -> Vec<String> {
+        let view = g.view(&RailOptions {
+            stamp,
+            ..RailOptions::default()
+        });
+        view.canvas
+            .expect("rows")
+            .rows
+            .into_iter()
+            .map(|row| row.stamp)
+            .collect()
+    };
+    assert_eq!(stamps(None), ["11-06 12:00", "06-16 12:00"]);
+    assert_eq!(stamps(Some(Stamp::Month)), ["2019-11", "2026-06"]);
+    assert_eq!(stamps(Some(Stamp::Year)), ["2019", "2026"]);
+}
+
 #[test]
 fn events_outside_their_lane_span_or_by_the_owner_stay_on_the_trunk() {
     let events = [
@@ -1029,13 +1291,23 @@ fn vertical_with_a_closed_set_is_identical_to_vertical() {
     let g = vgraph(&events, &tree);
     assert_eq!(
         g,
-        vertical_with(&events, &claimed(), &tree, &Expansion::new(), facts::WRAP_COLS)
+        vertical_with(
+            &events,
+            &claimed(),
+            &tree,
+            &Expansion::new(),
+            facts::WRAP_COLS
+        )
     );
 }
 
 #[test]
 fn an_open_row_adds_its_fact_lines_and_shifts_everything_below() {
-    let events = [vev("e1", 0, "clara"), vev("e2", 10, "clara"), vev("e3", 20, "clara")];
+    let events = [
+        vev("e1", 0, "clara"),
+        vev("e2", 10, "clara"),
+        vev("e3", 20, "clara"),
+    ];
     let tree = vtree(vec![], vec![]);
     let mut open = Expansion::new();
     open.open_all(["e1"]);
@@ -1096,7 +1368,10 @@ fn an_open_lane_marker_carries_its_lane_facts() {
         .iter()
         .find(|r| r.kind == RowKind::Lane)
         .unwrap();
-    assert_eq!(marker.facts, facts::lane_facts(&tree.lanes[0], facts::WRAP_COLS));
+    assert_eq!(
+        marker.facts,
+        facts::lane_facts(&tree.lanes[0], facts::WRAP_COLS)
+    );
     let ys: Vec<i32> = g.item.rows.iter().map(|r| r.y).collect();
     // the open marker keeps its own row; only the rows below it shift
     assert_eq!(ys, [11, 33, 55 + added * 22]);
@@ -1106,7 +1381,10 @@ fn an_open_lane_marker_carries_its_lane_facts() {
 #[test]
 fn the_view_resolves_open_facts_and_detail_ids() {
     let events = [vev("e1", 0, "clara")];
-    let tree = vtree(vec![vlane("b", 10, 20, None, LaneKind::Branch, "x")], vec![]);
+    let tree = vtree(
+        vec![vlane("b", 10, 20, None, LaneKind::Branch, "x")],
+        vec![],
+    );
     let mut open = Expansion::new();
     open.open_all(["e1"]);
     let g = vertical_with(&events, &claimed(), &tree, &open, facts::WRAP_COLS);
@@ -1126,6 +1404,39 @@ fn the_view_resolves_open_facts_and_detail_ids() {
     let plain = vertical(&events, &claimed(), &tree).view(&RailOptions::default());
     let canvas = plain.canvas.as_ref().expect("rows");
     assert!(canvas.rows.iter().all(|r| !r.open && r.facts.is_empty()));
+}
+
+#[test]
+fn a_button_row_shows_its_open_state_in_the_caret_and_a_static_row_has_none() {
+    let events = [vev("e1", 0, "clara"), vev("e2", 10, "clara")];
+    let tree = vtree(vec![], vec![]);
+    let mut open = Expansion::new();
+    open.open_all(["e1"]);
+    let g = vertical_with(&events, &claimed(), &tree, &open, facts::WRAP_COLS);
+    let carets = |opts: &RailOptions| -> Vec<(String, Option<bool>)> {
+        let view = g.view(opts);
+        let canvas = view.canvas.expect("rows");
+        canvas
+            .rows
+            .into_iter()
+            .map(|r| (r.row_id, r.caret))
+            .collect()
+    };
+    let live = RailOptions {
+        on_select: true,
+        ..RailOptions::default()
+    };
+    assert_eq!(
+        carets(&live),
+        [
+            ("e1".to_owned(), Some(true)),
+            ("e2".to_owned(), Some(false))
+        ]
+    );
+    assert_eq!(
+        carets(&RailOptions::default()),
+        [("e1".to_owned(), None), ("e2".to_owned(), None)]
+    );
 }
 
 // -- invariants -----------------------------------------------------------------

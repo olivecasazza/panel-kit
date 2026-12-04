@@ -11,12 +11,15 @@ pub mod charts;
 pub mod data_table;
 pub mod detect;
 pub mod dropdown;
+pub mod forest;
+pub mod funnel;
 #[cfg(feature = "spec-json")]
 pub mod frontmatter;
 pub mod forms;
 pub mod frame_ring;
 pub mod graph;
 pub mod hints;
+pub mod histogram;
 pub mod trace;
 pub mod meter;
 pub mod scroll;
@@ -31,6 +34,9 @@ use crate::badge::BadgeSpec;
 use charts::{BoxItemModel, BoxItemView, FlameSpanModel, GaugeModel, SeriesModel, SeriesView};
 use forms::{FormModel, FormState};
 use graph::{GraphLayout, GraphModel, GraphView};
+use forest::{Forest, ForestModel};
+use funnel::{Funnel, FunnelStage};
+use histogram::{Histogram, HistogramModel};
 use meter::MeterModel;
 use status::StatusModel;
 use table::{TableModel, TableView};
@@ -147,6 +153,25 @@ pub enum ContentSpec {
         /// Authored or bound boxplot distributions.
         source: DataSource<Vec<BoxItemModel>>,
     },
+    /// Equal-width histogram of raw samples.
+    Histogram {
+        /// Authored or bound samples and bin count.
+        source: DataSource<HistogramModel>,
+        /// Unit of the sampled value.
+        unit: String,
+    },
+    /// Stage-by-stage attrition.
+    Funnel {
+        /// Authored or bound stages, first to last.
+        source: DataSource<Vec<FunnelStage>>,
+    },
+    /// Point estimates with intervals on one shared axis.
+    Forest {
+        /// Authored or bound estimates and optional reference value.
+        source: DataSource<ForestModel>,
+        /// Unit of the estimated value.
+        unit: String,
+    },
     /// Single labeled meter.
     Meter {
         /// Authored or bound meter.
@@ -191,6 +216,9 @@ impl ContentSpec {
             Self::Gauges { .. } => "gauges",
             Self::Flamegraph { .. } => "flamegraph",
             Self::Boxplot { .. } => "boxplot",
+            Self::Histogram { .. } => "histogram",
+            Self::Funnel { .. } => "funnel",
+            Self::Forest { .. } => "forest",
             Self::Meter { .. } => "meter",
             Self::Status { .. } => "status",
             Self::Spinner { .. } => "spinner",
@@ -242,6 +270,22 @@ pub enum ContentView<'a> {
     Flamegraph(&'a [FlameSpanModel]),
     /// Borrowed boxplot summaries.
     Boxplot(&'a [BoxItemView<'a>]),
+    /// Borrowed binned histogram and its unit.
+    Histogram {
+        /// Binned samples.
+        histogram: &'a Histogram,
+        /// Unit of the sampled value.
+        unit: &'a str,
+    },
+    /// Borrowed funnel rows.
+    Funnel(&'a Funnel),
+    /// Borrowed forest plot and its unit.
+    Forest {
+        /// Rows on one shared axis.
+        forest: &'a Forest,
+        /// Unit of the estimated value.
+        unit: &'a str,
+    },
     /// Borrowed meter.
     Meter(&'a MeterModel),
     /// Borrowed status.
@@ -284,6 +328,9 @@ impl ContentView<'_> {
             Self::Gauges(_) => "gauges",
             Self::Flamegraph(_) => "flamegraph",
             Self::Boxplot(_) => "boxplot",
+            Self::Histogram { .. } => "histogram",
+            Self::Funnel(_) => "funnel",
+            Self::Forest { .. } => "forest",
             Self::Meter(_) => "meter",
             Self::Status(_) => "status",
             Self::Spinner { .. } => "spinner",
@@ -300,6 +347,9 @@ impl ContentView<'_> {
             Self::Gauges(items) => Some(items.len()),
             Self::Flamegraph(items) => Some(items.len()),
             Self::Boxplot(items) => Some(items.len()),
+            Self::Histogram { histogram, .. } => Some(histogram.bins.len()),
+            Self::Funnel(funnel) => Some(funnel.rows.len()),
+            Self::Forest { forest, .. } => Some(forest.rows.len()),
             Self::Table { view, .. } => Some(view.rows.len()),
             Self::External { graph, .. } => Some(graph.nodes.len()),
             Self::Form { model, .. } => Some(model.fields.len()),

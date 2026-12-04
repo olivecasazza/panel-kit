@@ -6,12 +6,16 @@
 mod boxplot;
 mod boxplot_render;
 mod flame;
+mod forest;
 mod gauges;
+mod histogram;
 mod time_series;
 
 pub use boxplot::boxplot;
 pub use flame::flame;
+pub use forest::forest;
 pub use gauges::gauges;
+pub use histogram::{funnel, histogram};
 pub use time_series::time_series;
 
 use panel_kit_core::badge::Rgb;

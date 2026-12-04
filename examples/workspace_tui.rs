@@ -37,7 +37,7 @@ use panel_kit_tui::{rect_from_region, TerminalCharset, ResolvedTuiTheme};
 use ratatui::layout::{Position, Rect};
 use workspace_canary::content::{render_content, ContentRenderContext, DemoData};
 
-const CHECK_WIDTH: u16 = 160;
+const CHECK_WIDTH: u16 = 192;
 const CHECK_HEIGHT: u16 = 52;
 
 struct NativeCanary {
@@ -648,7 +648,7 @@ mod evidence {
             &mut diff,
             "root",
             app.evidence.root,
-            Rect::new(0, 0, 160, 52),
+            Rect::new(0, 0, CHECK_WIDTH, CHECK_HEIGHT),
         );
         expect_rect(
             &mut diff,
@@ -677,7 +677,7 @@ mod evidence {
             &mut diff,
             "dock",
             app.evidence.dock,
-            Rect::new(1, 48, 158, 3),
+            Rect::new(1, 48, CHECK_WIDTH - 2, 3),
         );
 
         let expected_kinds = expected_content_kinds(&app.workspace.resolved.panels);

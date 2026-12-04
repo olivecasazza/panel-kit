@@ -3,6 +3,9 @@
 use dioxus::prelude::*;
 use panel_kit_core::badge::Rgb;
 use panel_kit_core::widgets::charts::{BoxItemView, FlameSpanModel, GaugeModel, SeriesView};
+use panel_kit_core::widgets::forest::Forest;
+use panel_kit_core::widgets::funnel::Funnel;
+use panel_kit_core::widgets::histogram::Histogram;
 
 /// Categorical series colours, in the same order the terminal chart painters
 /// cycle through (`text, primary, secondary, tertiary, info, error`), expressed as
@@ -174,7 +177,11 @@ pub fn time_series(series: &[SeriesView<'_>], unit: &str) -> Element {
 }
 
 /// Paint borrowed gauge models as web progress bars.
+///
+/// The value column is as wide as the stack's longest value text, so every
+/// track in one stack has the same length and the bars are comparable.
 pub fn gauges(items: &[GaugeModel]) -> Element {
+    let value_ch = value_column_ch(items);
     rsx! {
         section { class: "pk-widget pk-gauges", role: "group", aria_label: "gauges",
             for item in items.iter() {
@@ -183,11 +190,16 @@ pub fn gauges(items: &[GaugeModel]) -> Element {
                     span { class: "pk-gauge-track",
                         span { class: "pk-gauge-fill", style: "width:{percent(item.ratio)}%;" }
                     }
-                    span { class: "pk-gauge-value", "{item.text}" }
+                    span { class: "pk-gauge-value", style: "min-width:{value_ch}ch;", "{item.text}" }
                 }
             }
         }
     }
+}
+
+/// Characters in a gauge stack's longest value text.
+fn value_column_ch(items: &[GaugeModel]) -> usize {
+    items.iter().map(|item| item.text.chars().count()).max().unwrap_or(0)
 }
 
 /// Paint borrowed flamegraph spans as a semantic tree of stack frames.
@@ -310,6 +322,104 @@ pub fn boxplot(items: &[BoxItemView<'_>]) -> Element {
                         span { class: "pk-box-summary", aria_hidden: "true", "{row.summary}" }
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Paint a binned histogram: caption, one gauge per bin, and a note when
+/// samples are missing.
+pub fn histogram(histogram: &Histogram, unit: &str) -> Element {
+    captioned_gauges(
+        "pk-histogram",
+        &histogram.caption(unit),
+        &histogram.gauges(unit),
+        histogram.note(),
+    )
+}
+
+/// Paint a funnel: caption, one gauge per stage, and a note when the funnel
+/// is empty or a stage grew.
+pub fn funnel(funnel: &Funnel) -> Element {
+    captioned_gauges("pk-funnel", &funnel.caption(), &funnel.gauges(), funnel.note())
+}
+
+/// Paint a forest plot: caption, one row per estimate (label beside a shared
+/// axis track holding the reference line, the interval bar, and the point,
+/// with the value and verdict under it), and a note when nothing plots.
+/// Every mark is placed at a core-computed fraction of the track.
+pub fn forest(forest: &Forest, unit: &str) -> Element {
+    let caption = forest.caption(unit);
+    let reference = forest.reference_frac.map(|r| format!("left:{:.3}%;", r * 100.0));
+    let label_column = format!("--pk-forest-label:{}ch;", forest.label_chars());
+    let rows: Vec<ForestPaint> = forest
+        .rows
+        .iter()
+        .map(|row| ForestPaint {
+            label: row.estimate.label.clone(),
+            ci: format!(
+                "left:{:.3}%;width:{:.3}%;",
+                row.lo_frac * 100.0,
+                (row.hi_frac - row.lo_frac) * 100.0
+            ),
+            point: format!("left:{:.3}%;", row.mean_frac * 100.0),
+            detail: row.detail(),
+            aria: format!("{}: {}", row.estimate.label, row.detail()),
+        })
+        .collect();
+    rsx! {
+        figure { class: "pk-widget pk-chart pk-forest",
+            figcaption { "{caption}" }
+            if !rows.is_empty() {
+                ol { class: "pk-forest-rows", role: "list", style: "{label_column}",
+                    for ForestPaint { label, ci, point, detail, aria } in rows.iter() {
+                        li { class: "pk-forest-row",
+                            span { class: "pk-forest-label", "{label}" }
+                            span { class: "pk-forest-track", role: "img", aria_label: "{aria}",
+                                if let Some(reference) = &reference {
+                                    span { class: "pk-forest-ref", aria_hidden: "true", style: "{reference}" }
+                                }
+                                span { class: "pk-forest-ci", aria_hidden: "true", style: "{ci}" }
+                                span { class: "pk-forest-point", aria_hidden: "true", style: "{point}" }
+                            }
+                            span { class: "pk-forest-detail", aria_hidden: "true", "{detail}" }
+                        }
+                    }
+                }
+            }
+            if let Some(note) = forest.note() {
+                p { class: "pk-chart-note", "{note}" }
+            }
+        }
+    }
+}
+
+/// One forest row's precomputed paint: text and inline mark positions.
+struct ForestPaint {
+    label: String,
+    ci: String,
+    point: String,
+    detail: String,
+    aria: String,
+}
+
+/// The shape histogram and funnel share: a `.pk-chart` figure with a
+/// caption, a [`gauges`] stack, and an optional note. The bars are the gauge
+/// painter, so they match every other renderer.
+fn captioned_gauges(
+    class: &str,
+    caption: &str,
+    rows: &[GaugeModel],
+    note: Option<String>,
+) -> Element {
+    rsx! {
+        figure { class: "pk-widget pk-chart {class}",
+            figcaption { "{caption}" }
+            if !rows.is_empty() {
+                {gauges(rows)}
+            }
+            if let Some(note) = note {
+                p { class: "pk-chart-note", "{note}" }
             }
         }
     }

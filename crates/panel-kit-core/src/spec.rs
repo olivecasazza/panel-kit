@@ -297,6 +297,12 @@ pub enum ContentKind {
     Flamegraph,
     /// Boxplot.
     Boxplot,
+    /// Histogram.
+    Histogram,
+    /// Funnel.
+    Funnel,
+    /// Forest plot.
+    Forest,
     /// Meter.
     Meter,
     /// Status.
@@ -555,6 +561,9 @@ impl ContentSpec {
             Self::Gauges { source } => source.binding_id(),
             Self::Flamegraph { source } => source.binding_id(),
             Self::Boxplot { source } => source.binding_id(),
+            Self::Histogram { source, .. } => source.binding_id(),
+            Self::Funnel { source } => source.binding_id(),
+            Self::Forest { source, .. } => source.binding_id(),
             Self::Meter { source } => source.binding_id(),
             Self::Status { source } => source.binding_id(),
             Self::Spinner { label } => label.binding_id(),
@@ -592,6 +601,9 @@ impl ContentKind {
             ContentSpec::TimeSeries { .. } => Self::TimeSeries,
             ContentSpec::Gauges { .. } => Self::Gauges,
             ContentSpec::Flamegraph { .. } => Self::Flamegraph,
+            ContentSpec::Histogram { .. } => Self::Histogram,
+            ContentSpec::Funnel { .. } => Self::Funnel,
+            ContentSpec::Forest { .. } => Self::Forest,
             ContentSpec::Boxplot { .. } => Self::Boxplot,
             ContentSpec::Meter { .. } => Self::Meter,
             ContentSpec::Status { .. } => Self::Status,
@@ -1047,6 +1059,15 @@ mod tests {
             "boxplot" => {
                 json!({ "kind": "boxplot", "source": { "source": "inline", "value": [{ "label": "latency", "samples": [1.0, 2.0, 3.0], "color": null }] } })
             }
+            "histogram" => {
+                json!({ "kind": "histogram", "source": { "source": "inline", "value": { "samples": [1.0, 2.0, 3.0], "bins": 2 } }, "unit": "ms" })
+            }
+            "funnel" => {
+                json!({ "kind": "funnel", "source": { "source": "inline", "value": [{ "label": "generated", "count": 10 }, { "label": "kept", "count": 6 }] } })
+            }
+            "forest" => {
+                json!({ "kind": "forest", "source": { "source": "inline", "value": { "estimates": [{ "label": "base", "mean": 0.4, "lo": 0.35, "hi": 0.45, "n": 5 }], "reference": 0.4 } }, "unit": "pass@1" })
+            }
             "meter" => {
                 json!({ "kind": "meter", "source": { "source": "inline", "value": { "label": "memory", "ratio": 0.5, "text": "50%", "color": null } } })
             }
@@ -1110,6 +1131,9 @@ mod tests {
             "gauges",
             "flamegraph",
             "boxplot",
+            "histogram",
+            "funnel",
+            "forest",
             "meter",
             "status",
             "spinner",

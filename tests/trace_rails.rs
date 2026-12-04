@@ -5,11 +5,11 @@ use dioxus::prelude::*;
 use panel_kit::widgets::trace::TraceRail;
 use panel_kit_core::widgets::trace::facts::{event_facts, lane_facts, line_count, Expansion};
 use panel_kit_core::widgets::trace::rails::{
-    vertical, vertical_with, RailOptions, RailView, VerticalGraph,
+    vertical, vertical_with, RailOptions, RailRow, RailView, VerticalGraph,
 };
 use panel_kit_core::widgets::trace::time::from_utc;
 use panel_kit_core::widgets::trace::{
-    Edge, EdgeKind, Event, EventKind, ItemRef, Lane, LaneKind, Micros, SessionTree,
+    Edge, EdgeKind, Event, EventKind, ItemRef, Lane, LaneKind, Micros, SessionTree, Tone,
 };
 
 const CSS: &str = include_str!("../assets/panel-kit.css");
@@ -526,6 +526,92 @@ fn an_open_lane_marker_shows_its_lane_facts() {
     assert!(row.contains("aria-controls=\"rail-detail-lane:l/feat\""));
 }
 
+// -- host fold cues -----------------------------------------------------------
+
+fn live() -> RailView {
+    graph().view(&RailOptions {
+        on_select: true,
+        ..opts()
+    })
+}
+
+fn row_mut<'a>(view: &'a mut RailView, id: &str) -> &'a mut RailRow {
+    view.canvas
+        .as_mut()
+        .expect("rows")
+        .rows
+        .iter_mut()
+        .find(|r| r.row_id == id)
+        .unwrap_or_else(|| panic!("no row {id}"))
+}
+
+#[test]
+fn a_dot_standing_for_several_rows_is_a_numbered_bubble() {
+    let mut view = live();
+    row_mut(&mut view, "e2").count = 6;
+    let y = row_mut(&mut view, "e2").y;
+    let html = render(view);
+    let bubbles = html.with_class("g", "pk-tr-rail-bubble");
+    assert_eq!(bubbles.len(), 1, "{}", html.0);
+    let at = html.0.find(bubbles[0]).unwrap();
+    let bubble = &html.0[at..at + html.0[at..].find("</g>").unwrap()];
+    assert!(bubble.contains(&format!("cy=\"{y}\"")), "{bubble}");
+    assert!(bubble.contains(">6</text>"), "{bubble}");
+    assert_eq!(html.count("</text>"), 1, "single dots stay unnumbered");
+    assert_eq!(html.count("<circle"), 8, "one dot per row still");
+}
+
+#[test]
+fn a_host_caret_shows_its_own_state_and_none_leaves_an_empty_slot() {
+    let mut view = live();
+    row_mut(&mut view, "e2").caret = Some(true);
+    row_mut(&mut view, "e3").caret = None;
+    let html = render(view);
+    let folded_open = html.row("e2");
+    assert!(
+        folded_open.contains("aria-expanded=\"true\""),
+        "{folded_open}"
+    );
+    assert!(folded_open.contains("\u{25be}"), "{folded_open}");
+    assert!(
+        !html.has("id=\"rail-detail-e2\""),
+        "an open caret alone opens no fact block"
+    );
+    let plain = html.row("e3");
+    assert!(!plain.contains("aria-expanded"), "{plain}");
+    assert!(
+        plain.contains("<span class=\"pk-tr-rail-caret\" aria-hidden=\"true\"></span>"),
+        "the label column keeps its place: {plain}"
+    );
+    assert!(
+        html.row("e1").contains("\u{25b8}"),
+        "untouched rows keep theirs"
+    );
+}
+
+#[test]
+fn a_tinted_chip_carries_its_tone_class() {
+    let mut view = live();
+    let chipped: Vec<String> = view
+        .canvas
+        .as_ref()
+        .expect("rows")
+        .rows
+        .iter()
+        .filter(|r| r.chip.is_some())
+        .map(|r| r.row_id.clone())
+        .collect();
+    assert_eq!(chipped.len(), 2);
+    row_mut(&mut view, &chipped[0]).chip_tone = Some(Tone::Yellow);
+    let html = render(view);
+    assert!(html
+        .row(&chipped[0])
+        .contains("<span class=\"pk-tr-rail-chip yellow\">"));
+    assert!(html
+        .row(&chipped[1])
+        .contains("<span class=\"pk-tr-rail-chip\">"));
+}
+
 fn heading_buttons(html: &Html) -> Vec<&str> {
     html.tags("button")
         .into_iter()
@@ -674,13 +760,22 @@ fn stylesheet_covers_every_class_the_painter_emits_and_only_known_variables() {
         on_select: true,
         ..opts()
     }));
+    let mut cued = live();
+    for (id, tone) in [("e2", Tone::Blue), ("e5", Tone::Red)] {
+        let row = row_mut(&mut cued, id);
+        row.count = 3;
+        row.caret = None;
+        row.chip_tone = Some(tone);
+        row.chip = Some("[X]".to_owned());
+    }
+    let cued = render(cued);
     let css = CSS
         .split("/* ── Trace: rails")
         .nth(1)
         .and_then(|rest| rest.split("/* ── Trace: swimlane").next())
         .expect("the rail rules sit between the trace section markers");
     let mut tokens: Vec<String> = Vec::new();
-    for html in [&closed, &open] {
+    for html in [&closed, &open, &cued] {
         for (at, _) in html.0.match_indices("class=\"") {
             let rest = &html.0[at + 7..];
             tokens.extend(

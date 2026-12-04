@@ -23,6 +23,9 @@ fn dot_radius(tone: Tone) -> &'static str {
     }
 }
 
+/// Bubble radius in px: 12px across, room for two digits inside a 22px row.
+const BUBBLE_RADIUS: &str = "6";
+
 /// `<title>` markup for an SVG leaf: dioxus-web builds an rsx `title` in the
 /// XHTML namespace, so the native SVG tooltip only works through inner HTML.
 fn svg_tip(text: &str) -> String {
@@ -83,15 +86,51 @@ fn rails(canvas: &RailCanvas) -> Element {
                 }
             }
             for row in canvas.rows.iter() {
+                {dot(row)}
+            }
+        }
+    }
+}
+
+/// One row's dot; a dot standing for several events is a numbered bubble.
+fn dot(row: &RailRow) -> Element {
+    let class = format!(
+        "pk-tr-rail-dot {}{}{}",
+        row.tone.colour(),
+        dead_class(row.dead),
+        on_class(row)
+    );
+    if row.count > 1 {
+        rsx! {
+            g { key: "{row.row_id}", class: "pk-tr-rail-bubble",
                 circle {
-                    key: "{row.row_id}",
-                    class: "pk-tr-rail-dot {row.tone.colour()}{dead_class(row.dead)}{on_class(row)}",
+                    class: "{class}",
                     "data-tone": "{row.tone.name()}",
                     cx: "{row.x}",
                     cy: "{row.y}",
-                    r: dot_radius(row.tone),
+                    r: BUBBLE_RADIUS,
                     dangerous_inner_html: svg_tip(&row.title),
                 }
+                text {
+                    class: "pk-tr-rail-count",
+                    x: "{row.x}",
+                    y: "{row.y}",
+                    text_anchor: "middle",
+                    dominant_baseline: "central",
+                    "{row.count}"
+                }
+            }
+        }
+    } else {
+        rsx! {
+            circle {
+                key: "{row.row_id}",
+                class: "{class}",
+                "data-tone": "{row.tone.name()}",
+                cx: "{row.x}",
+                cy: "{row.y}",
+                r: dot_radius(row.tone),
+                dangerous_inner_html: svg_tip(&row.title),
             }
         }
     }
@@ -106,25 +145,33 @@ fn on_class(row: &RailRow) -> &'static str {
 }
 
 /// The disclosure caret: the table's fold glyphs, quiet until hover, focus or
-/// open. Only button rows carry one.
-fn caret(open: bool) -> Element {
+/// open. Every button row keeps the slot; `None` leaves it blank.
+fn caret(state: Option<bool>) -> Element {
     rsx! {
         span {
             class: "pk-tr-rail-caret",
             aria_hidden: "true",
-            if open { "\u{25be}" } else { "\u{25b8}" }
+            match state {
+                Some(true) => "\u{25be}",
+                Some(false) => "\u{25b8}",
+                None => "",
+            }
         }
     }
 }
 
 fn cells(row: &RailRow) -> Element {
+    let chip_class = match row.chip_tone {
+        Some(tone) => format!("pk-tr-rail-chip {}", tone.colour()),
+        None => "pk-tr-rail-chip".to_owned(),
+    };
     rsx! {
         time { class: "pk-tr-rail-time", datetime: "{row.iso}", "{row.stamp}" }
         if let Some(chip) = row.chip.as_ref() {
-            span { class: "pk-tr-rail-chip", "{chip}" }
+            span { class: "{chip_class}", "{chip}" }
         }
         if row.hit == Hit::Button {
-            {caret(row.open)}
+            {caret(row.caret)}
         }
         span { class: "pk-tr-rail-label", "{row.label}" }
     }
@@ -175,7 +222,7 @@ fn row_item(
                     class: "{class}",
                     r#type: "button",
                     title: "{row.title}",
-                    aria_expanded: "{row.open}",
+                    aria_expanded: row.caret.map(|open| open.to_string()),
                     aria_controls: "{row.detail_dom_id}",
                     onclick: move |_| {
                         if let Some(handler) = on_toggle {

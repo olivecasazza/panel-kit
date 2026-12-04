@@ -30,8 +30,8 @@
         "CHANGELOG.md",
         "Cargo.toml",
         "Cargo.lock",
-        "crates/panel-kit-core/Cargo.toml",
-        "crates/panel-kit-tui/Cargo.toml"
+        "crates/*/Cargo.toml",
+        "tools/*/Cargo.toml"
       ],
       "message": "chore(release): ${nextRelease.version}\n\n${nextRelease.notes}"
     }],

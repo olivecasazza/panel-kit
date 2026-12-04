@@ -23,7 +23,7 @@ mkWorkspaceSpec {
 
   layout = {
     units = "Cells";
-    viewport = [ 160.0 52.0 ];
+    viewport = [ 192.0 52.0 ];
     preferred_mode = "Floating";
     clamp = {
       outer_w = 0.0;
@@ -139,6 +139,19 @@ mkWorkspaceSpec {
     (panel "Inputs" "Inputs" "inputs"
       (window 129.0 0.0 29.0 34.0 11 1 3)
       { kind = "form"; source = bindingSource "canary.inputs"; })
+
+    (panel "Frames" "Frames" "frames"
+      (window 129.0 37.0 29.0 15.0 12 1 3)
+      { kind = "histogram"; source = bindingSource "canary.frames"; unit = "ms"; })
+
+    # Fourth column.
+    (panel "Funnel" "Funnel" "funnel"
+      (window 161.0 0.0 29.0 12.0 13 1 3)
+      { kind = "funnel"; source = bindingSource "canary.funnel"; })
+
+    (panel "Estimates" "Estimates" "estimates"
+      (window 161.0 13.0 29.0 15.0 14 1 3)
+      { kind = "forest"; source = bindingSource "canary.estimates"; unit = "pass@1"; })
   ];
 
   # Satisfied on every backend: it requires no capability, so each paints the

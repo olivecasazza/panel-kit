@@ -55,6 +55,19 @@ pub fn format_day_time(at: Micros) -> String {
     out
 }
 
+/// `YYYY-MM` of `at`: the rail stamp for rows months or years apart.
+pub fn format_month(at: Micros) -> String {
+    let c = civil(at);
+    let mut out = format!("{:04}-", c.year);
+    push_2(&mut out, c.month);
+    out
+}
+
+/// `YYYY` of `at`: the rail stamp for rows years apart.
+pub fn format_year(at: Micros) -> String {
+    format!("{:04}", civil(at).year)
+}
+
 /// `%b %-d %H:%M` of `at`, e.g. `Oct 1 00:10`: the tooltip stamp of a rail row.
 pub fn format_tooltip(at: Micros) -> String {
     format_title_stamp(at)

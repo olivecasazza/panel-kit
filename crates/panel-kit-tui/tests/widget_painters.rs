@@ -599,3 +599,168 @@ fn time_series_safely_handles_buffer_overflow_boundaries() {
         }
     }
 }
+
+#[test]
+fn histogram_safely_handles_buffer_overflow_boundaries() {
+    let binned = workspace_canary::Metrics::new().frame_histogram().binned();
+    let theme = ResolvedTuiTheme::default();
+
+    for (buf_w, buf_h) in [(95, 15), (40, 5), (29, 17), (80, 24)] {
+        for (area_y, area_h) in [(0, 15), (1, 15), (2, 15), (5, 20), (0, 1), (0, 2)] {
+            let mut terminal = Terminal::new(TestBackend::new(buf_w, buf_h)).unwrap();
+            terminal.draw(|f| {
+                let rect = Rect::new(0, area_y, buf_w, area_h);
+                charts::histogram(f, rect, &theme, &binned, "ms");
+            }).expect("histogram must never panic when area overflows frame buffer");
+        }
+    }
+}
+
+#[test]
+fn histogram_paints_the_shared_caption_edges_and_note_in_cells() {
+    use panel_kit_core::widgets::histogram::histogram as bin;
+    let theme = ResolvedTuiTheme::default();
+    // (case, samples, rows tall, text that must appear, text that must not)
+    type Case = (&'static str, Vec<f64>, u16, Vec<String>, Vec<&'static str>);
+    let cases: [Case; 3] = [
+        (
+            "caption, one row per bin, counts",
+            vec![0.0, 0.0, 0.0, 2.0],
+            6,
+            vec!["Histogram (ms), n=4, bin 1.0".into(), "0.0-1.0 ms".into(), "1.0-2.0 ms".into()],
+            vec!["left out"],
+        ),
+        ("empty chart says why", vec![], 4, vec!["no finite samples".into()], vec![]),
+        (
+            "dropped samples noted on the last row",
+            vec![1.0, 2.0, f64::NAN],
+            6,
+            vec!["1 non-finite sample left out".into()],
+            vec![],
+        ),
+    ];
+    for (case, samples, rows, present, absent) in cases {
+        let binned = bin(&samples, 2);
+        let mut terminal = Terminal::new(TestBackend::new(40, rows)).unwrap();
+        terminal
+            .draw(|f| charts::histogram(f, Rect::new(0, 0, 40, rows), &theme, &binned, "ms"))
+            .unwrap();
+        let buffer = terminal.backend().buffer().clone();
+        let text: String = (0..rows)
+            .map(|y| (0..40).map(|x| buffer[(x, y)].symbol().to_owned()).collect::<String>() + "\n")
+            .collect();
+        for needle in &present {
+            assert!(text.contains(needle.as_str()), "{case}: missing {needle:?} in\n{text}");
+        }
+        for needle in &absent {
+            assert!(!text.contains(needle), "{case}: unexpected {needle:?} in\n{text}");
+        }
+    }
+}
+
+#[test]
+fn funnel_safely_handles_buffer_overflow_boundaries() {
+    let funnel = panel_kit_core::widgets::funnel::Funnel::new(&workspace_canary::dataset_funnel());
+    let theme = ResolvedTuiTheme::default();
+
+    for (buf_w, buf_h) in [(95, 15), (40, 5), (29, 12), (80, 24)] {
+        for (area_y, area_h) in [(0, 15), (1, 15), (2, 15), (5, 20), (0, 1), (0, 2)] {
+            let mut terminal = Terminal::new(TestBackend::new(buf_w, buf_h)).unwrap();
+            terminal.draw(|f| {
+                let rect = Rect::new(0, area_y, buf_w, area_h);
+                charts::funnel(f, rect, &theme, &funnel);
+            }).expect("funnel must never panic when area overflows frame buffer");
+        }
+    }
+}
+
+#[test]
+fn funnel_paints_the_shared_caption_counts_and_growth_note_in_cells() {
+    use panel_kit_core::widgets::funnel::{Funnel, FunnelStage};
+    let theme = ResolvedTuiTheme::default();
+    // (case, counts, rows tall, text that must appear)
+    type Case = (&'static str, Vec<u64>, u16, Vec<&'static str>);
+    let cases: [Case; 3] = [
+        ("caption and kept share", vec![1000, 800], 5, vec!["Funnel 1000 -> 800 (80.0% overall)", "800 (80.0% of prev)"]),
+        ("empty funnel says why", vec![], 4, vec!["no stages"]),
+        ("growth noted on the last row", vec![10, 15], 6, vec!["grew +5", "s1 has more items"]),
+    ];
+    for (case, counts, rows, present) in cases {
+        let stages: Vec<FunnelStage> = counts
+            .iter()
+            .enumerate()
+            .map(|(i, &c)| FunnelStage::new(format!("s{i}"), c))
+            .collect();
+        let mut terminal = Terminal::new(TestBackend::new(60, rows)).unwrap();
+        terminal
+            .draw(|f| charts::funnel(f, Rect::new(0, 0, 60, rows), &theme, &Funnel::new(&stages)))
+            .unwrap();
+        let buffer = terminal.backend().buffer().clone();
+        let text: String = (0..rows)
+            .map(|y| (0..60).map(|x| buffer[(x, y)].symbol().to_owned()).collect::<String>() + "\n")
+            .collect();
+        for needle in &present {
+            assert!(text.contains(needle), "{case}: missing {needle:?} in\n{text}");
+        }
+    }
+}
+
+#[test]
+fn forest_safely_handles_buffer_overflow_boundaries() {
+    let forest = workspace_canary::adapter_estimates().view();
+    let theme = ResolvedTuiTheme::default();
+
+    for (buf_w, buf_h) in [(95, 15), (40, 5), (29, 15), (80, 24), (3, 3)] {
+        for (area_y, area_h) in [(0, 15), (1, 15), (2, 15), (5, 20), (0, 1), (0, 2)] {
+            let mut terminal = Terminal::new(TestBackend::new(buf_w, buf_h)).unwrap();
+            terminal.draw(|f| {
+                let rect = Rect::new(0, area_y, buf_w, area_h);
+                charts::forest(f, rect, &theme, &forest, "pass@1");
+            }).expect("forest must never panic when area overflows frame buffer");
+        }
+    }
+}
+
+#[test]
+fn forest_marks_land_in_the_cells_core_computes() {
+    use panel_kit_core::widgets::forest::{cell_at, cell_span, Estimate, ForestModel};
+    let theme = ResolvedTuiTheme::default();
+    let model = ForestModel {
+        estimates: vec![
+            Estimate { label: "base".into(), mean: 1.0, lo: 0.0, hi: 2.0, n: 5 },
+            Estimate { label: "lora".into(), mean: 3.0, lo: 2.5, hi: 4.0, n: 5 },
+        ],
+        reference: Some(1.0),
+    };
+    let forest = model.view();
+    let (w, h) = (40u16, 9u16);
+    let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
+    terminal.draw(|f| charts::forest(f, Rect::new(0, 0, w, h), &theme, &forest, "pass@1")).unwrap();
+    let buffer = terminal.backend().buffer().clone();
+    let row_text = |y: u16| (0..w).map(|x| buffer[(x, y)].symbol().to_owned()).collect::<String>();
+
+    // Label column is the longest label (4), then one gap cell.
+    let track_x = 5u16;
+    let track_w = w - track_x;
+    // (case, track row, estimate index)
+    for (case, index) in [("base row", 0usize), ("lora row", 1)] {
+        let row = &forest.rows[index];
+        let y = (0..h).find(|&y| row_text(y).starts_with(&row.estimate.label)).expect(case);
+        let line = row_text(y);
+        let glyph = |cell: u16| buffer[(track_x + cell, y)].symbol().to_owned();
+        assert!(line.starts_with(&row.estimate.label), "{case}: {line}");
+        assert_eq!(glyph(cell_at(row.mean_frac, track_w)), "o", "{case}: point in\n{line}");
+        let (start, end) = cell_span(row.lo_frac, row.hi_frac, track_w);
+        for cell in start..end {
+            assert!(matches!(glyph(cell).as_str(), "-" | "o" | "|"), "{case}: interval gap at {cell} in\n{line}");
+        }
+        let below = format!("{}\n{}", row_text(y + 1), row_text(y + 2));
+        assert!(below.contains(&row.value), "{case}: value missing in\n{below}");
+        if let Some(verdict) = &row.verdict {
+            assert!(below.contains(verdict.as_str()), "{case}: verdict missing in\n{below}");
+        }
+    }
+    let reference_cell = cell_at(forest.reference_frac.unwrap(), track_w);
+    let lora_y = (0..h).find(|&y| row_text(y).starts_with("lora")).unwrap();
+    assert_eq!(buffer[(track_x + reference_cell, lora_y)].symbol(), "|", "reference line on the lora row");
+}

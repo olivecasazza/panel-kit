@@ -551,7 +551,8 @@ fn rail_fork(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, fork: &RailFo
     );
 }
 
-/// One row's dot in the gutter; the selected dot takes the text-coloured ring.
+/// One row's dot in the gutter; the selected dot takes the text-coloured ring,
+/// and a dot standing for several events is a numbered disc.
 fn rail_dot(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, row: &RailRow) {
     let (fill, ring, border) = if row.selected {
         (tone_color(theme, row.tone), theme.text, 2.0)
@@ -560,19 +561,35 @@ fn rail_dot(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, row: &RailRow)
     } else {
         (tone_color(theme, row.tone), tone_color(theme, row.tone), 1.5)
     };
-    parent.spawn((
+    let side = if row.count > 1 { CLUSTER_PX } else { 7.0 };
+    let mut dot = parent.spawn((
         TraceRailDot {
             id: row.row_id.clone(),
             selected: row.selected,
         },
         Node {
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
             border: UiRect::all(Val::Px(border)),
-            ..boxed(row.x as f32 - 3.5, row.y as f32 - 3.5, 7.0, 7.0)
+            ..boxed(
+                row.x as f32 - side / 2.0,
+                row.y as f32 - side / 2.0,
+                side,
+                side,
+            )
         },
         BorderRadius::MAX,
         BackgroundColor(fill),
         BorderColor(ring),
     ));
+    if row.count > 1 {
+        let count_tint = if row.tone == Tone::Hollow {
+            theme.text
+        } else {
+            theme.background
+        };
+        dot.with_children(|dot| label_text(dot, row.count.to_string(), 8.0, count_tint));
+    }
 }
 
 /// One row band: its stamp, chip and caption, framed when selected.
@@ -621,7 +638,10 @@ fn rail_row(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, gutter: f32, r
         }
         label_text(line, row.stamp.clone(), 10.0, theme.text_muted);
         if let Some(chip) = &row.chip {
-            label_text(line, chip.clone(), 10.0, theme.primary);
+            let tint = row
+                .chip_tone
+                .map_or(theme.primary, |tone| tone_color(theme, tone));
+            label_text(line, chip.clone(), 10.0, tint);
         }
         let tint = if row.lane_marker {
             theme.text_muted
