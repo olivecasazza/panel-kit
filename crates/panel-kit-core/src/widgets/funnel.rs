@@ -59,12 +59,13 @@ impl FunnelRow {
         self.of_first.unwrap_or(0.0).clamp(0.0, 1.0)
     }
 
-    /// Gauge value text: the count, then what happened since the last stage.
+    /// Gauge value text: the count, then its share of the previous stage
+    /// ("of prev", not "kept": a stage may itself be named "kept").
     /// Plain ASCII, because terminal canaries also run in an ASCII charset.
     pub fn value_text(&self) -> String {
         match (self.delta, self.of_prev) {
             (Some(d), _) if d > 0 => format!("{} (grew +{d})", self.count),
-            (Some(_), Some(kept)) => format!("{} ({:.1}% kept)", self.count, kept * 100.0),
+            (Some(_), Some(share)) => format!("{} ({:.1}% of prev)", self.count, share * 100.0),
             _ => self.count.to_string(),
         }
     }
@@ -118,12 +119,12 @@ impl Funnel {
             .collect()
     }
 
-    /// Caption: first and last counts and the share kept end to end.
+    /// Caption: first and last counts and the last stage's share of the first.
     pub fn caption(&self) -> String {
         match (self.rows.first(), self.rows.last()) {
             (Some(first), Some(last)) if self.rows.len() > 1 => match last.of_first {
                 Some(kept) => format!(
-                    "Funnel {} -> {} ({:.1}% kept)",
+                    "Funnel {} -> {} ({:.1}% overall)",
                     first.count,
                     last.count,
                     kept * 100.0
@@ -193,10 +194,10 @@ mod tests {
 
     #[rstest]
     #[case::the_first_is_full(vec![8, 4], 0, 1.0, "8")]
-    #[case::half_kept(vec![8, 4], 1, 0.5, "4 (50.0% kept)")]
+    #[case::half_kept(vec![8, 4], 1, 0.5, "4 (50.0% of prev)")]
     #[case::growth_clamps_the_bar_and_says_so(vec![8, 16], 1, 1.0, "16 (grew +8)")]
     #[case::after_an_empty_start(vec![0, 3], 1, 0.0, "3 (grew +3)")]
-    #[case::equal_is_not_growth(vec![5, 5], 1, 1.0, "5 (100.0% kept)")]
+    #[case::equal_is_not_growth(vec![5, 5], 1, 1.0, "5 (100.0% of prev)")]
     #[case::after_an_empty_stage(vec![5, 0, 2], 2, 0.4, "2 (grew +2)")]
     fn each_gauge_has_a_bar_and_a_kept_share(
         #[case] counts: Vec<u64>,
@@ -212,7 +213,7 @@ mod tests {
     #[rstest]
     #[case::empty(vec![], "Funnel")]
     #[case::one_stage(vec![7], "Funnel 7")]
-    #[case::end_to_end(vec![1000, 800, 600], "Funnel 1000 -> 600 (60.0% kept)")]
+    #[case::end_to_end(vec![1000, 800, 600], "Funnel 1000 -> 600 (60.0% overall)")]
     #[case::empty_start(vec![0, 3], "Funnel 0 -> 3")]
     fn the_caption_summarises_end_to_end(#[case] counts: Vec<u64>, #[case] caption: &str) {
         assert_eq!(Funnel::new(&stages(&counts)).caption(), caption);

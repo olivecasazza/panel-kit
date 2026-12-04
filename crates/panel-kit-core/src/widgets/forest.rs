@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 
 use super::histogram::axis_number;
 
+/// Widest the label column may get, as a share of the row.
+pub const LABEL_MAX_SHARE: f64 = 0.45;
+
 /// One estimate to plot.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "spec-schema", derive(schemars::JsonSchema))]
@@ -144,6 +147,13 @@ impl ForestModel {
 }
 
 impl Forest {
+    /// Characters in the longest label. Every renderer sizes the label column
+    /// to it (capped at [`LABEL_MAX_SHARE`] of the row), so labels that
+    /// differ only at the end stay distinguishable.
+    pub fn label_chars(&self) -> usize {
+        self.rows.iter().map(|row| row.estimate.label.chars().count()).max().unwrap_or(0)
+    }
+
     /// Caption: unit and axis range (plus the reference). Plain ASCII.
     pub fn caption(&self, unit: &str) -> String {
         if self.rows.is_empty() && self.reference_frac.is_none() {
@@ -407,6 +417,15 @@ mod tests {
         assert_eq!(view.caption("ms"), caption);
         assert_eq!(view.note().as_deref(), note);
         assert!(view.caption("ms").is_ascii());
+    }
+
+    #[rstest]
+    #[case::empty(&[], 0)]
+    #[case::longest_wins(&["a", "spot-determinism-long", "b"], 21)]
+    #[case::counts_chars_not_bytes(&["\u{e9}t\u{e9}"], 3)]
+    fn the_label_column_fits_the_longest_label(#[case] labels: &[&str], #[case] chars: usize) {
+        let estimates: Vec<Estimate> = labels.iter().map(|l| est(l, 1.0, 0.0, 2.0)).collect();
+        assert_eq!(forest(&estimates, None).label_chars(), chars);
     }
 
     #[rstest]

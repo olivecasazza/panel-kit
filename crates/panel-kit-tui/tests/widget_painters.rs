@@ -627,7 +627,7 @@ fn histogram_paints_the_shared_caption_edges_and_note_in_cells() {
             "caption, one row per bin, counts",
             vec![0.0, 0.0, 0.0, 2.0],
             6,
-            vec!["Histogram (ms), n=4, bin 1.0".into(), "0.0".into(), "1.0".into()],
+            vec!["Histogram (ms), n=4, bin 1.0".into(), "0.0-1.0 ms".into(), "1.0-2.0 ms".into()],
             vec!["left out"],
         ),
         ("empty chart says why", vec![], 4, vec!["no finite samples".into()], vec![]),
@@ -681,7 +681,7 @@ fn funnel_paints_the_shared_caption_counts_and_growth_note_in_cells() {
     // (case, counts, rows tall, text that must appear)
     type Case = (&'static str, Vec<u64>, u16, Vec<&'static str>);
     let cases: [Case; 3] = [
-        ("caption and kept share", vec![1000, 800], 5, vec!["Funnel 1000 -> 800 (80.0% kept)", "800 (80.0%"]),
+        ("caption and kept share", vec![1000, 800], 5, vec!["Funnel 1000 -> 800 (80.0% overall)", "800 (80.0% of prev)"]),
         ("empty funnel says why", vec![], 4, vec!["no stages"]),
         ("growth noted on the last row", vec![10, 15], 6, vec!["grew +5", "s1 has more items"]),
     ];

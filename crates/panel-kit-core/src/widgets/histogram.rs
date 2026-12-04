@@ -80,21 +80,29 @@ impl Histogram {
         self.bins.first().map_or(0.0, |b| b.hi - b.lo)
     }
 
-    /// A bar's label: its bin's lower edge, at the precision the bin width
-    /// needs. Lower edges keep labels short enough for a terminal gauge
-    /// column; the caption carries the width.
-    pub fn edge_label(&self, index: usize) -> String {
-        self.bins
-            .get(index)
-            .map_or_else(String::new, |bin| axis_number(bin.lo, self.bin_width()))
+    /// A bar's label: its bin's range and the unit, at the precision the
+    /// bin width needs ("0-66 min"). " to " separates the edges when the
+    /// lower one is negative, where a hyphen would read as a minus sign.
+    pub fn bin_label(&self, index: usize, unit: &str) -> String {
+        let Some(bin) = self.bins.get(index) else {
+            return String::new();
+        };
+        let step = self.bin_width();
+        let (lo, hi) = (axis_number(bin.lo, step), axis_number(bin.hi, step));
+        let range = if bin.lo < 0.0 { format!("{lo} to {hi}") } else { format!("{lo}-{hi}") };
+        if unit.is_empty() {
+            range
+        } else {
+            format!("{range} {unit}")
+        }
     }
 
-    /// One gauge per bin: lower edge, bar relative to the fullest bin, and
-    /// the count as text.
-    pub fn gauges(&self) -> Vec<GaugeModel> {
+    /// One gauge per bin: range and unit, bar relative to the fullest bin,
+    /// and the count as text.
+    pub fn gauges(&self, unit: &str) -> Vec<GaugeModel> {
         (0..self.bins.len())
             .map(|i| GaugeModel {
-                label: self.edge_label(i),
+                label: self.bin_label(i, unit),
                 ratio: self.fraction(self.bins[i].count),
                 text: self.bins[i].count.to_string(),
             })
@@ -264,11 +272,20 @@ mod tests {
     }
 
     #[rstest]
-    #[case::first_edge(0, "0.0")]
-    #[case::last_edge(1, "1.0")]
-    #[case::out_of_range_is_blank(2, "")]
-    fn bars_are_labelled_by_their_lower_edge(#[case] index: usize, #[case] label: &str) {
-        assert_eq!(histogram(&[0.0, 1.0, 2.0], 2).edge_label(index), label);
+    #[case::first_bin(&[0.0, 1.0, 2.0], 0, "ms", "0.0-1.0 ms")]
+    #[case::last_bin(&[0.0, 1.0, 2.0], 1, "ms", "1.0-2.0 ms")]
+    #[case::no_unit_no_trailing_space(&[0.0, 1.0, 2.0], 0, "", "0.0-1.0")]
+    #[case::negative_edge_reads_as_a_range(&[-4.0, 0.0], 0, "C", "-4.0 to -2.0 C")]
+    #[case::out_of_range_is_blank(&[0.0, 1.0, 2.0], 2, "ms", "")]
+    fn bars_are_labelled_by_their_range_and_unit(
+        #[case] samples: &[f64],
+        #[case] index: usize,
+        #[case] unit: &str,
+        #[case] label: &str,
+    ) {
+        let label_text = histogram(samples, 2).bin_label(index, unit);
+        assert_eq!(label_text, label);
+        assert!(label_text.is_ascii());
     }
 
     #[rstest]
@@ -300,12 +317,12 @@ mod tests {
 
     #[test]
     fn gauges_carry_each_bins_range_share_and_count() {
-        let gauges = histogram(&[0.0, 0.0, 0.0, 2.0], 2).gauges();
+        let gauges = histogram(&[0.0, 0.0, 0.0, 2.0], 2).gauges("ms");
         let rows: Vec<(&str, f64, &str)> = gauges
             .iter()
             .map(|g| (g.label.as_str(), g.ratio, g.text.as_str()))
             .collect();
-        assert_eq!(rows, [("0.0", 1.0, "3"), ("1.0", 1.0 / 3.0, "1")]);
+        assert_eq!(rows, [("0.0-1.0 ms", 1.0, "3"), ("1.0-2.0 ms", 1.0 / 3.0, "1")]);
     }
 
     #[rstest]

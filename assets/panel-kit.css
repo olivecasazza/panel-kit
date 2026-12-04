@@ -324,11 +324,13 @@ button { font-family:var(--mono); }
 .pk-chart figcaption { color:var(--color-text-muted); font-size:.62rem;
   text-transform:uppercase; letter-spacing:var(--label-tracking); }
 .pk-chart-note { margin:0; color:var(--color-text-muted); font-size:.6rem; }
-/* Forest plot: an 8rem label beside a .55rem track; the marks are placed by
-   the painter at core-computed fractions of the track. */
+/* Forest plot: a label column as wide as the longest label (at most 45% of
+   the row) beside a .55rem track; the marks are placed by the painter at
+   core-computed fractions of the track. */
 .pk-forest-rows { display:flex; flex-direction:column; gap:.5rem; margin:0;
   padding:0; list-style:none; }
-.pk-forest-row { display:grid; grid-template-columns:8rem minmax(0,1fr);
+.pk-forest-row { display:grid;
+  grid-template-columns:min(var(--pk-forest-label, 8rem), 45%) minmax(0,1fr);
   align-items:center; gap:.125rem .5rem; font-size:.72rem; }
 .pk-forest-label { color:var(--color-text); min-width:0; overflow:hidden;
   text-overflow:ellipsis; white-space:nowrap; }

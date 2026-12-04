@@ -1,4 +1,4 @@
-use panel_kit_core::widgets::forest::{cell_at, cell_span, Forest};
+use panel_kit_core::widgets::forest::{LABEL_MAX_SHARE, cell_at, cell_span, Forest};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::text::Span;
@@ -35,13 +35,8 @@ pub fn forest(f: &mut Frame, area: Rect, t: &ResolvedTuiTheme, forest: &Forest, 
     let note = forest.note();
     let note_rows = u16::from(note.is_some() && area.height > 2);
     let rows_end = bottom - note_rows;
-    let label_w = forest
-        .rows
-        .iter()
-        .map(|row| row.estimate.label.chars().count() as u16)
-        .max()
-        .unwrap_or(0)
-        .min(area.width / 3);
+    let cap = (f64::from(area.width) * LABEL_MAX_SHARE) as u16;
+    let label_w = u16::try_from(forest.label_chars()).unwrap_or(u16::MAX).min(cap);
     let track_x = area.x + label_w + u16::from(label_w > 0);
     let track_w = (area.x + area.width).saturating_sub(track_x);
 

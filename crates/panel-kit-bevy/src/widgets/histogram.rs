@@ -25,7 +25,7 @@ pub fn spawn(
         parent,
         theme,
         histogram.caption(unit),
-        &histogram.gauges(),
+        &histogram.gauges(unit),
         histogram.note(),
     );
 }

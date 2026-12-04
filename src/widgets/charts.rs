@@ -333,7 +333,7 @@ pub fn histogram(histogram: &Histogram, unit: &str) -> Element {
     captioned_gauges(
         "pk-histogram",
         &histogram.caption(unit),
-        &histogram.gauges(),
+        &histogram.gauges(unit),
         histogram.note(),
     )
 }
@@ -351,6 +351,7 @@ pub fn funnel(funnel: &Funnel) -> Element {
 pub fn forest(forest: &Forest, unit: &str) -> Element {
     let caption = forest.caption(unit);
     let reference = forest.reference_frac.map(|r| format!("left:{:.3}%;", r * 100.0));
+    let label_column = format!("--pk-forest-label:{}ch;", forest.label_chars());
     let rows: Vec<ForestPaint> = forest
         .rows
         .iter()
@@ -370,7 +371,7 @@ pub fn forest(forest: &Forest, unit: &str) -> Element {
         figure { class: "pk-widget pk-chart pk-forest",
             figcaption { "{caption}" }
             if !rows.is_empty() {
-                ol { class: "pk-forest-rows", role: "list",
+                ol { class: "pk-forest-rows", role: "list", style: "{label_column}",
                     for ForestPaint { label, ci, point, detail, aria } in rows.iter() {
                         li { class: "pk-forest-row",
                             span { class: "pk-forest-label", "{label}" }

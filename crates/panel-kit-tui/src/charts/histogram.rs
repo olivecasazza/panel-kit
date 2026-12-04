@@ -25,7 +25,7 @@ pub fn histogram(
         area,
         t,
         &histogram.caption(unit),
-        &histogram.gauges(),
+        &histogram.gauges(unit),
         histogram.note(),
     );
 }

@@ -211,7 +211,7 @@ fn HistogramProbe(samples: Vec<f64>, bins: usize) -> Element {
 }
 
 #[rstest::rstest]
-#[case::bars_for_every_bin(vec![0.0, 0.0, 0.0, 2.0], 2, 2, &["Histogram (ms), n=4, bin 1.0", ">0.0<", ">1.0<", ">3<"], &["pk-chart-note"])]
+#[case::bars_for_every_bin(vec![0.0, 0.0, 0.0, 2.0], 2, 2, &["Histogram (ms), n=4, bin 1.0", ">0.0-1.0 ms<", ">1.0-2.0 ms<", ">3<"], &["pk-chart-note"])]
 #[case::empty_says_why(vec![], 4, 0, &["Histogram (ms), n=0", "no finite samples"], &["pk-gauges"])]
 #[case::dropped_samples_are_counted(vec![1.0, 2.0, f64::NAN], 2, 2, &["1 non-finite sample left out"], &[])]
 #[case::one_value_is_one_full_bar(vec![7.0, 7.0], 5, 1, &["Histogram (ms), n=2<", "width:100%"], &["pk-chart-note"])]
@@ -244,7 +244,7 @@ fn FunnelProbe(counts: Vec<u64>) -> Element {
 }
 
 #[rstest::rstest]
-#[case::attrition(vec![1000, 800], 2, &["Funnel 1000 -&gt; 800 (80.0% kept)", ">stage0<", "800 (80.0% kept)", "width:80%"], &["pk-chart-note"])]
+#[case::attrition(vec![1000, 800], 2, &["Funnel 1000 -&gt; 800 (80.0% overall)", ">stage0<", "800 (80.0% of prev)", "width:80%"], &["pk-chart-note"])]
 #[case::empty_says_why(vec![], 0, &["no stages"], &["pk-gauges"])]
 #[case::growth_is_called_out(vec![10, 15], 2, &["15 (grew +5)", "stage1 has more items than the stage before it", "width:100%"], &[])]
 #[case::empty_start_has_no_bars(vec![0, 3], 2, &["Funnel 0 -&gt; 3", "width:0%"], &[])]
