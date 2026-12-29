@@ -9,7 +9,7 @@
 //! `non-scaling-stroke` gives, and repaints it whenever that size changes.
 
 use bevy::prelude::*;
-use panel_kit_core::widgets::charts::SeriesView;
+use panel_kit_core::widgets::charts::{data_bounds_span, SeriesView};
 
 use super::{raster, series_tints, styled_text, TextStyle};
 use crate::theme::BevyTheme;
@@ -38,29 +38,12 @@ struct PolylineLayer;
 
 /// Shared x span across every point, widened by one unit when flat.
 fn x_span(series: &[SeriesView<'_>]) -> Option<(f64, f64)> {
-    span(series.iter().flat_map(|item| item.points.iter().map(|point| point.0)))
+    data_bounds_span(series.iter().flat_map(|item| item.points.iter().map(|point| point.0)))
 }
 
 /// Shared y span across every point, widened by one unit when flat.
 fn y_span(series: &[SeriesView<'_>]) -> Option<(f64, f64)> {
-    span(series.iter().flat_map(|item| item.points.iter().map(|point| point.1)))
-}
-
-fn span(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
-    let mut lo = f64::MAX;
-    let mut hi = f64::MIN;
-    for value in values {
-        lo = lo.min(value);
-        hi = hi.max(value);
-    }
-    if lo > hi {
-        return None;
-    }
-    if (hi - lo).abs() < f64::EPSILON {
-        hi = lo + 1.0;
-    }
-
-    Some((lo, hi))
+    data_bounds_span(series.iter().flat_map(|item| item.points.iter().map(|point| point.1)))
 }
 
 /// Format an axis value without a trailing `.00`.
@@ -141,11 +124,18 @@ pub fn spawn(
                     ..default()
                 })
                 .with_children(|plot| {
-                    // Max and min share grid cell 1/1, as `.pk-chart-scale` does.
-                    for bound in ys.map(|(lo, hi)| [hi, lo]).into_iter().flatten() {
+                    // Max and min share grid cell 1/1, as `.pk-chart-scale` does:
+                    // max reads at the top of it, min at the bottom.
+                    let bounds = ys.map(|(lo, hi)| {
+                        [
+                            (hi, JustifyContent::FlexStart),
+                            (lo, JustifyContent::FlexEnd),
+                        ]
+                    });
+                    for (bound, justify_content) in bounds.into_iter().flatten() {
                         plot.spawn(Node {
                             flex_direction: FlexDirection::Column,
-                            justify_content: JustifyContent::SpaceBetween,
+                            justify_content,
                             align_items: AlignItems::FlexEnd,
                             grid_row: GridPlacement::start(1),
                             grid_column: GridPlacement::start(1),
@@ -153,7 +143,10 @@ pub fn spawn(
                         })
                         .with_children(|scale| {
                             let label = styled_text(scale, unit_text(bound, unit), axis_label());
-                            scale.commands().entity(label).insert(TextLayout::new_with_no_wrap());
+                            scale
+                                .commands()
+                                .entity(label)
+                                .insert(TextLayout::new_with_no_wrap());
                         });
                     }
                     plot.spawn((
@@ -218,7 +211,10 @@ pub fn spawn(
                                     BackgroundColor(tints[index % tints.len()]),
                                 ));
                                 let name = styled_text(entry, item.name, small(0.64));
-                                entry.commands().entity(name).insert(TextLayout::new_with_no_wrap());
+                                entry
+                                    .commands()
+                                    .entity(name)
+                                    .insert(TextLayout::new_with_no_wrap());
                             });
                     }
                 });
@@ -259,7 +255,9 @@ fn paint_polylines(
         let image = raster::rgba_image(size, pixels);
         let handle = images.add(image);
         for layer in children.iter().filter(|child| layers.contains(*child)) {
-            commands.entity(layer).insert(ImageNode::new(handle.clone()));
+            commands
+                .entity(layer)
+                .insert(ImageNode::new(handle.clone()));
         }
     }
 }
@@ -416,7 +414,9 @@ mod tests {
         let theme = theme();
         let mut world = paint(&theme, activity(), "ms");
 
-        let figures = nodes(&mut world, |node| node.row_gap == Val::Px(theme.metrics.rem(0.4)));
+        let figures = nodes(&mut world, |node| {
+            node.row_gap == Val::Px(theme.metrics.rem(0.4))
+        });
         assert_eq!(figures.len(), 1);
         assert_eq!(figures[0].flex_direction, FlexDirection::Column);
         assert_eq!(figures[0].width, Val::Percent(100.0));
@@ -441,13 +441,16 @@ mod tests {
         let shown: Vec<&str> = labels.iter().map(|label| label.0.as_str()).collect();
         assert_eq!(shown, ["34.30 ms", "14.75 ms", "0", "4.70"]);
         for (_, _, line_height, color) in &labels {
-            assert!(matches!(line_height, LineHeight::RelativeToFont(v) if *v == 1.0), "{line_height:?}");
+            assert!(
+                matches!(line_height, LineHeight::RelativeToFont(v) if *v == 1.0),
+                "{line_height:?}"
+            );
             assert_eq!(*color, theme.text_muted);
         }
     }
 
     #[test]
-    fn scale_labels_share_one_grid_cell_right_aligned() {
+    fn scale_labels_share_one_grid_cell_right_aligned_max_top_min_bottom() {
         let theme = theme();
         let mut world = paint(&theme, activity(), "ms");
 
@@ -455,11 +458,20 @@ mod tests {
             node.grid_column == GridPlacement::start(1) && node.grid_row == GridPlacement::start(1)
         });
         assert_eq!(scales.len(), 2);
-        for scale in scales {
+        for scale in &scales {
             assert_eq!(scale.flex_direction, FlexDirection::Column);
-            assert_eq!(scale.justify_content, JustifyContent::SpaceBetween);
             assert_eq!(scale.align_items, AlignItems::FlexEnd);
         }
+        let mut ends: Vec<_> = scales
+            .iter()
+            .map(|scale| format!("{:?}", scale.justify_content))
+            .collect();
+        ends.sort();
+        assert_eq!(
+            ends,
+            ["FlexEnd", "FlexStart"],
+            "one label at each end of the cell"
+        );
     }
 
     #[test]
@@ -471,7 +483,9 @@ mod tests {
         assert_eq!(legends.len(), 1);
         assert_eq!(legends[0].row_gap, Val::Px(theme.metrics.rem(0.15)));
         assert_eq!(legends[0].column_gap, Val::Px(theme.metrics.rem(0.6)));
-        let entries = nodes(&mut world, |node| node.column_gap == Val::Px(theme.metrics.rem(0.3)));
+        let entries = nodes(&mut world, |node| {
+            node.column_gap == Val::Px(theme.metrics.rem(0.3))
+        });
         assert_eq!(entries.len(), 2);
 
         let mut query = world.query::<(Entity, &Node, &BackgroundColor)>();
@@ -566,7 +580,10 @@ mod tests {
     #[test]
     fn stroke_covers_one_and_a_half_logical_pixels() {
         let column_alpha = |pixels: &[u8]| -> f32 {
-            (0..20).map(|y| f32::from(alpha_at(pixels, 40, 20, y))).sum::<f32>() / 255.0
+            (0..20)
+                .map(|y| f32::from(alpha_at(pixels, 40, 20, y)))
+                .sum::<f32>()
+                / 255.0
         };
         assert!((column_alpha(&flat_line(STROKE_PX)) - STROKE_PX).abs() < 0.02);
         // Scale factor 2: the same stroke is 3 physical pixels.
@@ -592,7 +609,10 @@ mod tests {
             UVec2::new(40, 20),
             STROKE_PX,
         );
-        assert!(alpha_at(&rising, 40, 1, 19) > 0, "low y paints at the bottom");
+        assert!(
+            alpha_at(&rising, 40, 1, 19) > 0,
+            "low y paints at the bottom"
+        );
         assert_eq!(alpha_at(&rising, 40, 1, 0), 0);
         assert!(alpha_at(&rising, 40, 38, 0) > 0, "high y paints at the top");
     }

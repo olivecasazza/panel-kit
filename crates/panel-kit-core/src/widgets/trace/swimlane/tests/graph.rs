@@ -8,9 +8,7 @@ use rstest::rstest;
 
 use super::super::*;
 use super::fixtures::*;
-use crate::widgets::trace::model::{
-    Edge, EdgeKind, Event, EventKind, Lane, LaneKind, SessionTree,
-};
+use crate::widgets::trace::model::{Edge, EdgeKind, Event, EventKind, Lane, LaneKind, SessionTree};
 use crate::widgets::trace::query::{legend, show_all_label, Tone};
 
 fn item<'a>(graph: &'a Graph, id: &str) -> &'a Item {

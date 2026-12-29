@@ -134,11 +134,7 @@ impl GraphView for SiteIndex {
         }
         // Tag matches last.
         for (i, obj) in self.objects.iter().enumerate() {
-            if !seen.contains(&(i as u32))
-                && obj
-                    .tags
-                    .iter()
-                    .any(|t| t.to_lowercase().contains(&q))
+            if !seen.contains(&(i as u32)) && obj.tags.iter().any(|t| t.to_lowercase().contains(&q))
             {
                 seen.insert(i as u32);
                 result.push(obj.id.clone());
@@ -238,10 +234,7 @@ mod tests {
                 kind: Some("rev".into()),
             },
         ];
-        Site {
-            objects,
-            morphisms,
-        }
+        Site { objects, morphisms }
     }
 
     fn index() -> SiteIndex {
@@ -265,11 +258,7 @@ mod tests {
     #[test]
     fn neighbors_filtered_by_kind() {
         let idx = index();
-        let result = idx.neighbors(
-            &"b".into(),
-            Some(&["fwd".into()]),
-            Side::Codomain,
-        );
+        let result = idx.neighbors(&"b".into(), Some(&["fwd".into()]), Side::Codomain);
         // b→c (fwd), b→a (fwd); source order preserved
         assert_eq!(result, vec!["c", "a"]);
     }
@@ -277,11 +266,7 @@ mod tests {
     #[test]
     fn neighbors_untyped_kind() {
         let idx = index();
-        let result = idx.neighbors(
-            &"e".into(),
-            Some(&["untyped".into()]),
-            Side::Domain,
-        );
+        let result = idx.neighbors(&"e".into(), Some(&["untyped".into()]), Side::Domain);
         assert_eq!(result, vec!["d"]);
     }
 
@@ -372,7 +357,10 @@ mod tests {
         let mut cursor = GraphCursor::default();
         cursor.select("a".to_string());
         // b→a is the only forward edge into a.
-        let verb = NavVerb::Step { sort: "forward".into(), side: Side::Domain };
+        let verb = NavVerb::Step {
+            sort: "forward".into(),
+            side: Side::Domain,
+        };
         assert_eq!(cursor.apply(&idx, &sm, &verb, None), NavEffect::Moved);
         assert_eq!(cursor.current.as_deref(), Some("b"));
     }
@@ -384,7 +372,10 @@ mod tests {
         let mut cursor = GraphCursor::default();
         cursor.select("e".to_string());
         // Domains of e: d (untyped, morphism 4) then a (rev, morphism 6).
-        let verb = NavVerb::Step { sort: "any".into(), side: Side::Domain };
+        let verb = NavVerb::Step {
+            sort: "any".into(),
+            side: Side::Domain,
+        };
         assert_eq!(cursor.apply(&idx, &sm, &verb, None), NavEffect::Moved);
         assert_eq!(cursor.current.as_deref(), Some("d"));
     }

@@ -1,6 +1,5 @@
 //! `report.md` and per-panel side-by-side images (web | Bevy | diff × 4).
 
-
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -41,7 +40,9 @@ pub fn write(
     for (panel, pass, fail) in comparison.summary() {
         let _ = writeln!(md, "| {panel} | {pass} | {fail} |");
     }
-    md.push_str("\n| panel | part | property | web | bevy | Δ | ok |\n|---|---|---|---|---|---|---|\n");
+    md.push_str(
+        "\n| panel | part | property | web | bevy | Δ | ok |\n|---|---|---|---|---|---|---|\n",
+    );
     for row in &comparison.rows {
         let _ = writeln!(
             md,
@@ -57,7 +58,10 @@ pub fn write(
     }
     md.push_str("\n## Side-by-side (web | bevy | diff×4)\n\n");
     for (title, path) in &sides {
-        let name = path.file_name().map(|name| name.to_string_lossy()).unwrap_or_default();
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy())
+            .unwrap_or_default();
         let _ = writeln!(md, "- {title}: `{name}`");
     }
     let path = out.join("report.md");

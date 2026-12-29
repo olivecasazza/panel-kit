@@ -8,9 +8,7 @@ use std::time::{Duration, Instant};
 
 use panel_kit_core::widgets::trace::query::{GraphState, LanePick};
 use panel_kit_core::widgets::trace::sample::activity_sized;
-use panel_kit_core::widgets::trace::swimlane::{
-    pair_table, thread_table, view, SeqRow, LANE_CAP,
-};
+use panel_kit_core::widgets::trace::swimlane::{pair_table, thread_table, view, SeqRow, LANE_CAP};
 
 #[path = "support/budget.rs"]
 mod budget;

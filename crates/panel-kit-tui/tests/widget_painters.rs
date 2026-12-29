@@ -8,13 +8,13 @@ use panel_kit_core::badge::{display_label, BadgeAction, BadgeClickKind, BadgeKin
 use panel_kit_core::widgets::charts::{
     BoxItemView, FiveNum, FlameSpanModel, GaugeModel, SeriesView,
 };
+use panel_kit_core::widgets::data_table::ColumnKind;
+use panel_kit_core::widgets::data_table::TableState;
 use panel_kit_core::widgets::meter::{self as core_meter, MeterModel};
 use panel_kit_core::widgets::status::{StatusModel, StatusState};
-use panel_kit_core::widgets::data_table::TableState;
 use panel_kit_core::widgets::table::{
     ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TableView, TextAlign,
 };
-use panel_kit_core::widgets::data_table::ColumnKind;
 use panel_kit_tui::scroll::PanelScroll;
 use panel_kit_tui::{badge, charts, meter, status, table, ResolvedTuiTheme};
 use ratatui::backend::TestBackend;
@@ -34,10 +34,10 @@ fn badge_actions_match_across_backends() {
 
     assert_eq!(
         spec.primary_action(),
-        BadgeAction::Clicked {
+        Some(BadgeAction::Clicked {
             field: "tag".into(),
             value: "browser-tui".into(),
-        }
+        })
     );
     assert_eq!(
         spec.plus_action(),
@@ -98,7 +98,15 @@ fn canary_node_table_is_buffer_identical_after_core_model_switch() {
 
     let mut panels = test_registry();
     let core_buffer = render_to_buffer(|frame| {
-        table::table(frame, area, &theme, &TestKey::One, &mut panels, view, &TableState::default());
+        table::table(
+            frame,
+            area,
+            &theme,
+            &TestKey::One,
+            &mut panels,
+            view,
+            &TableState::default(),
+        );
     });
     let native_rows = native_rows_from_core_table(&model);
     let native_widths = [
@@ -141,19 +149,41 @@ fn a_columns_declared_alignment_is_painted_whatever_its_kind() {
     let rows = [TableRow {
         id: "r1".into(),
         tags: Vec::new(),
-        cells: vec![TableCell::Text("ab".into()), TableCell::Text("42".into()), TableCell::Text("7".into())],
+        cells: vec![
+            TableCell::Text("ab".into()),
+            TableCell::Text("42".into()),
+            TableCell::Text("7".into()),
+        ],
     }];
-    let view = TableView { columns: &columns, rows: &rows.iter().collect::<Vec<_>>() };
+    let view = TableView {
+        columns: &columns,
+        rows: &rows.iter().collect::<Vec<_>>(),
+    };
     let area = Rect::new(0, 0, 26, 2);
 
     let mut panels = test_registry();
     let buffer = render_to_buffer_size(26, 2, |frame| {
-        table::table(frame, area, &theme, &TestKey::One, &mut panels, view, &TableState::default());
+        table::table(
+            frame,
+            area,
+            &theme,
+            &TestKey::One,
+            &mut panels,
+            view,
+            &TableState::default(),
+        );
     });
-    let line = |y| (0..26).map(|x| buffer[(x, y)].symbol().to_owned()).collect::<String>();
+    let line = |y| {
+        (0..26)
+            .map(|x| buffer[(x, y)].symbol().to_owned())
+            .collect::<String>()
+    };
 
     // A number declared left stays left; one declared right is flush right.
-    assert_eq!(line(0), format!("{:<8} {:>8} {:<8}", "name", "count", "plain"));
+    assert_eq!(
+        line(0),
+        format!("{:<8} {:>8} {:<8}", "name", "count", "plain")
+    );
     assert_eq!(line(1), format!("{:<8} {:>8} {:<8}", "ab", "42", "7"));
 }
 
@@ -310,7 +340,6 @@ fn render_to_buffer_size(
         .expect("render succeeds");
     terminal.backend().buffer().clone()
 }
-
 
 /// The registry-backed table painter marks overflow in the body's rightmost
 /// column, which the hand-built native table painter has no equivalent for.
@@ -519,9 +548,11 @@ fn flame_chart_safely_handles_buffer_overflow_boundaries() {
     for (buf_w, buf_h) in [(95, 15), (40, 5), (80, 24)] {
         for (area_y, area_h) in [(0, 15), (2, 15), (10, 20)] {
             let mut terminal = Terminal::new(TestBackend::new(buf_w, buf_h)).unwrap();
-            terminal.draw(|f| {
-                charts::flame(f, Rect::new(0, area_y, buf_w, area_h), &theme, &spans);
-            }).expect("flame chart must not panic when area exceeds frame buffer");
+            terminal
+                .draw(|f| {
+                    charts::flame(f, Rect::new(0, area_y, buf_w, area_h), &theme, &spans);
+                })
+                .expect("flame chart must not panic when area exceeds frame buffer");
         }
     }
 }
@@ -535,9 +566,11 @@ fn boxplot_chart_safely_handles_buffer_overflow_boundaries() {
     for (buf_w, buf_h) in [(95, 15), (40, 5), (80, 24)] {
         for (area_y, area_h) in [(0, 15), (2, 15), (10, 20)] {
             let mut terminal = Terminal::new(TestBackend::new(buf_w, buf_h)).unwrap();
-            terminal.draw(|f| {
-                charts::boxplot(f, Rect::new(0, area_y, buf_w, area_h), &theme, &boxes);
-            }).expect("boxplot chart must not panic when area exceeds frame buffer");
+            terminal
+                .draw(|f| {
+                    charts::boxplot(f, Rect::new(0, area_y, buf_w, area_h), &theme, &boxes);
+                })
+                .expect("boxplot chart must not panic when area exceeds frame buffer");
         }
     }
 }
@@ -551,18 +584,20 @@ fn scroll_lines_safely_handles_buffer_overflow_boundaries() {
     for (buf_w, buf_h) in [(95, 15), (40, 5), (80, 24)] {
         for (area_y, area_h) in [(0, 15), (1, 15), (2, 15), (5, 20)] {
             let mut terminal = Terminal::new(TestBackend::new(buf_w, buf_h)).unwrap();
-            terminal.draw(|f| {
-                let rect = Rect::new(0, area_y, buf_w, area_h);
-                let mut panels = test_registry();
-                panel_kit_tui::scroll::lines(
-                    f,
-                    rect,
-                    &theme,
-                    &TestKey::One,
-                    &mut panels,
-                    lines_content.clone(),
-                );
-            }).expect("scroll::lines must never panic when area overflows frame buffer");
+            terminal
+                .draw(|f| {
+                    let rect = Rect::new(0, area_y, buf_w, area_h);
+                    let mut panels = test_registry();
+                    panel_kit_tui::scroll::lines(
+                        f,
+                        rect,
+                        &theme,
+                        &TestKey::One,
+                        &mut panels,
+                        lines_content.clone(),
+                    );
+                })
+                .expect("scroll::lines must never panic when area overflows frame buffer");
         }
     }
 }
@@ -575,10 +610,12 @@ fn gauges_safely_handles_buffer_overflow_boundaries() {
     for (buf_w, buf_h) in [(95, 15), (40, 5), (80, 24)] {
         for (area_y, area_h) in [(0, 15), (1, 15), (2, 15), (5, 20)] {
             let mut terminal = Terminal::new(TestBackend::new(buf_w, buf_h)).unwrap();
-            terminal.draw(|f| {
-                let rect = Rect::new(0, area_y, buf_w, area_h);
-                charts::gauges(f, rect, &theme, &items);
-            }).expect("gauges must never panic when area overflows frame buffer");
+            terminal
+                .draw(|f| {
+                    let rect = Rect::new(0, area_y, buf_w, area_h);
+                    charts::gauges(f, rect, &theme, &items);
+                })
+                .expect("gauges must never panic when area overflows frame buffer");
         }
     }
 }
@@ -592,10 +629,12 @@ fn time_series_safely_handles_buffer_overflow_boundaries() {
     for (buf_w, buf_h) in [(95, 15), (40, 5), (80, 24)] {
         for (area_y, area_h) in [(0, 15), (1, 15), (2, 15), (5, 20)] {
             let mut terminal = Terminal::new(TestBackend::new(buf_w, buf_h)).unwrap();
-            terminal.draw(|f| {
-                let rect = Rect::new(0, area_y, buf_w, area_h);
-                charts::time_series(f, rect, &theme, "ms", &series);
-            }).expect("time_series must never panic when area overflows frame buffer");
+            terminal
+                .draw(|f| {
+                    let rect = Rect::new(0, area_y, buf_w, area_h);
+                    charts::time_series(f, rect, &theme, "ms", &series);
+                })
+                .expect("time_series must never panic when area overflows frame buffer");
         }
     }
 }

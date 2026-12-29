@@ -201,7 +201,11 @@ impl Paint<'_> {
             self.instance.measured_width,
             theme.metrics.rem(1.0),
         );
-        let policy = if look.first_only { RibbonMode::Flag } else { self.instance.tags_mode };
+        let policy = if look.first_only {
+            RibbonMode::Flag
+        } else {
+            self.instance.tags_mode
+        };
         let shown = policy.shown(labels, self.instance.tags_limit);
         let hidden = labels.len() - shown.len();
         gutter
@@ -263,7 +267,11 @@ impl Paint<'_> {
         };
         let focused = cursor
             && self.grid_focused
-            && state.tag_focus.as_ref().map(|(r, t)| (r.as_str(), t.as_str())) == Some((row, tag));
+            && state
+                .tag_focus
+                .as_ref()
+                .map(|(r, t)| (r.as_str(), t.as_str()))
+                == Some((row, tag));
         let mut segment = ribbon.spawn((
             Node {
                 width: Val::Px(if flat { FLAT_SEG } else { SEG }),
@@ -415,7 +423,10 @@ mod tests {
         let narrow = look(RibbonMode::Tight, 22.0 * rem, rem);
         assert_eq!((narrow.style, narrow.first_only), (RibbonMode::Flat, true));
         let unmeasured = look(RibbonMode::Flag, 0.0, rem);
-        assert_eq!((unmeasured.style, unmeasured.first_only), (RibbonMode::Full, true));
+        assert_eq!(
+            (unmeasured.style, unmeasured.first_only),
+            (RibbonMode::Full, true)
+        );
     }
 
     #[test]
@@ -423,7 +434,10 @@ mod tests {
         let (text, inverse) = (Color::WHITE, Color::BLACK);
         assert_eq!(slot_colors(0, text, inverse).1, text);
         assert_eq!(slot_colors(3, text, inverse).1, inverse);
-        assert_eq!(slot_colors(1, text, inverse).0, Color::srgb_u8(0x82, 0x5d, 0xf2));
+        assert_eq!(
+            slot_colors(1, text, inverse).0,
+            Color::srgb_u8(0x82, 0x5d, 0xf2)
+        );
     }
 }
 
@@ -479,15 +493,30 @@ mod painting {
         let (mut app, _) = app_with(DataTable::new(rows()));
         let theme = BevyTheme::default();
         let found = segments(&mut app, "r1");
-        assert_eq!(found.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["alpha", "beta"]);
+        assert_eq!(
+            found.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(),
+            ["alpha", "beta"]
+        );
         for (tag, fill, on) in &found {
-            assert_eq!(*fill, slot_colors(tag_slot(tag), theme.text, theme.inverse_text).0, "{tag}");
+            assert_eq!(
+                *fill,
+                slot_colors(tag_slot(tag), theme.text, theme.inverse_text).0,
+                "{tag}"
+            );
             assert!(!on);
         }
-        assert_eq!(segments(&mut app, "r4"), Vec::new(), "an untagged row paints no ribbon");
+        assert_eq!(
+            segments(&mut app, "r4"),
+            Vec::new(),
+            "an untagged row paints no ribbon"
+        );
         let mut letters = letters(&mut app);
         letters.sort();
-        assert_eq!(letters, ["A", "A", "B", "B", "B"], "one letter per segment: r1 and r3 carry alpha and beta, r2 beta");
+        assert_eq!(
+            letters,
+            ["A", "A", "B", "B", "B"],
+            "one letter per segment: r1 and r3 carry alpha and beta, r2 beta"
+        );
     }
 
     #[test]
@@ -505,7 +534,10 @@ mod painting {
         let gutters = |app: &mut App| {
             let world = app.world_mut();
             let mut nodes = world.query::<&Node>();
-            nodes.iter(world).filter(|n| n.flex_basis == Val::Px(GUTTER)).count()
+            nodes
+                .iter(world)
+                .filter(|n| n.flex_basis == Val::Px(GUTTER))
+                .count()
         };
         let (mut tagged_app, _) = app_with(DataTable::new(rows()));
         // header + one per row
@@ -518,43 +550,93 @@ mod painting {
     fn a_segment_press_filters_rows_by_tag_and_outlines_the_rest() {
         let (mut app, table) = app_with(DataTable::new(rows()));
         let theme = BevyTheme::default();
-        press(&mut app, table, |a| matches!(a, Action::Tag(tag) if tag == "alpha"));
-        assert_eq!(shown_rows(app.world(), table), Some(vec!["r1".to_owned(), "r3".to_owned()]));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Tag(tag) if tag == "alpha"),
+        );
+        assert_eq!(
+            shown_rows(app.world(), table),
+            Some(vec!["r1".to_owned(), "r3".to_owned()])
+        );
         let alpha = segments(&mut app, "r1");
         let (on, off): (Vec<_>, Vec<_>) = alpha.iter().partition(|s| s.2);
-        assert_eq!(on.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["alpha"]);
-        assert_eq!(off[0].1, theme.background, "a segment outside the filter drops to an outline");
+        assert_eq!(
+            on.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(),
+            ["alpha"]
+        );
+        assert_eq!(
+            off[0].1, theme.background,
+            "a segment outside the filter drops to an outline"
+        );
         let world = app.world_mut();
         let mut ringed = world.query::<(&TagSegment, &Node, &BorderColor)>();
-        let ring = ringed.iter(world).find(|(s, ..)| s.on).expect("an on segment");
-        assert_eq!((ring.1.border, ring.2 .0), (UiRect::all(Val::Px(2.0)), theme.highlight));
+        let ring = ringed
+            .iter(world)
+            .find(|(s, ..)| s.on)
+            .expect("an on segment");
+        assert_eq!(
+            (ring.1.border, ring.2 .0),
+            (UiRect::all(Val::Px(2.0)), theme.highlight)
+        );
     }
 
     #[test]
     fn shift_on_a_segment_switches_to_all_of() {
         let (mut app, table) = app_with(DataTable::new(rows()));
-        press(&mut app, table, |a| matches!(a, Action::Tag(tag) if tag == "alpha"));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Tag(tag) if tag == "alpha"),
+        );
         hold_key(&mut app, KeyCode::ShiftLeft);
-        press(&mut app, table, |a| matches!(a, Action::Tag(tag) if tag == "beta"));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Tag(tag) if tag == "beta"),
+        );
         release_key(&mut app, KeyCode::ShiftLeft);
-        assert_eq!(with_instance(&app, table, |i| i.state.tag_mode), TagMode::All);
-        assert_eq!(shown_rows(app.world(), table), Some(vec!["r1".to_owned(), "r3".to_owned()]));
+        assert_eq!(
+            with_instance(&app, table, |i| i.state.tag_mode),
+            TagMode::All
+        );
+        assert_eq!(
+            shown_rows(app.world(), table),
+            Some(vec!["r1".to_owned(), "r3".to_owned()])
+        );
     }
 
     #[test]
     fn hidden_tags_fold_into_a_counted_tail_that_expands_the_cursor_row() {
         let tags = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot"];
-        let (mut app, table) = app_with(DataTable::new(tagged(&[("r1", &tags), ("r2", &["alpha"])])));
-        assert_eq!(segments(&mut app, "r1").len(), 4, "four segments before the tail");
+        let (mut app, table) =
+            app_with(DataTable::new(tagged(&[("r1", &tags), ("r2", &["alpha"])])));
+        assert_eq!(
+            segments(&mut app, "r1").len(),
+            4,
+            "four segments before the tail"
+        );
         assert!(painted_texts(&mut app).iter().any(|t| t == "+2"));
-        press(&mut app, table, |a| matches!(a, Action::Expand(row) if row == "r1"));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Expand(row) if row == "r1"),
+        );
         assert!(with_instance(&app, table, |i| i.state.tags_expand));
-        assert_eq!(segments(&mut app, "r1"), Vec::new(), "the cursor row spells its tags instead");
+        assert_eq!(
+            segments(&mut app, "r1"),
+            Vec::new(),
+            "the cursor row spells its tags instead"
+        );
         let texts = painted_texts(&mut app);
         for tag in ["echo", "foxtrot"] {
             assert!(texts.iter().any(|t| t == tag), "{tag} spelled out");
         }
-        assert_eq!(segments(&mut app, "r2").len(), 1, "other rows keep the ribbon");
+        assert_eq!(
+            segments(&mut app, "r2").len(),
+            1,
+            "other rows keep the ribbon"
+        );
     }
 
     #[test]
@@ -577,9 +659,16 @@ mod painting {
         let (mut app, _) = app_with(table);
         let world = app.world_mut();
         let mut query = world.query::<(&TagSegment, &Node)>();
-        let widths: Vec<(Val, Val)> = query.iter(world).map(|(_, n)| (n.width, n.margin.right)).collect();
+        let widths: Vec<(Val, Val)> = query
+            .iter(world)
+            .map(|(_, n)| (n.width, n.margin.right))
+            .collect();
         assert_eq!(widths, vec![(Val::Px(3.0), Val::Px(1.0)); 2]);
-        assert_eq!(letters(&mut app), Vec::<String>::new(), "no letters at the flat tier");
+        assert_eq!(
+            letters(&mut app),
+            Vec::<String>::new(),
+            "no letters at the flat tier"
+        );
     }
 
     #[test]
@@ -606,7 +695,11 @@ mod painting {
     #[test]
     fn t_walks_a_row_s_segments_by_keyboard_and_enter_filters() {
         let (mut app, table) = app_with(DataTable::new(rows()));
-        press(&mut app, table, |a| matches!(a, Action::Row(id) if id == "r1"));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Row(id) if id == "r1"),
+        );
         assert_eq!(app.world().resource::<GridFocus>().0, Some(table));
         key(&mut app, Key::Character("t".into()));
         assert_eq!(
@@ -619,8 +712,14 @@ mod painting {
             Some(("r1".to_owned(), "beta".to_owned()))
         );
         key(&mut app, Key::Enter);
-        assert!(with_instance(&app, table, |i| i.state.tag_filter.contains("beta")));
+        assert!(with_instance(&app, table, |i| i
+            .state
+            .tag_filter
+            .contains("beta")));
         key(&mut app, Key::Escape);
-        assert_eq!(with_instance(&app, table, |i| i.state.tag_focus.clone()), None);
+        assert_eq!(
+            with_instance(&app, table, |i| i.state.tag_focus.clone()),
+            None
+        );
     }
 }

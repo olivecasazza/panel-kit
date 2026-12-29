@@ -64,11 +64,21 @@ fn App() -> Element {
 
     // Fake neighbour graph: ids 1, 2, 3 are in/out/both neighbours of 0; the
     // pill row caps at 200, so eight ids keep the truncation note hidden.
-    let ids: Vec<String> = (0..8).map(|i| format!("journal/2026/week-{i}.md")).collect();
-    let items: Vec<(u32, Option<_>)> =
-        neighbor_set(0, &[1, 0, 0, 2, 2, 0, 0, 3]).into_iter().map(|(i, d)| (i, Some(d))).collect();
+    let ids: Vec<String> = (0..8)
+        .map(|i| format!("journal/2026/week-{i}.md"))
+        .collect();
+    let items: Vec<(u32, Option<_>)> = neighbor_set(0, &[1, 0, 0, 2, 2, 0, 0, 3])
+        .into_iter()
+        .map(|(i, d)| (i, Some(d)))
+        .collect();
     let (pill_models, pill_truncated) = build_pills(&items, &ids, |_| None);
-    let feed_text = feed.read().lines.iter().cloned().collect::<Vec<_>>().join(" · ");
+    let feed_text = feed
+        .read()
+        .lines
+        .iter()
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(" · ");
     let log_text = log.read().join("\n");
     let summary = format!(
         "iterations={} · passes={} · keepalive={} · label={}",

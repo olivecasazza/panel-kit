@@ -64,6 +64,15 @@ impl PanelPaint {
             grip: GRIP_PX,
         }
     }
+
+    /// Outer frame size, outline included, that gives the body a
+    /// `body_w` x `body_h` content box.
+    pub fn frame_size(&self, body_w: f64, body_h: f64) -> (f64, f64) {
+        (
+            body_w + 2.0 * (self.border + self.body_pad_x),
+            body_h + 2.0 * self.border + self.body_pad_top + self.body_pad_bottom,
+        )
+    }
 }
 
 #[cfg(test)]

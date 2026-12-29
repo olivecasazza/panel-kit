@@ -51,7 +51,10 @@ impl SortMap {
     pub fn from_sorting<'a>(sorting: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
         let mut kinds: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (kind, sort) in sorting {
-            kinds.entry(sort.to_owned()).or_default().push(kind.to_owned());
+            kinds
+                .entry(sort.to_owned())
+                .or_default()
+                .push(kind.to_owned());
         }
         Self { kinds }
     }
@@ -342,7 +345,10 @@ impl<Id: Clone + Eq + Ord + fmt::Debug> GraphCursor<Id> {
                     NoTargetReason::OutOfRange,
                 )
             }
-            NavVerb::First => (graph.ids().into_iter().nth(n - 1), NoTargetReason::OutOfRange),
+            NavVerb::First => (
+                graph.ids().into_iter().nth(n - 1),
+                NoTargetReason::OutOfRange,
+            ),
             NavVerb::Last => {
                 let ids = graph.ids();
                 (
@@ -371,7 +377,10 @@ impl<Id: Clone + Eq + Ord + fmt::Debug> GraphCursor<Id> {
                 self.marks.insert(*name, cur);
                 return NavEffect::Unchanged;
             }
-            NavVerb::Jump(name) => (self.marks.get(name).cloned(), NoTargetReason::MarkUnset(*name)),
+            NavVerb::Jump(name) => (
+                self.marks.get(name).cloned(),
+                NoTargetReason::MarkUnset(*name),
+            ),
             NavVerb::JumpList { delta } => {
                 // Materialise the tip so forward can return to it.
                 if self.jump_at == self.jumps.len() {

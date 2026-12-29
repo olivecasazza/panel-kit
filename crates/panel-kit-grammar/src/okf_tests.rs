@@ -45,7 +45,10 @@ const OKF_GRAMMAR: &str = r##"{
 }"##;
 
 fn grammar() -> CompiledGrammar {
-    GrammarPackage::from_json_str(OKF_GRAMMAR).unwrap().compile().unwrap()
+    GrammarPackage::from_json_str(OKF_GRAMMAR)
+        .unwrap()
+        .compile()
+        .unwrap()
 }
 
 /// A concept document: frontmatter block plus body.
@@ -87,15 +90,25 @@ fn morphisms(site: &Site) -> Vec<(String, String, String)> {
 
 /// How many morphisms carry `kind`.
 fn morphisms_of(site: &Site, kind: &str) -> usize {
-    site.morphisms.iter().filter(|morphism| morphism.kind.as_deref() == Some(kind)).count()
+    site.morphisms
+        .iter()
+        .filter(|morphism| morphism.kind.as_deref() == Some(kind))
+        .count()
 }
 
 #[test]
 fn ids_are_bundle_qualified_and_bundles_come_first() {
     let site = grammar()
-        .parse(&envelope(&[("b", &[("a.md", &document("type: Metric\n", ""))])]))
+        .parse(&envelope(&[(
+            "b",
+            &[("a.md", &document("type: Metric\n", ""))],
+        )]))
         .unwrap();
-    let ids: Vec<&str> = site.objects.iter().map(|object| object.id.as_str()).collect();
+    let ids: Vec<&str> = site
+        .objects
+        .iter()
+        .map(|object| object.id.as_str())
+        .collect();
     assert_eq!(ids, ["b", "b/a"]);
     assert_eq!(site.objects[0].kind, "bundle");
     assert_eq!(site.objects[1].kind, "metric");
@@ -104,20 +117,32 @@ fn ids_are_bundle_qualified_and_bundles_come_first() {
 #[test]
 fn two_objects_on_one_id_are_refused() {
     let concept = grammar()
-        .parse(&envelope(&[("b", &[("a.md", &document("type: Metric\n", ""))])]))
+        .parse(&envelope(&[(
+            "b",
+            &[("a.md", &document("type: Metric\n", ""))],
+        )]))
         .unwrap();
     assert_eq!(concept.objects.len(), 2);
 
     let repeated_bundle = grammar()
         .parse(&envelope(&[("b", &[]), ("b", &[])]))
         .unwrap_err();
-    assert!(matches!(&repeated_bundle, GrammarError::DuplicateNodeId(id) if id == "b"), "{repeated_bundle}");
+    assert!(
+        matches!(&repeated_bundle, GrammarError::DuplicateNodeId(id) if id == "b"),
+        "{repeated_bundle}"
+    );
 
     // `b/a` is both a bundle's object id and the concept id inside `b`.
     let collision = grammar()
-        .parse(&envelope(&[("b", &[("a.md", &document("type: Metric\n", ""))]), ("b/a", &[])]))
+        .parse(&envelope(&[
+            ("b", &[("a.md", &document("type: Metric\n", ""))]),
+            ("b/a", &[]),
+        ]))
         .unwrap_err();
-    assert!(matches!(&collision, GrammarError::DuplicateNodeId(id) if id == "b/a"), "{collision}");
+    assert!(
+        matches!(&collision, GrammarError::DuplicateNodeId(id) if id == "b/a"),
+        "{collision}"
+    );
 }
 
 #[test]
@@ -146,13 +171,20 @@ fn document_relative_links_resolve_against_the_linking_file() {
         .parse(&envelope(&[(
             "b",
             &[
-                ("dir/a.md", &document("type: Metric\n", "See [up](../e.md).")),
+                (
+                    "dir/a.md",
+                    &document("type: Metric\n", "See [up](../e.md)."),
+                ),
                 ("dir/sub/c.md", &document("type: Metric\n", "")),
                 ("e.md", &document("type: Metric\n", "")),
             ],
         )]))
         .unwrap();
-    assert!(morphisms(&site).contains(&("b/dir/a".to_owned(), "b/e".to_owned(), "references".to_owned())));
+    assert!(morphisms(&site).contains(&(
+        "b/dir/a".to_owned(),
+        "b/e".to_owned(),
+        "references".to_owned()
+    )));
 }
 
 #[test]
@@ -161,12 +193,19 @@ fn a_dot_slash_link_resolves_next_to_the_linking_file() {
         .parse(&envelope(&[(
             "b",
             &[
-                ("dir/a.md", &document("type: Metric\n", "See [sibling](./sibling.md).")),
+                (
+                    "dir/a.md",
+                    &document("type: Metric\n", "See [sibling](./sibling.md)."),
+                ),
                 ("dir/sibling.md", &document("type: Metric\n", "")),
             ],
         )]))
         .unwrap();
-    assert!(morphisms(&site).contains(&("b/dir/a".to_owned(), "b/dir/sibling".to_owned(), "references".to_owned())));
+    assert!(morphisms(&site).contains(&(
+        "b/dir/a".to_owned(),
+        "b/dir/sibling".to_owned(),
+        "references".to_owned()
+    )));
 }
 
 #[test]
@@ -197,7 +236,11 @@ fn frontmatter_resources_resolve_against_the_bundle_root() {
         "the external source must not become a morphism: {:#?}",
         morphisms(&site)
     );
-    assert!(morphisms(&site).contains(&("b/metrics/m".to_owned(), "b/policies/p".to_owned(), "derived_from".to_owned())));
+    assert!(morphisms(&site).contains(&(
+        "b/metrics/m".to_owned(),
+        "b/policies/p".to_owned(),
+        "derived_from".to_owned()
+    )));
 }
 
 #[test]
@@ -226,9 +269,21 @@ fn each_link_rule_contributes_its_own_kind() {
             ],
         )]))
         .unwrap();
-    assert!(morphisms(&site).contains(&("b/run".to_owned(), "b/c".to_owned(), "computes".to_owned())));
-    assert!(morphisms(&site).contains(&("b/run".to_owned(), "b/skills/s".to_owned(), "executed_by".to_owned())));
-    assert_eq!(morphisms_of(&site, "attested_by"), 0, "a .py target is not a concept");
+    assert!(morphisms(&site).contains(&(
+        "b/run".to_owned(),
+        "b/c".to_owned(),
+        "computes".to_owned()
+    )));
+    assert!(morphisms(&site).contains(&(
+        "b/run".to_owned(),
+        "b/skills/s".to_owned(),
+        "executed_by".to_owned()
+    )));
+    assert_eq!(
+        morphisms_of(&site, "attested_by"),
+        0,
+        "a .py target is not a concept"
+    );
 }
 
 #[test]
@@ -244,7 +299,11 @@ fn reserved_files_are_not_concepts() {
             ],
         )]))
         .unwrap();
-    let ids: Vec<&str> = site.objects.iter().map(|object| object.id.as_str()).collect();
+    let ids: Vec<&str> = site
+        .objects
+        .iter()
+        .map(|object| object.id.as_str())
+        .collect();
     assert_eq!(ids, ["b", "b/a"]);
     assert_eq!(morphisms_of(&site, "contains"), 1);
 }
@@ -278,8 +337,17 @@ fn external_image_self_missing_and_non_md_targets_make_no_morphism() {
             ],
         )]))
         .unwrap();
-    assert_eq!(morphisms_of(&site, "references"), 1, "only the fragment link resolves: {:#?}", morphisms(&site));
-    assert!(morphisms(&site).contains(&("b/a".to_owned(), "b/b".to_owned(), "references".to_owned())));
+    assert_eq!(
+        morphisms_of(&site, "references"),
+        1,
+        "only the fragment link resolves: {:#?}",
+        morphisms(&site)
+    );
+    assert!(morphisms(&site).contains(&(
+        "b/a".to_owned(),
+        "b/b".to_owned(),
+        "references".to_owned()
+    )));
 }
 
 #[test]
@@ -289,7 +357,10 @@ fn a_link_whose_text_is_an_image_is_prose_not_a_reference() {
             "b",
             &[
                 ("b.md", &document("type: Metric\n", "")),
-                ("a.md", &document("type: Metric\n", "[![badge](chart.png)](b.md)\n")),
+                (
+                    "a.md",
+                    &document("type: Metric\n", "[![badge](chart.png)](b.md)\n"),
+                ),
             ],
         )]))
         .unwrap();
@@ -301,9 +372,10 @@ fn unresolved_links_are_counted_not_fatal() {
     let report = grammar()
         .parse_reported(&envelope(&[(
             "b",
-            &[
-                ("a.md", &document("type: Metric\n", "[x](./gone.md) [y](also-gone.md)\n")),
-            ],
+            &[(
+                "a.md",
+                &document("type: Metric\n", "[x](./gone.md) [y](also-gone.md)\n"),
+            )],
         )]))
         .unwrap();
     assert_eq!(report.unresolved_links, 2);
@@ -361,8 +433,16 @@ fn the_trust_tier_follows_verified_then_generated() {
             .unwrap_or_default()
     };
     assert_eq!(trust("b/human"), "human-reviewed");
-    assert_eq!(trust("b/bare-human"), "human-reviewed", "a bare mapping counts as a one-element list");
-    assert_eq!(trust("b/machine"), "unattested", "only `generated` sets the machine tier");
+    assert_eq!(
+        trust("b/bare-human"),
+        "human-reviewed",
+        "a bare mapping counts as a one-element list"
+    );
+    assert_eq!(
+        trust("b/machine"),
+        "unattested",
+        "only `generated` sets the machine tier"
+    );
     assert_eq!(trust("b/generated"), "machine-generated");
     assert_eq!(trust("b/bare"), "unattested");
 }
@@ -406,8 +486,7 @@ fn fields_project_scalars_directly_and_structures_as_compact_json() {
     assert_eq!(fields["stale_after"], "2026-12-31T00:00:00Z");
     assert_eq!(fields["status"], "stable");
     assert_eq!(
-        fields["usage_window"],
-        r#"{"from":"2026-01-01","to":"2026-06-30"}"#,
+        fields["usage_window"], r#"{"from":"2026-01-01","to":"2026-06-30"}"#,
         "a map projects as compact JSON"
     );
     assert_eq!(
@@ -415,7 +494,10 @@ fn fields_project_scalars_directly_and_structures_as_compact_json() {
         r#"[{"name":"period_start","type":"date"},{"name":"period_end","type":"date"}]"#,
         "a list projects as compact JSON"
     );
-    assert_eq!(fields["trust"], "unattested", "the derived tier is always present");
+    assert_eq!(
+        fields["trust"], "unattested",
+        "the derived tier is always present"
+    );
 }
 
 #[test]
@@ -427,7 +509,10 @@ fn titles_fall_back_to_the_file_stem_and_tags_are_sorted_and_deduplicated() {
                 ("dir/untitled.md", &document("type: Metric\n", "")),
                 (
                     "b.md",
-                    &document("type: Metric\ntitle: Named\ntags: [zeta, alpha, zeta]\n", ""),
+                    &document(
+                        "type: Metric\ntitle: Named\ntags: [zeta, alpha, zeta]\n",
+                        "",
+                    ),
                 ),
             ],
         )]))
@@ -449,7 +534,10 @@ fn parsing_twice_yields_an_equal_site() {
                 ("c.md", &document("type: Policy\n", "[a](./a.md)")),
             ],
         ),
-        ("other", &[("z.md", &document("type: Attested Computation\n", ""))]),
+        (
+            "other",
+            &[("z.md", &document("type: Attested Computation\n", ""))],
+        ),
     ]);
     let first = grammar().parse(&input).unwrap();
     let second = grammar().parse(&input).unwrap();
@@ -462,7 +550,10 @@ fn duplicate_morphisms_collapse_per_domain_codomain_and_kind() {
         .parse(&envelope(&[(
             "b",
             &[
-                ("a.md", &document("type: Metric\n", "[c](c.md) [again](c.md)\n")),
+                (
+                    "a.md",
+                    &document("type: Metric\n", "[c](c.md) [again](c.md)\n"),
+                ),
                 ("c.md", &document("type: Metric\n", "")),
             ],
         )]))
@@ -473,7 +564,10 @@ fn duplicate_morphisms_collapse_per_domain_codomain_and_kind() {
 #[test]
 fn a_concept_without_a_type_is_a_parse_error() {
     let error = grammar()
-        .parse(&envelope(&[("b", &[("a.md", &document("title: No type\n", ""))])]))
+        .parse(&envelope(&[(
+            "b",
+            &[("a.md", &document("title: No type\n", ""))],
+        )]))
         .unwrap_err();
     assert!(
         matches!(&error, GrammarError::InvalidRecord { record: "concept", detail } if detail.contains("requires a non-empty string `type`")),
@@ -484,7 +578,10 @@ fn a_concept_without_a_type_is_a_parse_error() {
 #[test]
 fn a_status_outside_the_lifecycle_is_a_parse_error() {
     let error = grammar()
-        .parse(&envelope(&[("b", &[("a.md", &document("type: Metric\nstatus: retired\n", ""))])]))
+        .parse(&envelope(&[(
+            "b",
+            &[("a.md", &document("type: Metric\nstatus: retired\n", ""))],
+        )]))
         .unwrap_err();
     assert!(
         matches!(&error, GrammarError::InvalidRecord { record: "concept", detail } if detail.contains("draft, stable, or deprecated")),
@@ -494,23 +591,49 @@ fn a_status_outside_the_lifecycle_is_a_parse_error() {
 
 #[test]
 fn a_document_without_frontmatter_is_a_parse_error() {
-    let error = grammar().parse(&envelope(&[("b", &[("a.md", "no frontmatter here\n")])])).unwrap_err();
-    assert!(matches!(error, GrammarError::InvalidRecord { record: "concept", .. }), "{error}");
+    let error = grammar()
+        .parse(&envelope(&[("b", &[("a.md", "no frontmatter here\n")])]))
+        .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            GrammarError::InvalidRecord {
+                record: "concept",
+                ..
+            }
+        ),
+        "{error}"
+    );
 }
 
 #[test]
 fn malformed_tags_are_rejected_rather_than_silently_dropped() {
     let error = grammar()
-        .parse(&envelope(&[("b", &[("a.md", &document("type: Metric\ntags: nope\n", ""))])]))
+        .parse(&envelope(&[(
+            "b",
+            &[("a.md", &document("type: Metric\ntags: nope\n", ""))],
+        )]))
         .unwrap_err();
-    assert!(matches!(error, GrammarError::InvalidRecord { record: "concept", .. }), "{error}");
+    assert!(
+        matches!(
+            error,
+            GrammarError::InvalidRecord {
+                record: "concept",
+                ..
+            }
+        ),
+        "{error}"
+    );
 }
 
 #[test]
 fn a_rule_table_over_the_grammar_byte_limit_is_refused() {
     let mut package = GrammarPackage::from_json_str(OKF_GRAMMAR).unwrap();
     package.limits.grammar_bytes = 16;
-    assert!(matches!(package.compile(), Err(GrammarError::GrammarTooLarge { .. })));
+    assert!(matches!(
+        package.compile(),
+        Err(GrammarError::GrammarTooLarge { .. })
+    ));
 }
 
 #[test]
@@ -526,7 +649,14 @@ fn the_node_ceiling_counts_bundles_and_concepts() {
         ],
     )]);
     assert!(
-        matches!(compiled.parse(&input), Err(GrammarError::RecordLimit { kind: "nodes", actual: 3, max: 2 })),
+        matches!(
+            compiled.parse(&input),
+            Err(GrammarError::RecordLimit {
+                kind: "nodes",
+                actual: 3,
+                max: 2
+            })
+        ),
         "one bundle plus two concepts is three nodes"
     );
 }
@@ -546,7 +676,11 @@ fn the_morphism_ceiling_is_enforced_rather_than_truncating() {
     )]);
     assert!(matches!(
         compiled.parse(&input),
-        Err(GrammarError::RecordLimit { kind: "edges", max: 1, .. })
+        Err(GrammarError::RecordLimit {
+            kind: "edges",
+            max: 1,
+            ..
+        })
     ));
 }
 
@@ -554,15 +688,24 @@ fn the_morphism_ceiling_is_enforced_rather_than_truncating() {
 fn an_emitter_for_another_engine_is_refused() {
     let mut package = GrammarPackage::from_json_str(OKF_GRAMMAR).unwrap();
     package.emitter = Some(EmitterSpec::Json(JsonEmitter {}));
-    assert!(
-        matches!(package.compile(), Err(GrammarError::EmitterEngine { parser: "okf", emitter: "json" })),
-    );
+    assert!(matches!(
+        package.compile(),
+        Err(GrammarError::EmitterEngine {
+            parser: "okf",
+            emitter: "json"
+        })
+    ),);
 }
 
 #[test]
 fn an_okf_package_declares_no_emitter() {
-    let site = Site { objects: Vec::new(), morphisms: Vec::new() };
-    let error = grammar().emit(&site, &BTreeSet::new()).expect_err("okf declares no emitter");
+    let site = Site {
+        objects: Vec::new(),
+        morphisms: Vec::new(),
+    };
+    let error = grammar()
+        .emit(&site, &BTreeSet::new())
+        .expect_err("okf declares no emitter");
     assert!(matches!(error, GrammarError::NoEmitter), "{error}");
 }
 
@@ -585,13 +728,16 @@ fn snapshot() -> Option<(CompiledGrammar, String)> {
 #[test]
 fn the_pinned_snapshot_maps_to_the_documented_site() {
     let Some((compiled, envelope)) = snapshot() else {
-        eprintln!("skipping: set PANEL_KIT_OKF_DATA and PANEL_KIT_OKF_GRAMMAR to canary the snapshot");
+        eprintln!(
+            "skipping: set PANEL_KIT_OKF_DATA and PANEL_KIT_OKF_GRAMMAR to canary the snapshot"
+        );
         return;
     };
     let report = compiled.parse_reported(&envelope).unwrap();
     let site = &report.site;
 
-    let objects: BTreeMap<&str, usize> = tally(site.objects.iter().map(|object| object.kind.as_str()));
+    let objects: BTreeMap<&str, usize> =
+        tally(site.objects.iter().map(|object| object.kind.as_str()));
     assert_eq!(
         objects,
         BTreeMap::from([
@@ -605,8 +751,11 @@ fn the_pinned_snapshot_maps_to_the_documented_site() {
             ("table", 22),
         ])
     );
-    let morphisms: BTreeMap<&str, usize> =
-        tally(site.morphisms.iter().map(|morphism| morphism.kind.as_deref().unwrap_or("")));
+    let morphisms: BTreeMap<&str, usize> = tally(
+        site.morphisms
+            .iter()
+            .map(|morphism| morphism.kind.as_deref().unwrap_or("")),
+    );
     assert_eq!(
         morphisms,
         BTreeMap::from([
@@ -616,7 +765,10 @@ fn the_pinned_snapshot_maps_to_the_documented_site() {
             ("references", 97),
         ])
     );
-    assert_eq!(report.unresolved_links, 0, "every internal reference in the pinned corpus resolves");
+    assert_eq!(
+        report.unresolved_links, 0,
+        "every internal reference in the pinned corpus resolves"
+    );
     // Every `attester.resource` in the corpus names a `.py`, and no concept
     // declares `computation`, so neither rule fires here.
     assert_eq!(morphisms_of(site, "attested_by"), 0);
@@ -625,8 +777,12 @@ fn the_pinned_snapshot_maps_to_the_documented_site() {
     // The corpus' 78 documents minus its 25 reserved files (`index.md` at
     // any depth, plus `acme_retail/log.md`) are 53 concepts, and the four
     // bundles carry a `contains` morphism to each of them.
-    let concepts: Vec<&str> =
-        site.objects.iter().filter(|object| object.kind != "bundle").map(|object| object.id.as_str()).collect();
+    let concepts: Vec<&str> = site
+        .objects
+        .iter()
+        .filter(|object| object.kind != "bundle")
+        .map(|object| object.id.as_str())
+        .collect();
     let contained: BTreeSet<(&str, &str)> = site
         .morphisms
         .iter()
@@ -635,24 +791,49 @@ fn the_pinned_snapshot_maps_to_the_documented_site() {
         .collect();
     assert_eq!(concepts.len(), 53);
     for id in &concepts {
-        let bundle = id.split_once('/').expect("a concept id is bundle-qualified").0;
-        assert!(contained.contains(&(bundle, id)), "{id} is not contained by {bundle}");
+        let bundle = id
+            .split_once('/')
+            .expect("a concept id is bundle-qualified")
+            .0;
+        assert!(
+            contained.contains(&(bundle, id)),
+            "{id} is not contained by {bundle}"
+        );
     }
     assert_eq!(contained.len(), concepts.len());
 
-    let ids: BTreeSet<&str> = site.objects.iter().map(|object| object.id.as_str()).collect();
+    let ids: BTreeSet<&str> = site
+        .objects
+        .iter()
+        .map(|object| object.id.as_str())
+        .collect();
     for morphism in &site.morphisms {
-        assert!(ids.contains(morphism.domain.as_str()), "dangling domain {}", morphism.domain);
-        assert!(ids.contains(morphism.codomain.as_str()), "dangling codomain {}", morphism.codomain);
+        assert!(
+            ids.contains(morphism.domain.as_str()),
+            "dangling domain {}",
+            morphism.domain
+        );
+        assert!(
+            ids.contains(morphism.codomain.as_str()),
+            "dangling codomain {}",
+            morphism.codomain
+        );
         assert!(morphism.kind.is_some(), "every okf morphism is typed");
     }
- 
+
     // Bundles lead, in envelope (sorted name) order, then concepts.
     assert_eq!(
-        site.objects[..4].iter().map(|object| object.id.as_str()).collect::<Vec<_>>(),
+        site.objects[..4]
+            .iter()
+            .map(|object| object.id.as_str())
+            .collect::<Vec<_>>(),
         ["acme_retail", "crypto_bitcoin", "ga4", "stackoverflow"]
     );
-    let computation = site.objects.iter().find(|object| object.id == "acme_retail/computations/gross-margin-period").unwrap();
+    let computation = site
+        .objects
+        .iter()
+        .find(|object| object.id == "acme_retail/computations/gross-margin-period")
+        .unwrap();
     assert_eq!(computation.kind, "computation");
     assert_eq!(computation.fields["trust"], "human-reviewed");
     assert_eq!(computation.tags, ["attested", "finance", "margin"]);
@@ -661,10 +842,15 @@ fn the_pinned_snapshot_maps_to_the_documented_site() {
 #[test]
 fn the_pinned_snapshot_parses_to_an_equal_site_twice() {
     let Some((compiled, envelope)) = snapshot() else {
-        eprintln!("skipping: set PANEL_KIT_OKF_DATA and PANEL_KIT_OKF_GRAMMAR to canary the snapshot");
+        eprintln!(
+            "skipping: set PANEL_KIT_OKF_DATA and PANEL_KIT_OKF_GRAMMAR to canary the snapshot"
+        );
         return;
     };
-    assert_eq!(compiled.parse(&envelope).unwrap(), compiled.parse(&envelope).unwrap());
+    assert_eq!(
+        compiled.parse(&envelope).unwrap(),
+        compiled.parse(&envelope).unwrap()
+    );
 }
 
 fn tally<'a>(values: impl Iterator<Item = &'a str>) -> BTreeMap<&'a str, usize> {

@@ -11,8 +11,8 @@
 //! run in any environment (native test, CI, WASM).
 
 use crate::layout::algorithms::gpu_force::GpuForceOptions;
-use rand::Rng;
 use rand::rngs::StdRng;
+use rand::Rng;
 use rand::SeedableRng;
 
 // ---------------------------------------------------------------------------
@@ -55,14 +55,8 @@ pub fn compute_stability(
     steps_per_perturbation: u32,
 ) -> StabilityProfile {
     let n_nodes = positions.len() / 3;
-    assert!(
-        n_nodes > 0,
-        "compute_stability requires at least one node"
-    );
-    assert!(
-        perturbation_runs > 0,
-        "perturbation_runs must be positive"
-    );
+    assert!(n_nodes > 0, "compute_stability requires at least one node");
+    assert!(perturbation_runs > 0, "perturbation_runs must be positive");
     assert!(
         steps_per_perturbation > 0,
         "steps_per_perturbation must be positive"
@@ -261,10 +255,7 @@ fn cpu_force_step_many(
                 continue;
             }
 
-            let strength = edge_strengths
-                .get(ei)
-                .copied()
-                .unwrap_or(default_strength);
+            let strength = edge_strengths.get(ei).copied().unwrap_or(default_strength);
             // F = spring_k * strength * (dist - spring_len)
             let mag = spring_k * strength * (dist - spring_len);
             let fx_edge = mag * dx / dist;
@@ -394,15 +385,9 @@ mod tests {
         // decay back to the equilibrium positions, giving low variance.
         let (positions, edges, strengths) = converge_grid(500);
         let params = params_no_gravity();
-        let profile = compute_stability(
-            &positions,
-            &edges,
-            &strengths,
-            &params,
-            30,
-            200,
-        );
-        assert!(profile.global_stability < 100.0,
+        let profile = compute_stability(&positions, &edges, &strengths, &params, 30, 200);
+        assert!(
+            profile.global_stability < 100.0,
             "converged grid should be stable, got global_stability={}",
             profile.global_stability
         );
@@ -430,14 +415,11 @@ mod tests {
         }
         let params = default_params();
         let profile = compute_stability(
-            &positions,
-            &edges,
-            &strengths,
-            &params,
-            30,
+            &positions, &edges, &strengths, &params, 30,
             1, // just 1 step — not enough to converge
         );
-        assert!(profile.global_stability > 50.0,
+        assert!(
+            profile.global_stability > 50.0,
             "random positions after 1 step should be unstable, got global_stability={}",
             profile.global_stability
         );
@@ -483,11 +465,13 @@ mod tests {
         let profile = compute_stability(&positions, &edges, &strengths, &params, 10, 200);
 
         assert_eq!(profile.variance.len(), 1);
-        assert!(profile.variance[0] < 0.01,
+        assert!(
+            profile.variance[0] < 0.01,
             "single node with gravity should converge to origin, got variance={}",
             profile.variance[0]
         );
-        assert!(profile.global_stability < 0.01,
+        assert!(
+            profile.global_stability < 0.01,
             "single node global_stability should be near zero, got {}",
             profile.global_stability
         );

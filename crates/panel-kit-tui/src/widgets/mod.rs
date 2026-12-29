@@ -37,12 +37,17 @@ pub fn paint_clipped<R>(
     let clip = clip.intersection(area);
     scratch.cells.clear();
     let buffer = frame.buffer_mut();
-    for position in area.positions().filter(|position| !clip.contains(*position)) {
+    for position in area
+        .positions()
+        .filter(|position| !clip.contains(*position))
+    {
         scratch.cells.push(buffer[position].clone());
     }
     let result = paint(frame);
     let buffer = frame.buffer_mut();
-    let outside = area.positions().filter(|position| !clip.contains(*position));
+    let outside = area
+        .positions()
+        .filter(|position| !clip.contains(*position));
     for (position, cell) in outside.zip(scratch.cells.drain(..)) {
         buffer[position] = cell;
     }

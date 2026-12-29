@@ -1,0 +1,30 @@
+[package]
+name = "panel-kit-bb"
+version = "2.5.0"
+edition = "2021"
+license = "MIT"
+description = "Panel-kit engine for the bb app shell: the real Dioxus web components compiled to wasm and mounted by the host"
+repository = "https://github.com/ocasazza/panel-kit"
+keywords = ["ui", "panels", "workspace", "wasm", "trace"]
+categories = ["gui", "wasm", "web-programming"]
+
+[lib]
+# rlib for native tests and workspace consumers; cdylib produces the wasm
+# artifact the bb plugin loads.
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+panel-kit-core = { version = "2.5.0", path = "../panel-kit-core", default-features = false, features = ["spec-json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The mount launches panel-kit's Dioxus web components; that stack only
+# builds for the browser, so native `cargo test` exercises the JSON contract
+# without it.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+panel-kit = { version = "2.5.0", path = "../.." }
+dioxus = { version = "0.6", features = ["web"] }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+futures = "0.3"
+web-sys = { version = "0.3", features = ["DomRect", "Element", "Node", "ResizeObserver", "ResizeObserverEntry", "console"] }

@@ -2,18 +2,20 @@
 //! repaint, and layout reset restores the authored layout and clears the
 //! saved record without re-saving it.
 
+#[path = "../examples/dock_controls.rs"]
+mod dock_controls;
 #[allow(dead_code)]
 #[path = "../examples/workspace_canary.rs"]
 mod workspace_canary;
-#[path = "../examples/dock_controls.rs"]
-mod dock_controls;
 
 use bevy::prelude::*;
 use panel_kit_bevy::{save_layout, BevyPanelKit, BevyTheme, DockExtras, FileLayoutStore};
 use panel_kit_core::spec::{BackendKind, WorkspaceSpec};
 use panel_kit_core::SpecPanelId;
 
-use dock_controls::{paint_dock_controls, press_dock_controls, CanaryDefaults, CanaryStore, DockControl};
+use dock_controls::{
+    paint_dock_controls, press_dock_controls, CanaryDefaults, CanaryStore, DockControl,
+};
 
 const SPEC_JSON: &str = include_str!(env!("PANEL_KIT_WORKSPACE_SPEC"));
 
@@ -70,14 +72,19 @@ fn texts(app: &App, entity: Entity) -> Vec<String> {
 
 fn press(app: &mut App, control: DockControl) {
     let entity = button(app, control);
-    app.world_mut().entity_mut(entity).insert(Interaction::Pressed);
+    app.world_mut()
+        .entity_mut(entity)
+        .insert(Interaction::Pressed);
     app.update();
     // The press repaints the slot; let the next frame settle it.
     app.update();
 }
 
 fn store_path(name: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("panel-kit-dock-controls-{name}-{}.json", std::process::id()))
+    std::env::temp_dir().join(format!(
+        "panel-kit-dock-controls-{name}-{}.json",
+        std::process::id()
+    ))
 }
 
 #[test]
@@ -110,7 +117,12 @@ fn a_snap_toggle_flips_only_its_flag_and_repaints_its_glyph() {
 fn reset_restores_the_authored_layout_and_clears_the_saved_record() {
     let path = store_path("reset");
     let mut app = app(&path);
-    let authored = app.world().resource::<CanaryDefaults>().initial.panels.clone();
+    let authored = app
+        .world()
+        .resource::<CanaryDefaults>()
+        .initial
+        .panels
+        .clone();
     {
         let mut kit = app.world_mut().resource_mut::<BevyPanelKit<SpecPanelId>>();
         kit.snapshot.panels[0].x += 40.0;
@@ -123,7 +135,10 @@ fn reset_restores_the_authored_layout_and_clears_the_saved_record() {
     press(&mut app, DockControl::ResetLayout);
 
     let kit = app.world().resource::<BevyPanelKit<SpecPanelId>>();
-    assert!(kit.snapshot.panels == authored, "panels return to the authored layout");
+    assert!(
+        kit.snapshot.panels == authored,
+        "panels return to the authored layout"
+    );
     assert!(!path.exists(), "reset clears the saved record");
     assert!(
         app.world().resource::<CanaryDefaults>().skip_save,

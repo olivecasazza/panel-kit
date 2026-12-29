@@ -27,7 +27,10 @@ pub fn compare_files(web_png: &Path, bevy_png: &Path, out: &Path) -> Result<Comp
     let (web_image, bevy_image) = (open(web_png)?, open(bevy_png)?);
     let web: Vec<WebNode> = read_dump(web_png)?;
     let bevy: Vec<BevyNode> = read_dump(bevy_png)?;
-    if !web.iter().any(|node| node.cls.split_whitespace().next() == Some("panel")) {
+    if !web
+        .iter()
+        .any(|node| node.cls.split_whitespace().next() == Some("panel"))
+    {
         return Err(format!("{}: the web dump has no panel", web_png.display()));
     }
     let (comparison, pairs) = compare::compare(

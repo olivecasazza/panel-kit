@@ -52,10 +52,9 @@ use serde::{Deserialize, Serialize};
 
 pub use panel::{CatalogError, PanelCatalog, PanelKey, PanelMeta, SpecPanelId};
 pub use spec::{
-    BackendKind, BindingManifest, Charset, ChromeSpec, ContentKind, InputSpec,
-    LayoutSpec, PanelProviderDeclaration, PanelSpec, PersistenceSpec, ResolvedWorkspace,
-    SpecDiagnostic, SpecErrors, SurfaceSpec, TileLayoutSpec, WindowSpec, WorkspaceSpec,
-    WORKSPACE_SPEC_VERSION,
+    BackendKind, BindingManifest, Charset, ChromeSpec, ContentKind, InputSpec, LayoutSpec,
+    PanelProviderDeclaration, PanelSpec, PersistenceSpec, ResolvedWorkspace, SpecDiagnostic,
+    SpecErrors, SurfaceSpec, TileLayoutSpec, WindowSpec, WorkspaceSpec, WORKSPACE_SPEC_VERSION,
 };
 
 /// The app's panel identifier — typically a fieldless enum.
@@ -192,7 +191,7 @@ impl SurfaceProfile {
     pub fn tile_columns(&self) -> u8 {
         match self.class {
             SurfaceClass::Compact => 1,
-            SurfaceClass::Tablet => 2,
+            SurfaceClass::Tablet => 4,
             SurfaceClass::Regular => TILE_W_MAX,
         }
     }
@@ -225,6 +224,18 @@ pub enum FocusContext<K> {
     Panel(K),
     /// A text-editing control owns bare key presses.
     TextInput,
+}
+
+/// Whether a focused browser control is text-editing: key presses that
+/// originate inside it must never reach a shell keymap. The tag is matched
+/// case-insensitively because the DOM reports it upper-cased;
+/// `content_editable` is the element's `contenteditable` state (an inherited
+/// value, so the backend resolves it on the event target itself).
+pub fn is_editing_control(tag: &str, content_editable: bool) -> bool {
+    content_editable
+        || tag.eq_ignore_ascii_case("input")
+        || tag.eq_ignore_ascii_case("textarea")
+        || tag.eq_ignore_ascii_case("select")
 }
 
 /// A renderer-neutral key press.
@@ -575,8 +586,8 @@ pub struct Drag {
 /// Tiling-mode row height unit in the web shell's px — kept here so both
 /// shells agree on the persisted meaning of [`PanelWin::tile_h`].
 pub const TILE_ROW_PX: f64 = 150.0;
-/// Width span ceiling (quarter-row units).
-pub const TILE_W_MAX: u8 = 4;
+/// Width span ceiling (eighth-row units).
+pub const TILE_W_MAX: u8 = 8;
 /// Height span ceiling (rows).
 pub const TILE_H_MAX: u8 = 6;
 
@@ -612,8 +623,8 @@ pub struct PanelWin<K> {
     pub state: WinState,
     /// Floating-mode stacking order; higher is in front.
     pub z: i32,
-    /// Tiling-mode width span in quarter-row units (1–4): 1 ≈ a quarter of
-    /// the row, 4 = the full row. Layouts saved before this field existed
+    /// Tiling-mode width span in eighth-row units (1–8): 1 ≈ an eighth of
+    /// the row, 8 = the full row. Layouts saved before this field existed
     /// deserialize to 1.
     #[serde(default = "default_tile_w")]
     pub tile_w: u8,
@@ -624,7 +635,7 @@ pub struct PanelWin<K> {
 
 impl<K> PanelWin<K> {
     /// Builder-style override of the tiling spans, clamped to their valid
-    /// ranges (width 1–4 quarter-row units, height 1–6 rows).
+    /// ranges (width 1–8 eighth-row units, height 1–6 rows).
     pub fn with_tile(mut self, w: u8, h: u8) -> Self {
         self.tile_w = w.clamp(1, TILE_W_MAX);
         self.tile_h = h.clamp(1, TILE_H_MAX);
@@ -775,7 +786,7 @@ impl SnapPolicy {
 pub struct TileMetrics {
     /// Height of one tile row.
     pub row: f64,
-    /// Floor for the width of one quarter-row column.
+    /// Floor for the width of one tile column.
     pub col_floor: f64,
     /// Horizontal chrome subtracted from the viewport before computing the
     /// column width.
@@ -1475,8 +1486,41 @@ mod tests {
             &TileMetrics::WEB,
         );
 
-        assert_eq!((panels[0].tile_w, panels[0].tile_h), (3, 4));
+        // Eight columns on a 1000px viewport: a 250px drag covers two.
+        assert_eq!((panels[0].tile_w, panels[0].tile_h), (4, 4));
         assert_eq!((panels[0].w, panels[0].h), (30.0, 40.0));
+    }
+
+    #[test]
+    fn tile_columns_halve_on_a_tablet() {
+        // Policy: compact stacks in one column, a tablet halves the regular
+        // grid, and a regular surface exposes the full span range.
+        let caps = capabilities();
+        let compact =
+            SurfaceProfile::from_logical_width(390.0, WEB_COMPACT_MAX, WEB_TABLET_MAX, caps);
+        let tablet =
+            SurfaceProfile::from_logical_width(900.0, WEB_COMPACT_MAX, WEB_TABLET_MAX, caps);
+        let regular =
+            SurfaceProfile::from_logical_width(1400.0, WEB_COMPACT_MAX, WEB_TABLET_MAX, caps);
+        assert_eq!(compact.tile_columns(), 1);
+        assert_eq!(tablet.tile_columns(), TILE_W_MAX / 2);
+        assert_eq!(regular.tile_columns(), TILE_W_MAX);
+    }
+
+    #[test]
+    fn with_tile_clamps_to_the_full_span_range() {
+        let panel = panel(TestPanel::First).with_tile(9, 9);
+        assert_eq!((panel.tile_w, panel.tile_h), (TILE_W_MAX, TILE_H_MAX));
+    }
+
+    #[test]
+    fn editing_controls_classify_for_the_shell_keymap_guard() {
+        for tag in ["INPUT", "TEXTAREA", "SELECT", "input", "textarea", "select"] {
+            assert!(is_editing_control(tag, false), "{tag}");
+        }
+        assert!(is_editing_control("DIV", true), "contenteditable host");
+        assert!(!is_editing_control("DIV", false));
+        assert!(!is_editing_control("BUTTON", false));
     }
 
     #[test]

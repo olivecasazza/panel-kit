@@ -171,7 +171,11 @@ impl Topos {
     }
 
     /// Γ of every sheaf: resolve each against the site through `physics`.
-    pub fn global_sections(&self, site: &Site, physics: &Physics) -> Result<GlobalSections, SheafError> {
+    pub fn global_sections(
+        &self,
+        site: &Site,
+        physics: &Physics,
+    ) -> Result<GlobalSections, SheafError> {
         self.global_sections_over(site, physics, &BTreeMap::new())
     }
 
@@ -203,7 +207,12 @@ impl Topos {
     /// Γ of the one sheaf bound to `binding`, `None` when unbound. Equals
     /// `global_sections(..).get(binding)` but evaluates no other sheaf, so an
     /// unrelated sheaf's failure does not surface here.
-    pub fn section(&self, site: &Site, physics: &Physics, binding: &str) -> Result<Option<Section>, SheafError> {
+    pub fn section(
+        &self,
+        site: &Site,
+        physics: &Physics,
+        binding: &str,
+    ) -> Result<Option<Section>, SheafError> {
         let Some(sheaf) = self.sheaves.get(binding) else {
             return Ok(None);
         };
@@ -255,7 +264,12 @@ impl Topos {
 
     /// Apply a set-only edit. Morphisms and every other object are unchanged;
     /// the support is the edited object when a value changed, else empty.
-    pub fn revise(&self, site: &Site, edit_id: &str, input: &EditInput) -> Result<(Site, SiteRevision), EditError> {
+    pub fn revise(
+        &self,
+        site: &Site,
+        edit_id: &str,
+        input: &EditInput,
+    ) -> Result<(Site, SiteRevision), EditError> {
         let edit = self
             .edits
             .get(edit_id)
@@ -266,7 +280,11 @@ impl Topos {
             .position(|object| object.id == input.object)
             .ok_or_else(|| EditError::UnknownObject(input.object.clone()))?;
         let object = &site.objects[index];
-        let sort = self.object_sorting.get(&object.kind).cloned().unwrap_or_default();
+        let sort = self
+            .object_sorting
+            .get(&object.kind)
+            .cloned()
+            .unwrap_or_default();
         if !edit.sorts.contains(&sort) {
             return Err(EditError::NotApplicable {
                 edit: edit_id.to_owned(),
@@ -283,10 +301,12 @@ impl Topos {
                 edit: edit_id.to_owned(),
                 field: field.clone(),
             })?;
-            let value = field_type.check(raw).map_err(|detail| EditError::InvalidValue {
-                field: field.clone(),
-                detail,
-            })?;
+            let value = field_type
+                .check(raw)
+                .map_err(|detail| EditError::InvalidValue {
+                    field: field.clone(),
+                    detail,
+                })?;
             fields.insert(field.clone(), value);
         }
         let support = if fields == object.fields {
@@ -296,7 +316,13 @@ impl Topos {
         };
         let mut revised = site.clone();
         revised.objects[index].fields = fields;
-        Ok((revised, SiteRevision { edit: edit_id.to_owned(), support }))
+        Ok((
+            revised,
+            SiteRevision {
+                edit: edit_id.to_owned(),
+                support,
+            },
+        ))
     }
 
     /// The bytes a host writes for `revision`, emitted by the edit's grammar. A
@@ -321,7 +347,9 @@ impl Topos {
         if revision.support.is_empty() {
             return Err(EditError::NothingToWrite(revision.edit.clone()));
         }
-        let bytes = grammar.emit(revised, &revision.support).map_err(EditError::Emit)?;
+        let bytes = grammar
+            .emit(revised, &revision.support)
+            .map_err(EditError::Emit)?;
         Ok(WriteIntent {
             grammar: edit.grammar.clone(),
             edit: revision.edit.clone(),
@@ -332,7 +360,8 @@ impl Topos {
 
     /// The per-object/per-morphism engine parameters over the whole site.
     pub fn physics_section(&self, site: &Site, physics: &Physics) -> PhysicsSection {
-        self.resolver(physics, &BTreeMap::new()).physics_section(site)
+        self.resolver(physics, &BTreeMap::new())
+            .physics_section(site)
     }
 
     fn resolver<'a>(&'a self, physics: &'a Physics, attributes: &'a AttributeMaps) -> Resolver<'a> {
@@ -403,13 +432,23 @@ impl Topos {
             if edit.sorts.is_empty() {
                 return Err(invalid("applies to no sort".to_owned()));
             }
-            if let Some(sort) = edit.sorts.iter().find(|sort| !self.stalks.objects.contains_key(*sort)) {
-                return Err(invalid(format!("sort '{sort}' is not a regime object sort")));
+            if let Some(sort) = edit
+                .sorts
+                .iter()
+                .find(|sort| !self.stalks.objects.contains_key(*sort))
+            {
+                return Err(invalid(format!(
+                    "sort '{sort}' is not a regime object sort"
+                )));
             }
             if edit.set.is_empty() {
                 return Err(invalid("sets no fields".to_owned()));
             }
-            if let Some((field, defect)) = edit.set.iter().find_map(|(field, ty)| ty.defect().map(|d| (field, d))) {
+            if let Some((field, defect)) = edit
+                .set
+                .iter()
+                .find_map(|(field, ty)| ty.defect().map(|d| (field, d)))
+            {
                 return Err(invalid(format!("field '{field}': {defect}")));
             }
             if edit.grammar.is_empty() {
@@ -430,7 +469,11 @@ impl Topos {
                 }
             }
             if let Sheaf::Table(table) = sheaf {
-                if let Some(edit) = table.edits.iter().find(|edit| !self.edits.contains_key(*edit)) {
+                if let Some(edit) = table
+                    .edits
+                    .iter()
+                    .find(|edit| !self.edits.contains_key(*edit))
+                {
                     return Err(ToposError::UnknownEdit {
                         binding: binding.clone(),
                         edit: edit.clone(),
@@ -616,14 +659,27 @@ impl Resolver<'_> {
                 Some(tuning) => (tuning.engine_type.clone(), tuning.repulsion, tuning.mass),
                 None => (String::new(), 0.0, 0.0),
             };
-            objects.push((object.id.clone(), sort.cloned().unwrap_or_default(), engine_type, repulsion, mass));
+            objects.push((
+                object.id.clone(),
+                sort.cloned().unwrap_or_default(),
+                engine_type,
+                repulsion,
+                mass,
+            ));
         }
         let mut morphisms = Vec::with_capacity(site.morphisms.len());
         for morphism in &site.morphisms {
-            let sort = morphism.kind.as_deref().and_then(|kind| self.morphism_sorting.get(kind));
+            let sort = morphism
+                .kind
+                .as_deref()
+                .and_then(|kind| self.morphism_sorting.get(kind));
             let tuning = sort.and_then(|sort| self.physics.morphism(sort));
             let (engine_type, weight, rest_length) = match tuning {
-                Some(tuning) => (tuning.engine_type.clone(), tuning.weight, tuning.rest_length),
+                Some(tuning) => (
+                    tuning.engine_type.clone(),
+                    tuning.weight,
+                    tuning.rest_length,
+                ),
                 None => (String::new(), 0.0, 0.0),
             };
             morphisms.push((

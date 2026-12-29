@@ -156,7 +156,12 @@ pub fn build_pills(
                 Some(d) => format!("{} — {}", id, d.tip()),
                 None => id.clone(),
             };
-            Pill { id, label, tint: tint_of(i), tip }
+            Pill {
+                id,
+                label,
+                tint: tint_of(i),
+                tip,
+            }
         })
         .collect();
     (pills, truncated)

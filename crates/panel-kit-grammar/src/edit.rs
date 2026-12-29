@@ -74,7 +74,11 @@ impl FieldType {
                 Err(_) => Err("is not an integer".to_owned()),
             },
             Self::Lines { max } => {
-                let count = if value.is_empty() { 0 } else { value.split('\n').count() };
+                let count = if value.is_empty() {
+                    0
+                } else {
+                    value.split('\n').count()
+                };
                 if count <= *max {
                     Ok(value.to_owned())
                 } else {
@@ -88,11 +92,17 @@ impl FieldType {
     pub(crate) fn defect(&self) -> Option<String> {
         match self {
             Self::Enum { values } if values.is_empty() => Some("enum has no values".to_owned()),
-            Self::Enum { values } if values.iter().collect::<BTreeSet<_>>().len() != values.len() => {
+            Self::Enum { values }
+                if values.iter().collect::<BTreeSet<_>>().len() != values.len() =>
+            {
                 Some("enum repeats a value".to_owned())
             }
-            Self::Int { min, max } if min > max => Some(format!("int range [{min}, {max}] is empty")),
-            Self::Text { max: 0 } | Self::Lines { max: 0 } => Some("max = 0 admits no value".to_owned()),
+            Self::Int { min, max } if min > max => {
+                Some(format!("int range [{min}, {max}] is empty"))
+            }
+            Self::Text { max: 0 } | Self::Lines { max: 0 } => {
+                Some("max = 0 admits no value".to_owned())
+            }
             _ => None,
         }
     }

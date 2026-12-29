@@ -18,7 +18,8 @@ use crate::error::SheafError;
 use crate::package::CompiledGrammar;
 use crate::{
     assembly, status_table, BaseTopos, GeometricMorphism, GrammarError, GrammarPackage, Morphism,
-    MorphismError, MorphismSide, Object, ParserSpec, Physics, Section, Site, Stage, Topos, ToposError,
+    MorphismError, MorphismSide, Object, ParserSpec, Physics, Section, Site, Stage, Topos,
+    ToposError,
 };
 
 /// Pest grammar package, byte-for-byte the Nix-produced `grammar-trace-lines`.
@@ -66,18 +67,31 @@ const F_OBJ: [&str; 3] = ["head", "tail", "solvent"];
 // --- Builders --------------------------------------------------------------
 
 fn lines_grammar() -> CompiledGrammar {
-    GrammarPackage::from_json_str(GRAMMAR_LINES).unwrap().compile().unwrap()
+    GrammarPackage::from_json_str(GRAMMAR_LINES)
+        .unwrap()
+        .compile()
+        .unwrap()
 }
 
 fn json_grammar() -> CompiledGrammar {
-    GrammarPackage::from_json_str(GRAMMAR_JSON).unwrap().compile().unwrap()
+    GrammarPackage::from_json_str(GRAMMAR_JSON)
+        .unwrap()
+        .compile()
+        .unwrap()
 }
 
 fn site_from_lines() -> Site {
     lines_grammar().parse(DATA_LINES).unwrap()
 }
 
-fn topos_json(id: &str, regime: &str, osort: &str, msort: &str, stalks: &str, sheaves: &str) -> String {
+fn topos_json(
+    id: &str,
+    regime: &str,
+    osort: &str,
+    msort: &str,
+    stalks: &str,
+    sheaves: &str,
+) -> String {
     topos_json_over_ws(id, regime, osort, msort, stalks, sheaves, WS_MIN)
 }
 
@@ -153,7 +167,11 @@ fn object(id: &str, kind: &str, energy: &str) -> Object {
 }
 
 fn typed(domain: &str, codomain: &str, kind: &str) -> Morphism {
-    Morphism { domain: domain.to_owned(), codomain: codomain.to_owned(), kind: Some(kind.to_owned()) }
+    Morphism {
+        domain: domain.to_owned(),
+        codomain: codomain.to_owned(),
+        kind: Some(kind.to_owned()),
+    }
 }
 
 /// Four objects (one per site kind) in a continues/shares/consolidates chain.
@@ -200,15 +218,25 @@ fn both_engines_produce_equal_graphs() {
 
     // A spot check that discriminates a float-formatting mismatch between the
     // engines: a whole-valued latency must read `1840.0`, not `1840`.
-    let code = from_lines.objects.iter().find(|object| object.id == "c1").unwrap();
-    assert_eq!(code.fields.get("latency_ms").map(String::as_str), Some("1840.0"));
+    let code = from_lines
+        .objects
+        .iter()
+        .find(|object| object.id == "c1")
+        .unwrap();
+    assert_eq!(
+        code.fields.get("latency_ms").map(String::as_str),
+        Some("1840.0")
+    );
     assert_eq!(code.fields.get("status").map(String::as_str), Some("error"));
     assert_eq!(code.kind, "coder");
 }
 
 #[test]
 fn records_only_json_parses_without_morphisms() {
-    let grammar = GrammarPackage::from_json_str(GRAMMAR_RECORDS).unwrap().compile().unwrap();
+    let grammar = GrammarPackage::from_json_str(GRAMMAR_RECORDS)
+        .unwrap()
+        .compile()
+        .unwrap();
     let site = grammar.parse(DATA_RECORDS).unwrap();
     assert_eq!(site.objects.len(), 1);
     assert!(site.morphisms.is_empty());
@@ -221,7 +249,10 @@ fn input_over_input_bytes_fails() {
     let mut package = GrammarPackage::from_json_str(GRAMMAR_LINES).unwrap();
     package.limits.input_bytes = 16;
     let grammar = package.compile().unwrap();
-    assert!(matches!(grammar.parse(DATA_LINES), Err(GrammarError::InputTooLarge { .. })));
+    assert!(matches!(
+        grammar.parse(DATA_LINES),
+        Err(GrammarError::InputTooLarge { .. })
+    ));
 }
 
 #[test]
@@ -233,7 +264,11 @@ fn node_limit_exact_passes_and_over_fails() {
     package.limits.nodes = 5;
     assert!(matches!(
         package.compile().unwrap().parse(DATA_LINES),
-        Err(GrammarError::RecordLimit { kind: "nodes", actual: 6, max: 5 })
+        Err(GrammarError::RecordLimit {
+            kind: "nodes",
+            actual: 6,
+            max: 5
+        })
     ));
 }
 
@@ -246,7 +281,11 @@ fn edge_limit_exact_passes_and_over_fails() {
     package.limits.edges = 4;
     assert!(matches!(
         package.compile().unwrap().parse(DATA_JSON),
-        Err(GrammarError::RecordLimit { kind: "edges", actual: 5, max: 4 })
+        Err(GrammarError::RecordLimit {
+            kind: "edges",
+            actual: 5,
+            max: 4
+        })
     ));
 }
 
@@ -255,14 +294,20 @@ fn dangling_edge_fails_in_both_engines() {
     let lines = lines_grammar();
     assert!(matches!(
         lines.parse("N|a|A|planner||x=1\nE|a|ghost|continues\n"),
-        Err(GrammarError::DanglingEdge { missing: "target", .. })
+        Err(GrammarError::DanglingEdge {
+            missing: "target",
+            ..
+        })
     ));
 
     let json = json_grammar();
     let input = r#"{"nodes":[{"id":"a","title":"A","kind":"planner","tags":[]}],"edges":[{"source":"a","target":"ghost","kind":"continues"}]}"#;
     assert!(matches!(
         json.parse(input),
-        Err(GrammarError::DanglingEdge { missing: "target", .. })
+        Err(GrammarError::DanglingEdge {
+            missing: "target",
+            ..
+        })
     ));
 }
 
@@ -272,7 +317,10 @@ fn unknown_capture_rule_fails_to_compile() {
     if let ParserSpec::Pest(spec) = &mut package.parser {
         spec.captures.node = "does_not_exist".to_owned();
     }
-    assert!(matches!(package.compile(), Err(GrammarError::MissingRule { role: "node", .. })));
+    assert!(matches!(
+        package.compile(),
+        Err(GrammarError::MissingRule { role: "node", .. })
+    ));
 }
 
 #[test]
@@ -281,7 +329,10 @@ fn invalid_grammar_fails_to_compile() {
     if let ParserSpec::Pest(spec) = &mut package.parser {
         spec.grammar = "this is not a valid pest grammar @@@".to_owned();
     }
-    assert!(matches!(package.compile(), Err(GrammarError::InvalidGrammar(_))));
+    assert!(matches!(
+        package.compile(),
+        Err(GrammarError::InvalidGrammar(_))
+    ));
 }
 
 #[test]
@@ -297,7 +348,10 @@ fn unsupported_version_fails_to_compile() {
     package.format_version = 2;
     assert!(matches!(
         package.compile(),
-        Err(GrammarError::UnsupportedVersion { found: 2, supported: 1 })
+        Err(GrammarError::UnsupportedVersion {
+            found: 2,
+            supported: 1
+        })
     ));
 }
 
@@ -369,8 +423,14 @@ fn validate_accepts_an_external_panel_bound_to_a_host_overlay() {
 
     topos.validate().expect("an external panel needs no sheaf");
 
-    assert_eq!(topos.workspace.panels[2].external_component(), Some("graph"));
-    assert_eq!(topos.workspace.components[0].contract, ComponentContract::Graph);
+    assert_eq!(
+        topos.workspace.panels[2].external_component(),
+        Some("graph")
+    );
+    assert_eq!(
+        topos.workspace.components[0].contract,
+        ComponentContract::Graph
+    );
 }
 
 #[test]
@@ -419,8 +479,10 @@ fn adjunction_triangle_identities_hold_over_all_subsets() {
 
     // Triangle 1: ε_{f*G} ∘ f*(η_G) = id, over the indicator of each F-subset.
     for subset in subsets(&F_OBJ) {
-        let g: BTreeMap<String, bool> =
-            F_OBJ.iter().map(|t| ((*t).to_owned(), subset.contains(*t))).collect();
+        let g: BTreeMap<String, bool> = F_OBJ
+            .iter()
+            .map(|t| ((*t).to_owned(), subset.contains(*t)))
+            .collect();
         let f_g = phi.inverse_image(&g);
         let round = phi.counit(&phi.inverse_image(&phi.unit(&g)));
         assert_eq!(round, f_g, "triangle 1 failed for G={subset:?}");
@@ -428,8 +490,10 @@ fn adjunction_triangle_identities_hold_over_all_subsets() {
 
     // Triangle 2: f_*(ε_H) ∘ η_{f_*H} = id, over the indicator of each E-subset.
     for subset in subsets(&E_OBJ) {
-        let h: BTreeMap<String, bool> =
-            E_OBJ.iter().map(|s| ((*s).to_owned(), subset.contains(*s))).collect();
+        let h: BTreeMap<String, bool> = E_OBJ
+            .iter()
+            .map(|s| ((*s).to_owned(), subset.contains(*s)))
+            .collect();
         let f_h = phi.direct_image(&h);
         let round = phi.direct_image(&phi.counit(&phi.inverse_image(&f_h)));
         assert_eq!(round, f_h, "triangle 2 failed for H={subset:?}");
@@ -473,11 +537,21 @@ fn morphism_section_shows_the_adjoint_triple() {
     };
     assert!(model.text.contains("∃f(U) = {head}"), "{}", model.text);
     assert!(model.text.contains("∀f(U) = ∅"), "{}", model.text);
-    assert!(model.text.contains("f*∃f(U) = {planner, reviewer}"), "{}", model.text);
-    assert!(model.text.contains("f merges planner, reviewer → head"), "{}", model.text);
+    assert!(
+        model.text.contains("f*∃f(U) = {planner, reviewer}"),
+        "{}",
+        model.text
+    );
+    assert!(
+        model.text.contains("f merges planner, reviewer → head"),
+        "{}",
+        model.text
+    );
 
     // U = {planner, reviewer}: ∀f now reaches head and f*∃f no longer grows U.
-    let u: BTreeSet<String> = [String::from("planner"), String::from("reviewer")].into_iter().collect();
+    let u: BTreeSet<String> = [String::from("planner"), String::from("reviewer")]
+        .into_iter()
+        .collect();
     let Section::Text(model) = phi.section(&agentic, &membrane, &u, MorphismSide::Domain) else {
         panic!("morphism section is text");
     };
@@ -489,14 +563,21 @@ fn morphism_section_shows_the_adjoint_triple() {
     let Section::Text(model) = phi.section(&agentic, &membrane, &u, MorphismSide::Codomain) else {
         panic!("morphism section is text");
     };
-    assert!(model.text.contains("f*(U) = {planner, reviewer}"), "{}", model.text);
+    assert!(
+        model.text.contains("f*(U) = {planner, reviewer}"),
+        "{}",
+        model.text
+    );
     assert!(model.text.contains("Planner, Reviewer"), "{}", model.text);
 }
 
 #[test]
 fn status_table_marks_each_check() {
-    let Section::Table(model) = status_table("Check", "Holds", &[("a".to_owned(), true), ("b".to_owned(), false)])
-    else {
+    let Section::Table(model) = status_table(
+        "Check",
+        "Holds",
+        &[("a".to_owned(), true), ("b".to_owned(), false)],
+    ) else {
         panic!("status table is a table");
     };
     assert_eq!(model.rows.len(), 2);
@@ -576,7 +657,10 @@ fn validate_rejects_bad_sort_maps() {
 }
 
 fn pairs(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
-    entries.iter().map(|(a, b)| ((*a).to_owned(), (*b).to_owned())).collect()
+    entries
+        .iter()
+        .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+        .collect()
 }
 
 #[test]
@@ -591,7 +675,10 @@ fn compose_builds_the_composite_sort_map() {
     assert_eq!(composed.object_sorts, morphism(PA_JSON).object_sorts);
     assert_eq!(composed.morphism_sorts, morphism(PA_JSON).morphism_sorts);
 
-    assert!(matches!(f.compose(&f), Err(MorphismError::ComposeMismatch { .. })));
+    assert!(matches!(
+        f.compose(&f),
+        Err(MorphismError::ComposeMismatch { .. })
+    ));
 }
 
 #[test]
@@ -623,8 +710,14 @@ fn physics_section_is_regime_invariant() {
     // The engine parameters agree; only each regime's own sort differs.
     let engine = |s: &crate::topos::PhysicsSection| {
         (
-            s.objects.iter().map(|(id, _, e, r, m)| (id.clone(), e.clone(), *r, *m)).collect::<Vec<_>>(),
-            s.morphisms.iter().map(|(a, b, _, e, k, l)| (a.clone(), b.clone(), e.clone(), *k, *l)).collect::<Vec<_>>(),
+            s.objects
+                .iter()
+                .map(|(id, _, e, r, m)| (id.clone(), e.clone(), *r, *m))
+                .collect::<Vec<_>>(),
+            s.morphisms
+                .iter()
+                .map(|(a, b, _, e, k, l)| (a.clone(), b.clone(), e.clone(), *k, *l))
+                .collect::<Vec<_>>(),
         )
     };
     assert_eq!(engine(&section_a), engine(&section_m));
@@ -632,8 +725,26 @@ fn physics_section_is_regime_invariant() {
     assert_eq!(section_m.objects[0].1, "head");
 
     // Spot-check the shared engine parameters.
-    assert_eq!(section_a.objects[0], ("p1".to_owned(), "planner".to_owned(), "hydrophilic".to_owned(), 9.0, 1.0));
-    assert_eq!(section_a.objects[1], ("c1".to_owned(), "coder".to_owned(), "hydrophobic".to_owned(), 3.0, 2.0));
+    assert_eq!(
+        section_a.objects[0],
+        (
+            "p1".to_owned(),
+            "planner".to_owned(),
+            "hydrophilic".to_owned(),
+            9.0,
+            1.0
+        )
+    );
+    assert_eq!(
+        section_a.objects[1],
+        (
+            "c1".to_owned(),
+            "coder".to_owned(),
+            "hydrophobic".to_owned(),
+            3.0,
+            2.0
+        )
+    );
 
     // Altering p_membrane breaks the invariance.
     let physics_altered = Physics::new(&base(), &morphism(PM_ALT_JSON), &membrane).unwrap();
@@ -720,31 +831,81 @@ fn site_from(n: usize, edges: &[(usize, usize)]) -> Site {
 
 fn single_stage(site: &Site) -> Stage {
     let components = assembly(site, &bond_sorting(), &bond_sorts());
-    assert_eq!(components.len(), 1, "expected one component, got {}", components.len());
+    assert_eq!(
+        components.len(),
+        1,
+        "expected one component, got {}",
+        components.len()
+    );
     components[0].stage
 }
 
 const ICOSAHEDRON: [(usize, usize); 30] = [
-    (0, 1), (0, 2), (0, 3), (0, 4), (0, 5),
-    (1, 2), (2, 3), (3, 4), (4, 5), (5, 1),
-    (11, 6), (11, 7), (11, 8), (11, 9), (11, 10),
-    (6, 7), (7, 8), (8, 9), (9, 10), (10, 6),
-    (1, 6), (1, 7), (2, 7), (2, 8), (3, 8),
-    (3, 9), (4, 9), (4, 10), (5, 10), (5, 6),
+    (0, 1),
+    (0, 2),
+    (0, 3),
+    (0, 4),
+    (0, 5),
+    (1, 2),
+    (2, 3),
+    (3, 4),
+    (4, 5),
+    (5, 1),
+    (11, 6),
+    (11, 7),
+    (11, 8),
+    (11, 9),
+    (11, 10),
+    (6, 7),
+    (7, 8),
+    (8, 9),
+    (9, 10),
+    (10, 6),
+    (1, 6),
+    (1, 7),
+    (2, 7),
+    (2, 8),
+    (3, 8),
+    (3, 9),
+    (4, 9),
+    (4, 10),
+    (5, 10),
+    (5, 6),
 ];
 
 const SQUARE_TUBE: [(usize, usize); 16] = [
-    (0, 1), (1, 2), (2, 3), (3, 0),
-    (4, 5), (5, 6), (6, 7), (7, 4),
-    (0, 4), (1, 5), (2, 6), (3, 7),
-    (0, 5), (1, 6), (2, 7), (3, 4),
+    (0, 1),
+    (1, 2),
+    (2, 3),
+    (3, 0),
+    (4, 5),
+    (5, 6),
+    (6, 7),
+    (7, 4),
+    (0, 4),
+    (1, 5),
+    (2, 6),
+    (3, 7),
+    (0, 5),
+    (1, 6),
+    (2, 7),
+    (3, 4),
 ];
 
 #[test]
 fn assembly_classifies_each_stage() {
-    assert_eq!(single_stage(&site_from(4, &[(0, 1), (1, 2), (2, 3)])), Stage::Chain);
-    assert_eq!(single_stage(&site_from(4, &[(0, 1), (0, 2), (0, 3)])), Stage::Branched);
-    assert_eq!(single_stage(&site_from(4, &[(0, 1), (1, 2), (2, 3), (3, 0)])), Stage::Ring);
+    assert_eq!(
+        single_stage(&site_from(4, &[(0, 1), (1, 2), (2, 3)])),
+        Stage::Chain
+    );
+    assert_eq!(
+        single_stage(&site_from(4, &[(0, 1), (0, 2), (0, 3)])),
+        Stage::Branched
+    );
+    assert_eq!(
+        single_stage(&site_from(4, &[(0, 1), (1, 2), (2, 3), (3, 0)])),
+        Stage::Ring
+    );
     assert_eq!(
         single_stage(&site_from(4, &[(0, 1), (0, 2), (1, 2), (1, 3), (2, 3)])),
         Stage::Sheet
@@ -755,15 +916,43 @@ fn assembly_classifies_each_stage() {
 
 #[test]
 fn sheet_tube_membrane_invariants() {
-    let sheet = assembly(&site_from(4, &[(0, 1), (0, 2), (1, 2), (1, 3), (2, 3)]), &bond_sorting(), &bond_sorts());
-    assert_eq!((sheet[0].v, sheet[0].e, sheet[0].f, sheet[0].chi, sheet[0].boundary), (4, 5, 2, 1, 4));
+    let sheet = assembly(
+        &site_from(4, &[(0, 1), (0, 2), (1, 2), (1, 3), (2, 3)]),
+        &bond_sorting(),
+        &bond_sorts(),
+    );
+    assert_eq!(
+        (
+            sheet[0].v,
+            sheet[0].e,
+            sheet[0].f,
+            sheet[0].chi,
+            sheet[0].boundary
+        ),
+        (4, 5, 2, 1, 4)
+    );
 
     let tube = assembly(&site_from(8, &SQUARE_TUBE), &bond_sorting(), &bond_sorts());
-    assert_eq!((tube[0].v, tube[0].e, tube[0].f, tube[0].chi, tube[0].boundary), (8, 16, 8, 0, 8));
+    assert_eq!(
+        (
+            tube[0].v,
+            tube[0].e,
+            tube[0].f,
+            tube[0].chi,
+            tube[0].boundary
+        ),
+        (8, 16, 8, 0, 8)
+    );
 
     let membrane = assembly(&site_from(12, &ICOSAHEDRON), &bond_sorting(), &bond_sorts());
     assert_eq!(
-        (membrane[0].v, membrane[0].e, membrane[0].f, membrane[0].chi, membrane[0].boundary),
+        (
+            membrane[0].v,
+            membrane[0].e,
+            membrane[0].f,
+            membrane[0].chi,
+            membrane[0].boundary
+        ),
         (12, 30, 20, 2, 0)
     );
 }
@@ -783,7 +972,10 @@ fn assembly_orders_components_and_counts_stages() {
 // --- Restriction -----------------------------------------------------------
 
 fn identity(kinds: &[&str]) -> BTreeMap<String, String> {
-    kinds.iter().map(|kind| ((*kind).to_owned(), (*kind).to_owned())).collect()
+    kinds
+        .iter()
+        .map(|kind| ((*kind).to_owned(), (*kind).to_owned()))
+        .collect()
 }
 
 const E_MOR: [&str; 3] = ["continues", "shares", "consolidates"];
@@ -796,7 +988,8 @@ fn object_restriction_composes_by_intersection_and_is_identity_on_all_sorts() {
         for v in subsets(&E_OBJ) {
             let both: BTreeSet<String> = u.intersection(&v).cloned().collect();
             assert_eq!(
-                site.restrict_objects(&sorting, &u).restrict_objects(&sorting, &v),
+                site.restrict_objects(&sorting, &u)
+                    .restrict_objects(&sorting, &v),
                 site.restrict_objects(&sorting, &both),
                 "U={u:?} V={v:?}"
             );
@@ -814,7 +1007,8 @@ fn morphism_restriction_composes_by_intersection_and_is_identity_on_all_sorts() 
         for v in subsets(&E_MOR) {
             let both: BTreeSet<String> = u.intersection(&v).cloned().collect();
             assert_eq!(
-                site.restrict_morphisms(&sorting, &u).restrict_morphisms(&sorting, &v),
+                site.restrict_morphisms(&sorting, &u)
+                    .restrict_morphisms(&sorting, &v),
                 site.restrict_morphisms(&sorting, &both),
                 "U={u:?} V={v:?}"
             );
@@ -838,8 +1032,17 @@ fn table_topos(load: &str, edits: &str) -> Topos {
 }
 
 fn table_rows(topos: &Topos, site: &Site) -> Vec<String> {
-    match topos.global_sections(site, &physics_a()).unwrap().get("load").unwrap() {
-        Section::Table(table) => table.rows.iter().map(|row| cell_text(&row.cells[0]).to_owned()).collect(),
+    match topos
+        .global_sections(site, &physics_a())
+        .unwrap()
+        .get("load")
+        .unwrap()
+    {
+        Section::Table(table) => table
+            .rows
+            .iter()
+            .map(|row| cell_text(&row.cells[0]).to_owned())
+            .collect(),
         other => panic!("load is not a table: {other:?}"),
     }
 }
@@ -862,8 +1065,14 @@ fn an_optional_field_reads_empty_where_a_required_one_fails() {
         )
     };
     let site = demo_site();
-    assert_eq!(table_rows(&table_topos(&column("field?:missing"), "{}"), &site), [""]);
-    assert_eq!(table_rows(&table_topos(&column("field?:energy"), "{}"), &site), table_rows(&table_topos(&column("field:energy"), "{}"), &site));
+    assert_eq!(
+        table_rows(&table_topos(&column("field?:missing"), "{}"), &site),
+        [""]
+    );
+    assert_eq!(
+        table_rows(&table_topos(&column("field?:energy"), "{}"), &site),
+        table_rows(&table_topos(&column("field:energy"), "{}"), &site)
+    );
     assert!(matches!(
         table_topos(&column("field:missing"), "{}").global_sections(&site, &physics_a()),
         Err(SheafError::MissingField { .. })
@@ -888,13 +1097,19 @@ fn validate_rejects_a_restriction_to_an_undeclared_sort() {
     );
     assert_eq!(
         topos.validate(),
-        Err(ToposError::RestrictOutsideSorts { binding: "load".to_owned(), sort: "head".to_owned() })
+        Err(ToposError::RestrictOutsideSorts {
+            binding: "load".to_owned(),
+            sort: "head".to_owned()
+        })
     );
     let morphisms = table_topos(
         r##"{"kind":"table","scope":"morphisms","restrict":["coder"],"columns":[]}"##,
         "{}",
     );
-    assert!(matches!(morphisms.validate(), Err(ToposError::RestrictOutsideSorts { .. })));
+    assert!(matches!(
+        morphisms.validate(),
+        Err(ToposError::RestrictOutsideSorts { .. })
+    ));
 }
 
 #[test]
@@ -902,15 +1117,31 @@ fn a_restricted_flamegraph_drops_roots_and_traversed_objects_outside_its_sorts()
     // p1 -continues-> c1 -continues-> r1: restricted to {coder, reviewer}, p1 is
     // gone, so c1 roots the only remaining chain.
     let site = Site {
-        objects: vec![object("p1", "planner", "1"), object("c1", "coder", "2"), object("r1", "reviewer", "3")],
-        morphisms: vec![typed("p1", "c1", "continues"), typed("c1", "r1", "continues")],
+        objects: vec![
+            object("p1", "planner", "1"),
+            object("c1", "coder", "2"),
+            object("r1", "reviewer", "3"),
+        ],
+        morphisms: vec![
+            typed("p1", "c1", "continues"),
+            typed("c1", "r1", "continues"),
+        ],
     };
     let sheaves = r##"{"flame":{"kind":"flamegraph","morphism_kind":"continues","value":"field:energy","restrict":["coder","reviewer"]}}"##;
     let topos = agentic_topos(sheaves);
-    let Section::Flamegraph(spans) = topos.global_sections(&site, &physics_a()).unwrap().get("flame").unwrap().clone() else {
+    let Section::Flamegraph(spans) = topos
+        .global_sections(&site, &physics_a())
+        .unwrap()
+        .get("flame")
+        .unwrap()
+        .clone()
+    else {
         panic!("not a flamegraph");
     };
-    let frames: Vec<(&str, u16)> = spans.iter().map(|span| (span.label.as_str(), span.depth)).collect();
+    let frames: Vec<(&str, u16)> = spans
+        .iter()
+        .map(|span| (span.label.as_str(), span.depth))
+        .collect();
     assert_eq!(frames, [("C1", 0), ("R1", 1)]);
 }
 
@@ -918,7 +1149,13 @@ fn a_restricted_flamegraph_drops_roots_and_traversed_objects_outside_its_sorts()
 fn restricted_badges_count_only_their_sorts() {
     let sheaves = r##"{"roles":{"kind":"badges","group":"kinds","restrict":["memory"]}}"##;
     let topos = agentic_topos(sheaves);
-    let Section::Badges(badges) = topos.global_sections(&demo_site(), &physics_a()).unwrap().get("roles").unwrap().clone() else {
+    let Section::Badges(badges) = topos
+        .global_sections(&demo_site(), &physics_a())
+        .unwrap()
+        .get("roles")
+        .unwrap()
+        .clone()
+    else {
         panic!("not badges");
     };
     assert_eq!(badges.len(), 1);
@@ -926,15 +1163,32 @@ fn restricted_badges_count_only_their_sorts() {
 
 #[test]
 fn object_badges_carry_their_value_expression_or_the_title() {
-    let valued = agentic_topos(r##"{"tags":{"kind":"badges","group":"objects","value":"field:energy"}}"##);
-    let Section::Badges(badges) = valued.global_sections(&demo_site(), &physics_a()).unwrap().get("tags").unwrap().clone()
+    let valued =
+        agentic_topos(r##"{"tags":{"kind":"badges","group":"objects","value":"field:energy"}}"##);
+    let Section::Badges(badges) = valued
+        .global_sections(&demo_site(), &physics_a())
+        .unwrap()
+        .get("tags")
+        .unwrap()
+        .clone()
     else {
         panic!("not badges");
     };
-    assert_eq!(badges.iter().map(|badge| badge.value.as_str()).collect::<Vec<_>>(), ["30", "90", "40", "5"]);
+    assert_eq!(
+        badges
+            .iter()
+            .map(|badge| badge.value.as_str())
+            .collect::<Vec<_>>(),
+        ["30", "90", "40", "5"]
+    );
 
     let plain = agentic_topos(r##"{"tags":{"kind":"badges","group":"objects"}}"##);
-    let Section::Badges(titles) = plain.global_sections(&demo_site(), &physics_a()).unwrap().get("tags").unwrap().clone()
+    let Section::Badges(titles) = plain
+        .global_sections(&demo_site(), &physics_a())
+        .unwrap()
+        .get("tags")
+        .unwrap()
+        .clone()
     else {
         panic!("not badges");
     };
@@ -946,7 +1200,12 @@ fn a_meter_filter_reads_only_the_objects_whose_field_equals() {
     let counted = agentic_topos(
         r##"{"load":{"kind":"meter","label":"Loud","value":"field:energy","agg":"count","filter":{"field":"energy","equals":"90"},"scale":4.0}}"##,
     );
-    let Section::Meter(meter) = counted.global_sections(&demo_site(), &physics_a()).unwrap().get("load").unwrap().clone()
+    let Section::Meter(meter) = counted
+        .global_sections(&demo_site(), &physics_a())
+        .unwrap()
+        .get("load")
+        .unwrap()
+        .clone()
     else {
         panic!("not a meter");
     };
@@ -956,7 +1215,12 @@ fn a_meter_filter_reads_only_the_objects_whose_field_equals() {
     let summed = agentic_topos(
         r##"{"load":{"kind":"meter","label":"Loud energy","value":"field:energy","agg":"sum","filter":{"field":"energy","equals":"90"},"scale":1000.0}}"##,
     );
-    let Section::Meter(total) = summed.global_sections(&demo_site(), &physics_a()).unwrap().get("load").unwrap().clone()
+    let Section::Meter(total) = summed
+        .global_sections(&demo_site(), &physics_a())
+        .unwrap()
+        .get("load")
+        .unwrap()
+        .clone()
     else {
         panic!("not a meter");
     };
@@ -968,7 +1232,12 @@ fn a_meter_filter_reads_only_the_objects_whose_field_equals() {
     let unmatched = agentic_topos(
         r##"{"load":{"kind":"meter","label":"None","value":"field:energy","agg":"count","filter":{"field":"energy","equals":"7"},"scale":4.0}}"##,
     );
-    let Section::Meter(none) = unmatched.global_sections(&demo_site(), &physics_a()).unwrap().get("load").unwrap().clone()
+    let Section::Meter(none) = unmatched
+        .global_sections(&demo_site(), &physics_a())
+        .unwrap()
+        .get("load")
+        .unwrap()
+        .clone()
     else {
         panic!("not a meter");
     };
@@ -978,7 +1247,13 @@ fn a_meter_filter_reads_only_the_objects_whose_field_equals() {
 // --- Gluing ----------------------------------------------------------------
 
 fn anchored(id: &str, kind: &str) -> Object {
-    Object { id: id.to_owned(), title: id.to_owned(), kind: kind.to_owned(), tags: Vec::new(), fields: BTreeMap::new() }
+    Object {
+        id: id.to_owned(),
+        title: id.to_owned(),
+        kind: kind.to_owned(),
+        tags: Vec::new(),
+        fields: BTreeMap::new(),
+    }
 }
 
 fn side(objects: Vec<Object>, morphisms: Vec<Morphism>) -> Site {
@@ -987,27 +1262,54 @@ fn side(objects: Vec<Object>, morphisms: Vec<Morphism>) -> Site {
 
 #[test]
 fn glue_is_associative() {
-    let a = side(vec![anchored("r1", "repo"), anchored("s1", "session")], vec![typed("s1", "r1", "in_repo")]);
-    let b = side(vec![anchored("r1", "repo"), anchored("p1", "policy")], vec![typed("p1", "r1", "governs")]);
-    let c = side(vec![anchored("r1", "repo"), anchored("r2", "repo"), anchored("q1", "queued")], vec![typed("q1", "r2", "targets")]);
+    let a = side(
+        vec![anchored("r1", "repo"), anchored("s1", "session")],
+        vec![typed("s1", "r1", "in_repo")],
+    );
+    let b = side(
+        vec![anchored("r1", "repo"), anchored("p1", "policy")],
+        vec![typed("p1", "r1", "governs")],
+    );
+    let c = side(
+        vec![
+            anchored("r1", "repo"),
+            anchored("r2", "repo"),
+            anchored("q1", "queued"),
+        ],
+        vec![typed("q1", "r2", "targets")],
+    );
     let left = a.glue(&b, "repo").unwrap().glue(&c, "repo").unwrap();
     let right = a.glue(&b.glue(&c, "repo").unwrap(), "repo").unwrap();
     assert_eq!(left, right);
-    assert_eq!(left.objects.iter().filter(|object| object.id == "r1").count(), 1);
+    assert_eq!(
+        left.objects
+            .iter()
+            .filter(|object| object.id == "r1")
+            .count(),
+        1
+    );
 }
 
 #[test]
 fn restricting_the_glued_site_to_one_sides_kinds_returns_that_side() {
-    let trace = side(vec![anchored("r1", "repo"), anchored("s1", "session")], vec![typed("s1", "r1", "in_repo")]);
-    let control = side(vec![anchored("p1", "policy"), anchored("r1", "repo")], vec![typed("p1", "r1", "governs")]);
+    let trace = side(
+        vec![anchored("r1", "repo"), anchored("s1", "session")],
+        vec![typed("s1", "r1", "in_repo")],
+    );
+    let control = side(
+        vec![anchored("p1", "policy"), anchored("r1", "repo")],
+        vec![typed("p1", "r1", "governs")],
+    );
     let glued = trace.glue(&control, "repo").unwrap();
 
     let trace_kinds: BTreeSet<String> = ["repo", "session"].map(str::to_owned).into();
-    let restricted = glued.restrict_objects(&identity(&["repo", "session", "policy"]), &trace_kinds);
+    let restricted =
+        glued.restrict_objects(&identity(&["repo", "session", "policy"]), &trace_kinds);
     assert_eq!(restricted, trace);
 
     let control_kinds: BTreeSet<String> = ["repo", "policy"].map(str::to_owned).into();
-    let restricted = glued.restrict_objects(&identity(&["repo", "session", "policy"]), &control_kinds);
+    let restricted =
+        glued.restrict_objects(&identity(&["repo", "session", "policy"]), &control_kinds);
     assert_eq!(restricted.morphisms, control.morphisms);
     let mut objects = restricted.objects.clone();
     objects.sort_by(|x, y| x.id.cmp(&y.id));
@@ -1023,17 +1325,22 @@ fn glue_refuses_disagreeing_identified_objects_and_other_collisions() {
     differing.title = "elsewhere".to_owned();
     assert_eq!(
         a.glue(&side(vec![differing], Vec::new()), "repo"),
-        Err(crate::SiteError::GlueDisagrees { id: "r1".to_owned() })
+        Err(crate::SiteError::GlueDisagrees {
+            id: "r1".to_owned()
+        })
     );
     assert_eq!(
         a.glue(&side(vec![anchored("r1", "session")], Vec::new()), "repo"),
-        Err(crate::SiteError::IdCollision { id: "r1".to_owned() })
+        Err(crate::SiteError::IdCollision {
+            id: "r1".to_owned()
+        })
     );
 }
 
 // --- Emitters --------------------------------------------------------------
 
-const LINES_EMITTER: &str = r##"{"engine":"pest","object":"N|{id}|{title}|{kind}|{tags}|{fields}"}"##;
+const LINES_EMITTER: &str =
+    r##"{"engine":"pest","object":"N|{id}|{title}|{kind}|{tags}|{fields}"}"##;
 
 fn with_emitter(package: &str, emitter: &str) -> Result<CompiledGrammar, GrammarError> {
     let mut package = GrammarPackage::from_json_str(package).unwrap();
@@ -1042,15 +1349,33 @@ fn with_emitter(package: &str, emitter: &str) -> Result<CompiledGrammar, Grammar
 }
 
 fn assert_emitter_laws(grammar: &CompiledGrammar, site: &Site) {
-    let mut supports: Vec<BTreeSet<String>> = site.objects.iter().map(|object| BTreeSet::from([object.id.clone()])).collect();
-    supports.push(site.objects.iter().map(|object| object.id.clone()).collect());
+    let mut supports: Vec<BTreeSet<String>> = site
+        .objects
+        .iter()
+        .map(|object| BTreeSet::from([object.id.clone()]))
+        .collect();
+    supports.push(
+        site.objects
+            .iter()
+            .map(|object| object.id.clone())
+            .collect(),
+    );
     for support in supports {
         let bytes = grammar.emit(site, &support).unwrap();
         let text = String::from_utf8(bytes.clone()).unwrap();
         let parsed = grammar.parse(&text).unwrap();
-        let expected: Vec<Object> = site.objects.iter().filter(|object| support.contains(&object.id)).cloned().collect();
+        let expected: Vec<Object> = site
+            .objects
+            .iter()
+            .filter(|object| support.contains(&object.id))
+            .cloned()
+            .collect();
         assert_eq!(parsed.objects, expected, "round trip on {support:?}");
-        assert_eq!(grammar.emit(&parsed, &support).unwrap(), bytes, "idempotent on {support:?}");
+        assert_eq!(
+            grammar.emit(&parsed, &support).unwrap(),
+            bytes,
+            "idempotent on {support:?}"
+        );
     }
 }
 
@@ -1077,12 +1402,21 @@ fn json_emitter_round_trips_and_is_idempotent() {
 #[test]
 fn a_template_that_loses_data_or_names_an_unknown_hole_is_rejected() {
     let no_fields = r##"{"engine":"pest","object":"N|{id}|{title}|{kind}|{tags}|"}"##;
-    assert!(matches!(with_emitter(GRAMMAR_LINES, no_fields), Err(GrammarError::EmitterLosesData(_))));
+    assert!(matches!(
+        with_emitter(GRAMMAR_LINES, no_fields),
+        Err(GrammarError::EmitterLosesData(_))
+    ));
     let unknown = r##"{"engine":"pest","object":"N|{id}|{name}"}"##;
-    assert!(matches!(with_emitter(GRAMMAR_LINES, unknown), Err(GrammarError::InvalidTemplate(_))));
+    assert!(matches!(
+        with_emitter(GRAMMAR_LINES, unknown),
+        Err(GrammarError::InvalidTemplate(_))
+    ));
     assert!(matches!(
         with_emitter(GRAMMAR_LINES, r##"{"engine":"json"}"##),
-        Err(GrammarError::EmitterEngine { parser: "pest", emitter: "json" })
+        Err(GrammarError::EmitterEngine {
+            parser: "pest",
+            emitter: "json"
+        })
     ));
 }
 
@@ -1090,9 +1424,14 @@ fn a_template_that_loses_data_or_names_an_unknown_hole_is_rejected() {
 fn the_json_emitter_refuses_a_field_its_map_does_not_carry() {
     let grammar = with_emitter(GRAMMAR_JSON, r##"{"engine":"json"}"##).unwrap();
     let mut site = grammar.parse(DATA_JSON).unwrap();
-    site.objects[0].fields.insert("unmapped".to_owned(), "x".to_owned());
+    site.objects[0]
+        .fields
+        .insert("unmapped".to_owned(), "x".to_owned());
     let support = BTreeSet::from([site.objects[0].id.clone()]);
-    assert!(matches!(grammar.emit(&site, &support), Err(GrammarError::EmitterLosesData(_))));
+    assert!(matches!(
+        grammar.emit(&site, &support),
+        Err(GrammarError::EmitterLosesData(_))
+    ));
     assert_eq!(
         grammar.emit(&site, &BTreeSet::from(["nope".to_owned()])),
         Err(GrammarError::UnknownSupportObject("nope".to_owned()))
@@ -1107,7 +1446,10 @@ const EDIT_TABLE: &str = r##"{"kind":"table","scope":"objects","edits":["triage"
 fn input(object: &str, values: &[(&str, &str)]) -> crate::EditInput {
     crate::EditInput {
         object: object.to_owned(),
-        values: values.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect(),
+        values: values
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect(),
     }
 }
 
@@ -1116,7 +1458,13 @@ fn a_set_only_revision_changes_one_objects_data_and_nothing_else() {
     let topos = table_topos(EDIT_TABLE, STATUS_EDIT);
     topos.validate().unwrap();
     let site = site_from_lines();
-    let (revised, revision) = topos.revise(&site, "triage", &input("c1", &[("status", "ok"), ("energy", " 07 ")])).unwrap();
+    let (revised, revision) = topos
+        .revise(
+            &site,
+            "triage",
+            &input("c1", &[("status", "ok"), ("energy", " 07 ")]),
+        )
+        .unwrap();
 
     assert_eq!(revision.support, BTreeSet::from(["c1".to_owned()]));
     assert_eq!(revised.morphisms, site.morphisms);
@@ -1124,14 +1472,19 @@ fn a_set_only_revision_changes_one_objects_data_and_nothing_else() {
         if before.id == "c1" {
             assert_eq!(after.fields["status"], "ok");
             assert_eq!(after.fields["energy"], "7");
-            assert_eq!((&after.title, &after.kind, &after.tags), (&before.title, &before.kind, &before.tags));
+            assert_eq!(
+                (&after.title, &after.kind, &after.tags),
+                (&before.title, &before.kind, &before.tags)
+            );
         } else {
             assert_eq!(after, before);
         }
     }
 
     // Setting values already present is the identity revision.
-    let (again, unchanged) = topos.revise(&revised, "triage", &input("c1", &[("status", "ok")])).unwrap();
+    let (again, unchanged) = topos
+        .revise(&revised, "triage", &input("c1", &[("status", "ok")]))
+        .unwrap();
     assert_eq!(again, revised);
     assert!(unchanged.support.is_empty());
 }
@@ -1141,13 +1494,34 @@ fn revise_refuses_bad_input_and_leaves_the_site_alone() {
     let topos = table_topos(EDIT_TABLE, STATUS_EDIT);
     let site = site_from_lines();
     let refused = [
-        (topos.revise(&site, "nope", &input("c1", &[("status", "ok")])), "unknown edit"),
-        (topos.revise(&site, "triage", &input("zz", &[("status", "ok")])), "unknown object"),
-        (topos.revise(&site, "triage", &input("p1", &[("status", "ok")])), "planner is not a triage sort"),
-        (topos.revise(&site, "triage", &input("c1", &[("t", "1")])), "undeclared field"),
-        (topos.revise(&site, "triage", &input("c1", &[("status", "fine")])), "outside the enum"),
-        (topos.revise(&site, "triage", &input("c1", &[("energy", "900")])), "outside the int range"),
-        (topos.revise(&site, "triage", &input("c1", &[])), "no fields"),
+        (
+            topos.revise(&site, "nope", &input("c1", &[("status", "ok")])),
+            "unknown edit",
+        ),
+        (
+            topos.revise(&site, "triage", &input("zz", &[("status", "ok")])),
+            "unknown object",
+        ),
+        (
+            topos.revise(&site, "triage", &input("p1", &[("status", "ok")])),
+            "planner is not a triage sort",
+        ),
+        (
+            topos.revise(&site, "triage", &input("c1", &[("t", "1")])),
+            "undeclared field",
+        ),
+        (
+            topos.revise(&site, "triage", &input("c1", &[("status", "fine")])),
+            "outside the enum",
+        ),
+        (
+            topos.revise(&site, "triage", &input("c1", &[("energy", "900")])),
+            "outside the int range",
+        ),
+        (
+            topos.revise(&site, "triage", &input("c1", &[])),
+            "no fields",
+        ),
     ];
     for (result, case) in refused {
         assert!(result.is_err(), "{case} should be refused");
@@ -1163,9 +1537,22 @@ fn each_row_offers_only_the_edits_for_its_objects_sort() {
         .row_edits("load")
         .unwrap()
         .iter()
-        .map(|row| (row.object.as_str(), row.edits.iter().map(String::as_str).collect()))
+        .map(|row| {
+            (
+                row.object.as_str(),
+                row.edits.iter().map(String::as_str).collect(),
+            )
+        })
         .collect();
-    assert_eq!(offered, [("p1", vec![]), ("c1", vec!["triage"]), ("r1", vec!["triage"]), ("m1", vec![])]);
+    assert_eq!(
+        offered,
+        [
+            ("p1", vec![]),
+            ("c1", vec!["triage"]),
+            ("r1", vec!["triage"]),
+            ("m1", vec![])
+        ]
+    );
     assert_eq!(sections.row_edits("legend"), None);
 }
 
@@ -1177,23 +1564,40 @@ fn each_rows_id_names_the_row_edits_behind_it() {
         panic!("load resolves to a table");
     };
     let row_ids: Vec<&str> = table.rows.iter().map(|row| row.id.as_str()).collect();
-    let edit_ids: Vec<String> = sections.row_edits("load").unwrap().iter().map(crate::RowEdits::row_id).collect();
+    let edit_ids: Vec<String> = sections
+        .row_edits("load")
+        .unwrap()
+        .iter()
+        .map(crate::RowEdits::row_id)
+        .collect();
     assert_eq!(row_ids, edit_ids);
 }
 
 #[test]
 fn validate_rejects_malformed_or_misplaced_edits() {
     let bad_sort = r##"{"triage":{"label":"T","sorts":["head"],"set":{"status":{"type":"text","max":5}},"grammar":"g"}}"##;
-    assert!(matches!(table_topos(EDIT_TABLE, bad_sort).validate(), Err(ToposError::InvalidEdit { .. })));
+    assert!(matches!(
+        table_topos(EDIT_TABLE, bad_sort).validate(),
+        Err(ToposError::InvalidEdit { .. })
+    ));
     let empty_enum = r##"{"triage":{"label":"T","sorts":["coder"],"set":{"status":{"type":"enum","values":[]}},"grammar":"g"}}"##;
-    assert!(matches!(table_topos(EDIT_TABLE, empty_enum).validate(), Err(ToposError::InvalidEdit { .. })));
+    assert!(matches!(
+        table_topos(EDIT_TABLE, empty_enum).validate(),
+        Err(ToposError::InvalidEdit { .. })
+    ));
     let missing = r##"{"kind":"table","scope":"objects","edits":["nope"],"columns":[]}"##;
     assert_eq!(
         table_topos(missing, "{}").validate(),
-        Err(ToposError::UnknownEdit { binding: "load".to_owned(), edit: "nope".to_owned() })
+        Err(ToposError::UnknownEdit {
+            binding: "load".to_owned(),
+            edit: "nope".to_owned()
+        })
     );
     let on_morphisms = r##"{"kind":"table","scope":"morphisms","edits":["triage"],"columns":[]}"##;
-    assert!(matches!(table_topos(on_morphisms, STATUS_EDIT).validate(), Err(ToposError::InvalidEdit { .. })));
+    assert!(matches!(
+        table_topos(on_morphisms, STATUS_EDIT).validate(),
+        Err(ToposError::InvalidEdit { .. })
+    ));
 }
 
 #[test]
@@ -1201,15 +1605,25 @@ fn a_write_intent_parses_back_to_the_revised_object() {
     let topos = table_topos(EDIT_TABLE, STATUS_EDIT);
     let grammar = with_emitter(GRAMMAR_JSON, r##"{"engine":"json"}"##).unwrap();
     let site = grammar.parse(DATA_JSON).unwrap();
-    let (revised, revision) = topos.revise(&site, "triage", &input("c1", &[("status", "ok")])).unwrap();
+    let (revised, revision) = topos
+        .revise(&site, "triage", &input("c1", &[("status", "ok")]))
+        .unwrap();
     let intent = topos.write_intent(&grammar, &revised, &revision).unwrap();
-    assert_eq!((intent.grammar.as_str(), intent.edit.as_str()), ("trace-json", "triage"));
-    let written = grammar.parse(std::str::from_utf8(&intent.bytes).unwrap()).unwrap();
+    assert_eq!(
+        (intent.grammar.as_str(), intent.edit.as_str()),
+        ("trace-json", "triage")
+    );
+    let written = grammar
+        .parse(std::str::from_utf8(&intent.bytes).unwrap())
+        .unwrap();
     assert_eq!(written.objects.len(), 1);
     assert_eq!(written.objects[0].fields["status"], "ok");
 
     let lines = with_emitter(GRAMMAR_LINES, LINES_EMITTER).unwrap();
-    assert!(matches!(topos.write_intent(&lines, &revised, &revision), Err(crate::EditError::GrammarMismatch { .. })));
+    assert!(matches!(
+        topos.write_intent(&lines, &revised, &revision),
+        Err(crate::EditError::GrammarMismatch { .. })
+    ));
 }
 
 const NOTES_EDIT: &str = r##"{"annotate":{"label":"Annotate","sorts":["coder"],"set":{"notes":{"type":"lines","max":4},"status":{"type":"text","max":40}},"grammar":"trace-lines"}}"##;
@@ -1222,14 +1636,25 @@ fn a_value_the_line_format_cannot_carry_is_an_emit_error_not_corrupt_bytes() {
     let grammar = with_emitter(GRAMMAR_LINES, LINES_EMITTER).unwrap();
     let site = site_from_lines();
     // Newline, `;` and `|` delimit records, properties and fields; `=` inside a value is legal.
-    for (field, value) in [("notes", "first\nsecond"), ("status", "a;b"), ("status", "a|b")] {
-        let (revised, revision) = topos.revise(&site, "annotate", &input("c1", &[(field, value)])).unwrap();
+    for (field, value) in [
+        ("notes", "first\nsecond"),
+        ("status", "a;b"),
+        ("status", "a|b"),
+    ] {
+        let (revised, revision) = topos
+            .revise(&site, "annotate", &input("c1", &[(field, value)]))
+            .unwrap();
         assert!(
-            matches!(topos.write_intent(&grammar, &revised, &revision), Err(crate::EditError::Emit(GrammarError::EmitterLosesData(_)))),
+            matches!(
+                topos.write_intent(&grammar, &revised, &revision),
+                Err(crate::EditError::Emit(GrammarError::EmitterLosesData(_)))
+            ),
             "{field} = {value:?}"
         );
     }
-    let (revised, revision) = topos.revise(&site, "annotate", &input("c1", &[("status", "k=v")])).unwrap();
+    let (revised, revision) = topos
+        .revise(&site, "annotate", &input("c1", &[("status", "k=v")]))
+        .unwrap();
     assert!(topos.write_intent(&grammar, &revised, &revision).is_ok());
 }
 
@@ -1239,33 +1664,56 @@ fn a_revision_that_changed_nothing_has_nothing_to_write() {
     let grammar = with_emitter(GRAMMAR_JSON, r##"{"engine":"json"}"##).unwrap();
     let site = grammar.parse(DATA_JSON).unwrap();
     let current = site.objects.iter().find(|o| o.id == "c1").unwrap().fields["status"].clone();
-    let (revised, revision) = topos.revise(&site, "triage", &input("c1", &[("status", &current)])).unwrap();
+    let (revised, revision) = topos
+        .revise(&site, "triage", &input("c1", &[("status", &current)]))
+        .unwrap();
     assert!(revision.support.is_empty());
-    assert_eq!(topos.write_intent(&grammar, &revised, &revision), Err(crate::EditError::NothingToWrite("triage".to_owned())));
+    assert_eq!(
+        topos.write_intent(&grammar, &revised, &revision),
+        Err(crate::EditError::NothingToWrite("triage".to_owned()))
+    );
 }
 
 #[test]
 fn glue_refuses_a_morphism_both_sides_carry_between_glued_objects() {
-    let a = side(vec![anchored("r1", "repo"), anchored("r2", "repo")], vec![typed("r1", "r2", "mirrors")]);
-    let b = side(vec![anchored("r1", "repo"), anchored("r2", "repo")], vec![typed("r1", "r2", "mirrors")]);
+    let a = side(
+        vec![anchored("r1", "repo"), anchored("r2", "repo")],
+        vec![typed("r1", "r2", "mirrors")],
+    );
+    let b = side(
+        vec![anchored("r1", "repo"), anchored("r2", "repo")],
+        vec![typed("r1", "r2", "mirrors")],
+    );
     assert_eq!(
         a.glue(&b, "repo"),
-        Err(crate::SiteError::DuplicateMorphism { domain: "r1".to_owned(), codomain: "r2".to_owned() })
+        Err(crate::SiteError::DuplicateMorphism {
+            domain: "r1".to_owned(),
+            codomain: "r2".to_owned()
+        })
     );
-    let c = side(vec![anchored("r1", "repo"), anchored("r2", "repo")], vec![typed("r2", "r1", "mirrors")]);
+    let c = side(
+        vec![anchored("r1", "repo"), anchored("r2", "repo")],
+        vec![typed("r2", "r1", "mirrors")],
+    );
     assert_eq!(a.glue(&c, "repo").unwrap().morphisms.len(), 2);
 }
 
 #[test]
 fn the_json_emitter_refuses_tags_when_its_map_has_no_tags_member() {
     let mut package: serde_json::Value = serde_json::from_str(GRAMMAR_JSON).unwrap();
-    package["parser"]["node"].as_object_mut().unwrap().remove("tags");
+    package["parser"]["node"]
+        .as_object_mut()
+        .unwrap()
+        .remove("tags");
     let grammar = with_emitter(&package.to_string(), r##"{"engine":"json"}"##).unwrap();
     let mut site = grammar.parse(DATA_JSON).unwrap();
     let support = BTreeSet::from([site.objects[0].id.clone()]);
     assert!(grammar.emit(&site, &support).is_ok());
     site.objects[0].tags = vec!["hot".to_owned()];
-    assert!(matches!(grammar.emit(&site, &support), Err(GrammarError::EmitterLosesData(_))));
+    assert!(matches!(
+        grammar.emit(&site, &support),
+        Err(GrammarError::EmitterLosesData(_))
+    ));
 }
 
 #[test]
@@ -1280,9 +1728,17 @@ fn edit_decode_rejects_unknown_keys_and_validation_rejects_max_zero() {
         assert!(Topos::from_json_str(&json).is_err(), "{edits}");
     }
     for ty in ["text", "lines"] {
-        let edits = format!(r##"{{"triage":{{"label":"T","sorts":["coder"],"set":{{"s":{{"type":"{ty}","max":0}}}},"grammar":"g"}}}}"##);
+        let edits = format!(
+            r##"{{"triage":{{"label":"T","sorts":["coder"],"set":{{"s":{{"type":"{ty}","max":0}}}},"grammar":"g"}}}}"##
+        );
         let table = EDIT_TABLE;
-        assert!(matches!(table_topos(table, &edits).validate(), Err(ToposError::InvalidEdit { .. })), "{ty}");
+        assert!(
+            matches!(
+                table_topos(table, &edits).validate(),
+                Err(ToposError::InvalidEdit { .. })
+            ),
+            "{ty}"
+        );
     }
 }
 
@@ -1294,7 +1750,9 @@ const EDGE_KINDS: [&str; 3] = ["continues", "shares", "consolidates"];
 /// components, physics objects and physics bonds.
 fn row_id_topos() -> Topos {
     let column = |key: &str, expr: &str| {
-        format!(r##"{{"key":"{key}","title":"{key}","width":{{"flex":{{"weight":1}}}},"align":"left","cell":{{"cell":"text","expr":"{expr}"}}}}"##)
+        format!(
+            r##"{{"key":"{key}","title":"{key}","width":{{"flex":{{"weight":1}}}},"align":"left","cell":{{"cell":"text","expr":"{expr}"}}}}"##
+        )
     };
     let sheaves = format!(
         r##"{{"objs":{{"kind":"table","scope":"objects","edits":["triage"],"columns":[{id}]}},"edges":{{"kind":"table","scope":"morphisms","columns":[{source},{target},{edge}]}},"asm":{{"kind":"assembly","morphism_sorts":["continues","shares","consolidates"]}},"po":{{"kind":"physics","scope":"objects"}},"pm":{{"kind":"physics","scope":"morphisms"}}}}"##,
@@ -1322,7 +1780,11 @@ fn parallel_morphisms_get_distinct_row_ids_named_by_endpoints_and_kind() {
         typed("p1", "c1", "continues"),
         typed("p1", "c1", "shares"),
         typed("p1", "c1", "continues"),
-        Morphism { domain: "p1".to_owned(), codomain: "c1".to_owned(), kind: None },
+        Morphism {
+            domain: "p1".to_owned(),
+            codomain: "c1".to_owned(),
+            kind: None,
+        },
     ];
     let sections = row_id_topos().global_sections(&site, &physics_a()).unwrap();
     let expected = [
@@ -1331,22 +1793,32 @@ fn parallel_morphisms_get_distinct_row_ids_named_by_endpoints_and_kind() {
         "p1->c1:continues#2",
         "p1->c1",
     ];
-    assert_eq!(row_ids(&sections, "edges"), expected.map(|id| format!("morphism:{id}")));
-    assert_eq!(row_ids(&sections, "pm"), expected.map(|id| format!("bond:{id}")));
+    assert_eq!(
+        row_ids(&sections, "edges"),
+        expected.map(|id| format!("morphism:{id}"))
+    );
+    assert_eq!(
+        row_ids(&sections, "pm"),
+        expected.map(|id| format!("bond:{id}"))
+    );
 }
 
 #[test]
 fn assembly_rows_are_identified_by_their_component() {
     // Two disjoint pairs: every component has β0 = 1, so β0 cannot name a row.
     let mut site = demo_site();
-    site.morphisms = vec![typed("p1", "c1", "continues"), typed("r1", "m1", "consolidates")];
+    site.morphisms = vec![
+        typed("p1", "c1", "continues"),
+        typed("r1", "m1", "consolidates"),
+    ];
     let sections = row_id_topos().global_sections(&site, &physics_a()).unwrap();
     assert_eq!(row_ids(&sections, "asm"), ["component:p1", "component:r1"]);
 }
 
 #[test]
 fn status_table_row_ids_stay_unique_when_labels_repeat_or_look_like_suffixes() {
-    let rows = [("a", true), ("a", false), ("a#2", true), ("a", true)].map(|(label, ok)| (label.to_owned(), ok));
+    let rows = [("a", true), ("a", false), ("a#2", true), ("a", true)]
+        .map(|(label, ok)| (label.to_owned(), ok));
     let Section::Table(model) = status_table("Check", "Holds", &rows) else {
         panic!("status table is a table");
     };
@@ -1360,9 +1832,17 @@ fn status_table_row_ids_stay_unique_when_labels_repeat_or_look_like_suffixes() {
 pub(crate) fn arb_site() -> impl Strategy<Value = Site> {
     (2usize..8, 1usize..4).prop_flat_map(|(objects, groups)| {
         let kinds = prop::collection::vec(0..E_OBJ.len(), objects);
-        let edge = (0..objects, 0..objects, prop::option::of(0..EDGE_KINDS.len()));
+        let edge = (
+            0..objects,
+            0..objects,
+            prop::option::of(0..EDGE_KINDS.len()),
+        );
         (kinds, prop::collection::vec(edge, 0..16)).prop_map(move |(kinds, edges)| Site {
-            objects: kinds.iter().enumerate().map(|(at, kind)| object(&format!("o{at}"), E_OBJ[*kind], "5")).collect(),
+            objects: kinds
+                .iter()
+                .enumerate()
+                .map(|(at, kind)| object(&format!("o{at}"), E_OBJ[*kind], "5"))
+                .collect(),
             morphisms: edges
                 .into_iter()
                 .filter(|(from, to, _)| from % groups == to % groups)
@@ -1380,7 +1860,11 @@ pub(crate) fn arb_site() -> impl Strategy<Value = Site> {
 fn every_table_section_lists_unique_row_ids_that_name_their_rows() {
     let topos = row_id_topos();
     let physics = physics_a();
-    let extra = (0usize..64, 0usize..64, prop::option::of(0..EDGE_KINDS.len()));
+    let extra = (
+        0usize..64,
+        0usize..64,
+        prop::option::of(0..EDGE_KINDS.len()),
+    );
     proptest!(|(site in arb_site(), extra in extra)| {
         let sections = topos.global_sections(&site, &physics).unwrap();
         for binding in ["objs", "edges", "asm", "po", "pm"] {
@@ -1429,7 +1913,11 @@ fn every_table_section_lists_unique_row_ids_that_name_their_rows() {
 /// Every sheaf kind that restricts, edits or reads morphisms, beside the
 /// unrestricted ones of `row_id_topos`.
 fn restricted_topos() -> Topos {
-    let column = |expr: &str| format!(r##"{{"key":"c","title":"C","width":{{"flex":{{"weight":1}}}},"align":"left","cell":{{"cell":"text","expr":"{expr}"}}}}"##);
+    let column = |expr: &str| {
+        format!(
+            r##"{{"key":"c","title":"C","width":{{"flex":{{"weight":1}}}},"align":"left","cell":{{"cell":"text","expr":"{expr}"}}}}"##
+        )
+    };
     let sheaves = format!(
         r##"{{"legend":{{"kind":"text","heading":"Legend"}},"roles":{{"kind":"badges","group":"kinds","restrict":["coder","reviewer"]}},"flame":{{"kind":"flamegraph","morphism_kind":"continues","value":"field:energy","restrict":["planner","coder","reviewer"]}},"load":{{"kind":"table","scope":"objects","restrict":["coder","reviewer"],"edits":["triage"],"columns":[{objects}]}},"shared":{{"kind":"table","scope":"morphisms","restrict":["shares"],"columns":[{morphisms}]}}}}"##,
         objects = column("id"),
@@ -1464,7 +1952,11 @@ fn one_binding_matches_global_sections_on_the_fixture_site() {
         let all = topos.global_sections(&site, &physics).unwrap();
         assert_eq!(all.len(), 5);
         for (binding, expected) in all.iter() {
-            assert_eq!(topos.section(&site, &physics, binding).unwrap().as_ref(), Some(expected), "{binding}");
+            assert_eq!(
+                topos.section(&site, &physics, binding).unwrap().as_ref(),
+                Some(expected),
+                "{binding}"
+            );
         }
     }
 }
@@ -1474,8 +1966,14 @@ fn one_binding_is_not_evaluated_with_the_rest() {
     let sheaves = r##"{"roles":{"kind":"badges","group":"kinds"},"flame":{"kind":"flamegraph","root":"absent","morphism_kind":"continues","value":"field:energy"}}"##;
     let topos = agentic_topos(sheaves);
     let (site, physics) = (demo_site(), physics_a());
-    assert!(topos.global_sections(&site, &physics).is_err(), "the flamegraph root is not in the site");
-    assert!(matches!(topos.section(&site, &physics, "roles"), Ok(Some(Section::Badges(_)))));
+    assert!(
+        topos.global_sections(&site, &physics).is_err(),
+        "the flamegraph root is not in the site"
+    );
+    assert!(matches!(
+        topos.section(&site, &physics, "roles"),
+        Ok(Some(Section::Badges(_)))
+    ));
     assert!(topos.section(&site, &physics, "flame").is_err());
 }
 
@@ -1484,8 +1982,14 @@ fn one_binding_refuses_a_site_with_an_unsorted_kind_like_global_sections() {
     let topos = restricted_topos();
     let mut site = demo_site();
     site.objects.push(object("x1", "alien", "1"));
-    assert!(matches!(topos.section(&site, &physics_a(), "legend"), Err(SheafError::UnsortedObjectKind(_))));
-    assert!(matches!(topos.global_sections(&site, &physics_a()), Err(SheafError::UnsortedObjectKind(_))));
+    assert!(matches!(
+        topos.section(&site, &physics_a(), "legend"),
+        Err(SheafError::UnsortedObjectKind(_))
+    ));
+    assert!(matches!(
+        topos.global_sections(&site, &physics_a()),
+        Err(SheafError::UnsortedObjectKind(_))
+    ));
 }
 
 // --- Typed table columns ------------------------------------------------------
@@ -1497,7 +2001,9 @@ fn column_json(key: &str, kind: Option<&str>, cell: &str) -> String {
 fn column_json_aligned(key: &str, kind: Option<&str>, align: Option<&str>, cell: &str) -> String {
     let kind = kind.map_or(String::new(), |kind| format!(r##""kind":"{kind}","##));
     let align = align.map_or(String::new(), |align| format!(r##""align":"{align}","##));
-    format!(r##"{{"key":"{key}","title":"{key}","width":{{"flex":{{"weight":1}}}},{align}{kind}"cell":{cell}}}"##)
+    format!(
+        r##"{{"key":"{key}","title":"{key}","width":{{"flex":{{"weight":1}}}},{align}{kind}"cell":{cell}}}"##
+    )
 }
 
 fn text_cell(expr: &str) -> String {
@@ -1509,7 +2015,10 @@ fn meter_cell(value: &str, scale: f64) -> String {
 }
 
 fn table_sheaf(scope: &str, columns: &[String]) -> String {
-    format!(r##"{{"kind":"table","scope":"{scope}","columns":[{}]}}"##, columns.join(","))
+    format!(
+        r##"{{"kind":"table","scope":"{scope}","columns":[{}]}}"##,
+        columns.join(",")
+    )
 }
 
 fn model_of<'a>(sections: &'a crate::GlobalSections, binding: &str) -> &'a TableModel {
@@ -1533,7 +2042,12 @@ fn table_columns_take_their_kind_from_the_spec_or_else_from_their_cell() {
         ("mass", None, text_cell("mass"), Number),
         ("weighted", None, text_cell("weighted:energy"), Number),
         ("load", None, meter_cell("field:energy", 100.0), Number),
-        ("status", None, r##"{"cell":"status","from":"kind"}"##.to_owned(), Enum),
+        (
+            "status",
+            None,
+            r##"{"cell":"status","from":"kind"}"##.to_owned(),
+            Enum,
+        ),
         ("field", None, text_cell("field:energy"), Text),
         ("tag", None, text_cell("tag:0"), Text),
         ("energy", Some("number"), text_cell("field:energy"), Number),
@@ -1549,30 +2063,48 @@ fn table_columns_take_their_kind_from_the_spec_or_else_from_their_cell() {
         ("rest", None, text_cell("rest_length"), Number),
     ];
     let json = |rows: &[(&str, Option<&str>, String, ColumnKind)]| -> Vec<String> {
-        rows.iter().map(|(key, kind, cell, _)| column_json(key, *kind, cell)).collect()
+        rows.iter()
+            .map(|(key, kind, cell, _)| column_json(key, *kind, cell))
+            .collect()
     };
     let sheaves = format!(
         r##"{{"objs":{},"edges":{}}}"##,
         table_sheaf("objects", &json(&objects)),
         table_sheaf("morphisms", &json(&edges)),
     );
-    let sections = agentic_topos(&sheaves).global_sections(&demo_site(), &physics_a()).unwrap();
+    let sections = agentic_topos(&sheaves)
+        .global_sections(&demo_site(), &physics_a())
+        .unwrap();
 
-    for (binding, expected) in [("objs", &objects[..].iter().map(|c| (c.0, c.3)).collect::<Vec<_>>()), ("edges", &edges[..].iter().map(|c| (c.0, c.3)).collect())] {
-        let kinds: Vec<(&str, ColumnKind)> =
-            model_of(&sections, binding).columns.iter().map(|column| (column.key.as_str(), column.kind)).collect();
+    for (binding, expected) in [
+        (
+            "objs",
+            &objects[..].iter().map(|c| (c.0, c.3)).collect::<Vec<_>>(),
+        ),
+        ("edges", &edges[..].iter().map(|c| (c.0, c.3)).collect()),
+    ] {
+        let kinds: Vec<(&str, ColumnKind)> = model_of(&sections, binding)
+            .columns
+            .iter()
+            .map(|column| (column.key.as_str(), column.kind))
+            .collect();
         assert_eq!(&kinds, expected, "{binding}");
     }
 }
 
 #[test]
 fn a_column_without_a_kind_encodes_without_one_and_a_named_kind_round_trips() {
-    let bare: crate::ColumnSpec = serde_json::from_str(&column_json("k", None, &text_cell("degree"))).unwrap();
+    let bare: crate::ColumnSpec =
+        serde_json::from_str(&column_json("k", None, &text_cell("degree"))).unwrap();
     assert_eq!(bare.kind, None);
     assert!(!serde_json::to_string(&bare).unwrap().contains("kind\":"));
-    let named: crate::ColumnSpec = serde_json::from_str(&column_json("k", Some("number"), &text_cell("id"))).unwrap();
+    let named: crate::ColumnSpec =
+        serde_json::from_str(&column_json("k", Some("number"), &text_cell("id"))).unwrap();
     assert_eq!(named.kind, Some(ColumnKind::Number));
-    assert_eq!(serde_json::from_str::<crate::ColumnSpec>(&serde_json::to_string(&named).unwrap()).unwrap(), named);
+    assert_eq!(
+        serde_json::from_str::<crate::ColumnSpec>(&serde_json::to_string(&named).unwrap()).unwrap(),
+        named
+    );
 }
 
 #[test]
@@ -1582,29 +2114,65 @@ fn an_undeclared_alignment_follows_the_kind_and_a_declared_one_wins() {
         // (key, kind, declared alignment, cell, alignment painted)
         ("degree", None, None, text_cell("degree"), Right),
         ("load", None, None, meter_cell("field:energy", 10.0), Right),
-        ("energy", Some("number"), None, text_cell("field:energy"), Right),
+        (
+            "energy",
+            Some("number"),
+            None,
+            text_cell("field:energy"),
+            Right,
+        ),
         ("id", None, None, text_cell("id"), Left),
         ("kind", None, None, text_cell("kind"), Left),
         ("degree_left", None, Some("left"), text_cell("degree"), Left),
-        ("degree_centre", None, Some("center"), text_cell("degree"), Center),
-        ("load_left", None, Some("left"), meter_cell("field:energy", 10.0), Left),
+        (
+            "degree_centre",
+            None,
+            Some("center"),
+            text_cell("degree"),
+            Center,
+        ),
+        (
+            "load_left",
+            None,
+            Some("left"),
+            meter_cell("field:energy", 10.0),
+            Left,
+        ),
         ("id_right", None, Some("right"), text_cell("id"), Right),
     ];
-    let columns: Vec<String> =
-        cases.iter().map(|(key, kind, align, cell, _)| column_json_aligned(key, *kind, *align, cell)).collect();
-    let sections = agentic_topos(&format!(r##"{{"objs":{}}}"##, table_sheaf("objects", &columns)))
-        .global_sections(&demo_site(), &physics_a())
-        .unwrap();
-    let painted: Vec<(&str, TextAlign)> =
-        model_of(&sections, "objs").columns.iter().map(|column| (column.key.as_str(), column.align)).collect();
+    let columns: Vec<String> = cases
+        .iter()
+        .map(|(key, kind, align, cell, _)| column_json_aligned(key, *kind, *align, cell))
+        .collect();
+    let sections = agentic_topos(&format!(
+        r##"{{"objs":{}}}"##,
+        table_sheaf("objects", &columns)
+    ))
+    .global_sections(&demo_site(), &physics_a())
+    .unwrap();
+    let painted: Vec<(&str, TextAlign)> = model_of(&sections, "objs")
+        .columns
+        .iter()
+        .map(|column| (column.key.as_str(), column.align))
+        .collect();
     let expected: Vec<(&str, TextAlign)> = cases
         .iter()
-        .map(|(key, .., painted)| (*key, match painted { Left => TextAlign::Left, Center => TextAlign::Center, Right => TextAlign::Right }))
+        .map(|(key, .., painted)| {
+            (
+                *key,
+                match painted {
+                    Left => TextAlign::Left,
+                    Center => TextAlign::Center,
+                    Right => TextAlign::Right,
+                },
+            )
+        })
         .collect();
     assert_eq!(painted, expected);
 
     // An undeclared alignment stays undeclared when the spec is written back.
-    let bare: crate::ColumnSpec = serde_json::from_str(&column_json_aligned("k", None, None, &text_cell("degree"))).unwrap();
+    let bare: crate::ColumnSpec =
+        serde_json::from_str(&column_json_aligned("k", None, None, &text_cell("degree"))).unwrap();
     assert_eq!(bare.align, None);
     assert!(!serde_json::to_string(&bare).unwrap().contains("align\":"));
 }
@@ -1613,15 +2181,24 @@ fn an_undeclared_alignment_follows_the_kind_and_a_declared_one_wins() {
 fn sorted_on(model: &TableModel, column: &str, dir: SortDir) -> Vec<String> {
     let columns = model.data_columns();
     let data = model.data();
-    let defaults = TableDefaults { sort: vec![SortSpec::new(column, dir)], ..TableDefaults::default() };
+    let defaults = TableDefaults {
+        sort: vec![SortSpec::new(column, dir)],
+        ..TableDefaults::default()
+    };
     let state = TableState::new(&columns, defaults);
-    View::build(&columns, &data, &state, BuildOptions::default()).ids(&data).map(str::to_owned).collect()
+    View::build(&columns, &data, &state, BuildOptions::default())
+        .ids(&data)
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Sites whose objects carry a decimal `energy`, negatives and repeats included,
 /// and a few morphisms so degrees differ.
 fn arb_energy_site() -> impl Strategy<Value = Site> {
-    (prop::collection::vec((0..E_OBJ.len(), -5000i32..5000), 1..12), prop::collection::vec((0usize..64, 0usize..64), 0..16))
+    (
+        prop::collection::vec((0..E_OBJ.len(), -5000i32..5000), 1..12),
+        prop::collection::vec((0usize..64, 0usize..64), 0..16),
+    )
         .prop_map(|(objects, edges)| {
             let count = objects.len();
             Site {
@@ -1629,12 +2206,22 @@ fn arb_energy_site() -> impl Strategy<Value = Site> {
                     .iter()
                     .enumerate()
                     .map(|(at, (kind, hundredths))| {
-                        object(&format!("o{at}"), E_OBJ[*kind], &format!("{}", f64::from(*hundredths) / 100.0))
+                        object(
+                            &format!("o{at}"),
+                            E_OBJ[*kind],
+                            &format!("{}", f64::from(*hundredths) / 100.0),
+                        )
                     })
                     .collect(),
                 morphisms: edges
                     .into_iter()
-                    .map(|(from, to)| typed(&format!("o{}", from % count), &format!("o{}", to % count), "continues"))
+                    .map(|(from, to)| {
+                        typed(
+                            &format!("o{}", from % count),
+                            &format!("o{}", to % count),
+                            "continues",
+                        )
+                    })
                     .collect(),
             }
         })
@@ -1649,7 +2236,10 @@ fn a_grammar_tables_number_columns_sort_by_value_and_its_enum_columns_offer_thei
         column_json("degree", None, &text_cell("degree")),
         column_json("sort", None, &text_cell("kind")),
     ];
-    let topos = agentic_topos(&format!(r##"{{"objs":{}}}"##, table_sheaf("objects", &columns)));
+    let topos = agentic_topos(&format!(
+        r##"{{"objs":{}}}"##,
+        table_sheaf("objects", &columns)
+    ));
     let physics = physics_a();
     proptest!(|(site in arb_energy_site())| {
         let sections = topos.global_sections(&site, &physics).unwrap();
@@ -1698,19 +2288,41 @@ use crate::Limits;
 /// One generated line of the trace-lines format; node ids are `n0, n1, ...` in order of appearance.
 #[derive(Clone, Debug)]
 enum Op {
-    Node { title: String, kind: usize, tags: Vec<String>, props: BTreeMap<String, String> },
+    Node {
+        title: String,
+        kind: usize,
+        tags: Vec<String>,
+        props: BTreeMap<String, String>,
+    },
     /// An edge between two nodes written earlier.
-    Edge { from: usize, to: usize, kind: String },
+    Edge {
+        from: usize,
+        to: usize,
+        kind: String,
+    },
     /// A node reusing an earlier id.
     Reuse { of: usize },
     /// An edge into a node written up to two lines later, if any is.
-    Ahead { from: usize, by: usize, kind: String },
+    Ahead {
+        from: usize,
+        by: usize,
+        kind: String,
+    },
     /// A line the grammar rejects, or a record it refuses.
     Junk(usize),
 }
 
 const KINDS: [&str; 4] = ["planner", "coder", "reviewer", "memory"];
-const JUNK: [&str; 8] = ["N|broken", "E|n0", "X|y|z", "", "N|n0|T|k||k=v;k=w", "N||T|k||", "E||n0|k", "N|n1|T||"];
+const JUNK: [&str; 8] = [
+    "N|broken",
+    "E|n0",
+    "X|y|z",
+    "",
+    "N|n0|T|k||k=v;k=w",
+    "N||T|k||",
+    "E||n0|k",
+    "N|n1|T||",
+];
 
 fn op() -> impl Strategy<Value = Op> {
     let text = "[a-zA-Z0-9 ._é-]{1,8}";
@@ -1724,9 +2336,22 @@ fn op() -> impl Strategy<Value = Op> {
     ]
 }
 
-fn node_line(id: usize, title: &str, kind: &str, tags: &[String], props: &BTreeMap<String, String>) -> String {
-    let props: Vec<String> = props.iter().map(|(key, value)| format!("{key}={value}")).collect();
-    format!("N|n{id}|{title}|{kind}|{}|{}", tags.join(","), props.join(";"))
+fn node_line(
+    id: usize,
+    title: &str,
+    kind: &str,
+    tags: &[String],
+    props: &BTreeMap<String, String>,
+) -> String {
+    let props: Vec<String> = props
+        .iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect();
+    format!(
+        "N|n{id}|{title}|{kind}|{}|{}",
+        tags.join(","),
+        props.join(";")
+    )
 }
 
 /// The line of each op. Ops before `valid_until` are made valid: one the grammar would reject, or
@@ -1737,11 +2362,22 @@ fn lines_of(ops: &[Op], valid_until: usize) -> Vec<String> {
     for (at, op) in ops.iter().enumerate() {
         let strict = at < valid_until;
         let line = match op {
-            Op::Edge { from, to, kind } if nodes > 0 => format!("E|n{}|n{}|{kind}", from % nodes, to % nodes),
-            Op::Reuse { of } if nodes > 0 && !strict => node_line(of % nodes, "R", KINDS[0], &[], &BTreeMap::new()),
-            Op::Ahead { from, by, kind } if nodes > 0 && !strict => format!("E|n{}|n{}|{kind}", from % nodes, nodes + by - 1),
+            Op::Edge { from, to, kind } if nodes > 0 => {
+                format!("E|n{}|n{}|{kind}", from % nodes, to % nodes)
+            }
+            Op::Reuse { of } if nodes > 0 && !strict => {
+                node_line(of % nodes, "R", KINDS[0], &[], &BTreeMap::new())
+            }
+            Op::Ahead { from, by, kind } if nodes > 0 && !strict => {
+                format!("E|n{}|n{}|{kind}", from % nodes, nodes + by - 1)
+            }
             Op::Junk(which) if !strict => JUNK[*which].to_owned(),
-            Op::Node { title, kind, tags, props } => {
+            Op::Node {
+                title,
+                kind,
+                tags,
+                props,
+            } => {
                 nodes += 1;
                 node_line(nodes - 1, title, KINDS[*kind], tags, props)
             }
@@ -1768,7 +2404,11 @@ fn appended(prefix: &str, suffix: &str) -> String {
     if suffix.is_empty() {
         return prefix.to_owned();
     }
-    let separator = if prefix.is_empty() || prefix.ends_with('\n') { "" } else { "\n" };
+    let separator = if prefix.is_empty() || prefix.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
     format!("{prefix}{separator}{suffix}")
 }
 
@@ -1847,7 +2487,10 @@ fn an_appended_edge_may_join_objects_of_the_prefix_and_of_its_own_lines() {
     let prefix = "N|a|A|coder||\nN|b|B|coder||\n";
     let suffix = "E|a|c|shares\nN|c|C|coder||\nE|c|b|shares";
     let mut site = grammar.parse(prefix).unwrap();
-    assert!(grammar.extension(&site, suffix).is_some(), "the edges are parsed apart from the prefix");
+    assert!(
+        grammar.extension(&site, suffix).is_some(),
+        "the edges are parsed apart from the prefix"
+    );
     grammar.parse_append(&mut site, prefix, suffix).unwrap();
     assert_eq!(site, grammar.parse(&format!("{prefix}{suffix}")).unwrap());
     assert_eq!((site.objects.len(), site.morphisms.len()), (3, 2));
@@ -1858,15 +2501,40 @@ fn a_suffix_the_whole_text_would_refuse_is_refused_and_leaves_the_site() {
     let grammar = lines_grammar();
     let prefix = "N|a|A|coder||\n";
     let refused = [
-        ("N|a|Again|coder||", GrammarError::DuplicateNodeId("a".to_owned())),
-        ("E|a|ghost|shares", GrammarError::DanglingEdge { source: "a".to_owned(), target: "ghost".to_owned(), missing: "target" }),
-        ("N|b|B|coder||\nE|b|nowhere|shares", GrammarError::DanglingEdge { source: "b".to_owned(), target: "nowhere".to_owned(), missing: "target" }),
+        (
+            "N|a|Again|coder||",
+            GrammarError::DuplicateNodeId("a".to_owned()),
+        ),
+        (
+            "E|a|ghost|shares",
+            GrammarError::DanglingEdge {
+                source: "a".to_owned(),
+                target: "ghost".to_owned(),
+                missing: "target",
+            },
+        ),
+        (
+            "N|b|B|coder||\nE|b|nowhere|shares",
+            GrammarError::DanglingEdge {
+                source: "b".to_owned(),
+                target: "nowhere".to_owned(),
+                missing: "target",
+            },
+        ),
     ];
     for (suffix, error) in refused {
         let before = grammar.parse(prefix).unwrap();
         let mut site = before.clone();
-        assert_eq!(grammar.parse(&format!("{prefix}{suffix}")), Err(error.clone()), "{suffix}");
-        assert_eq!(grammar.parse_append(&mut site, prefix, suffix), Err(error), "{suffix}");
+        assert_eq!(
+            grammar.parse(&format!("{prefix}{suffix}")),
+            Err(error.clone()),
+            "{suffix}"
+        );
+        assert_eq!(
+            grammar.parse_append(&mut site, prefix, suffix),
+            Err(error),
+            "{suffix}"
+        );
         assert_eq!(site, before, "{suffix}");
         assert!(grammar.extension(&before, suffix).is_none(), "{suffix}");
     }
@@ -1880,12 +2548,26 @@ fn appending_counts_the_records_already_held_against_the_limits() {
     let grammar = package.compile().unwrap();
     let prefix = "N|a|A|k||\nN|b|B|k||\nE|a|b|k\n";
     let site = grammar.parse(prefix).unwrap();
-    assert!(grammar.extension(&site, "N|c|C|k||").is_some(), "a third node is at the limit");
-    for (suffix, kind, actual, max) in [("N|c|C|k||\nN|d|D|k||", "nodes", 4, 3), ("E|b|a|k", "edges", 2, 1)] {
+    assert!(
+        grammar.extension(&site, "N|c|C|k||").is_some(),
+        "a third node is at the limit"
+    );
+    for (suffix, kind, actual, max) in [
+        ("N|c|C|k||\nN|d|D|k||", "nodes", 4, 3),
+        ("E|b|a|k", "edges", 2, 1),
+    ] {
         let error = GrammarError::RecordLimit { kind, actual, max };
         let mut grown = site.clone();
-        assert_eq!(grammar.parse(&format!("{prefix}{suffix}")), Err(error.clone()), "{suffix}");
-        assert_eq!(grammar.parse_append(&mut grown, prefix, suffix), Err(error), "{suffix}");
+        assert_eq!(
+            grammar.parse(&format!("{prefix}{suffix}")),
+            Err(error.clone()),
+            "{suffix}"
+        );
+        assert_eq!(
+            grammar.parse_append(&mut grown, prefix, suffix),
+            Err(error),
+            "{suffix}"
+        );
         assert_eq!(grown, site, "{suffix}");
     }
 }
@@ -1901,15 +2583,26 @@ fn appending_counts_the_whole_input_against_the_input_limit() {
         let grammar = package.compile().unwrap();
         let site = grammar.parse(prefix).unwrap();
         let mut grown = site.clone();
-        assert_eq!(grammar.parse_append(&mut grown, prefix, suffix), Ok(()), "{prefix:?} fits exactly");
+        assert_eq!(
+            grammar.parse_append(&mut grown, prefix, suffix),
+            Ok(()),
+            "{prefix:?} fits exactly"
+        );
         assert_eq!(grown, grammar.parse(&whole).unwrap());
 
         package.limits.input_bytes = whole.len() - 1;
         let grammar = package.compile().unwrap();
         let mut grown = site.clone();
-        let error = GrammarError::InputTooLarge { actual: whole.len(), max: whole.len() - 1 };
+        let error = GrammarError::InputTooLarge {
+            actual: whole.len(),
+            max: whole.len() - 1,
+        };
         assert_eq!(grammar.parse(&whole), Err(error.clone()));
-        assert_eq!(grammar.parse_append(&mut grown, prefix, suffix), Err(error), "{prefix:?} is one byte over");
+        assert_eq!(
+            grammar.parse_append(&mut grown, prefix, suffix),
+            Err(error),
+            "{prefix:?} is one byte over"
+        );
         assert_eq!(grown, site);
     }
 }
@@ -1917,7 +2610,9 @@ fn appending_counts_the_whole_input_against_the_input_limit() {
 #[test]
 fn a_grammar_that_does_not_declare_line_records_is_parsed_whole() {
     let mut package = GrammarPackage::from_json_str(GRAMMAR_LINES).unwrap();
-    let ParserSpec::Pest(spec) = &mut package.parser else { unreachable!("trace-lines is a pest package") };
+    let ParserSpec::Pest(spec) = &mut package.parser else {
+        unreachable!("trace-lines is a pest package")
+    };
     spec.line_records = false;
     let undeclared = package.compile().unwrap();
     assert!(lines_grammar().appends_incrementally());
@@ -1926,7 +2621,10 @@ fn a_grammar_that_does_not_declare_line_records_is_parsed_whole() {
     let mut site = undeclared.parse(prefix).unwrap();
     assert!(undeclared.extension(&site, suffix).is_none());
     undeclared.parse_append(&mut site, prefix, suffix).unwrap();
-    assert_eq!(site, undeclared.parse(&format!("{prefix}{suffix}")).unwrap());
+    assert_eq!(
+        site,
+        undeclared.parse(&format!("{prefix}{suffix}")).unwrap()
+    );
 
     let json = json_grammar();
     let mut document = json.parse(DATA_JSON).unwrap();
@@ -1940,8 +2638,14 @@ fn a_grammar_that_does_not_declare_line_records_is_parsed_whole() {
 fn a_declaration_the_grammar_contradicts_fails_to_compile() {
     let lines_with = |file: &str, emitter: bool| {
         let mut package = GrammarPackage::from_json_str(GRAMMAR_LINES).unwrap();
-        let ParserSpec::Pest(spec) = &mut package.parser else { unreachable!("trace-lines is a pest package") };
-        spec.grammar = spec.grammar.replacen("file = { SOI ~ (record ~ NEWLINE)* ~ record? ~ EOI }", file, 1);
+        let ParserSpec::Pest(spec) = &mut package.parser else {
+            unreachable!("trace-lines is a pest package")
+        };
+        spec.grammar = spec.grammar.replacen(
+            "file = { SOI ~ (record ~ NEWLINE)* ~ record? ~ EOI }",
+            file,
+            1,
+        );
         if emitter {
             package.emitter = Some(serde_json::from_str(LINES_EMITTER).unwrap());
         }
@@ -1949,9 +2653,21 @@ fn a_declaration_the_grammar_contradicts_fails_to_compile() {
     };
     assert!(lines_with("file = { SOI ~ (record ~ NEWLINE)* ~ record? ~ EOI }", true).is_ok());
     let header = "file = { SOI ~ \"#trace\" ~ NEWLINE ~ (record ~ NEWLINE)* ~ record? ~ EOI }";
-    assert!(matches!(lines_with(header, false), Err(GrammarError::NotLineRecords(_))), "a header makes empty input invalid");
+    assert!(
+        matches!(
+            lines_with(header, false),
+            Err(GrammarError::NotLineRecords(_))
+        ),
+        "a header makes empty input invalid"
+    );
     let one_record = "file = { SOI ~ record? ~ NEWLINE? ~ EOI }";
-    assert!(matches!(lines_with(one_record, true), Err(GrammarError::NotLineRecords(_))), "two emitted lines do not parse");
+    assert!(
+        matches!(
+            lines_with(one_record, true),
+            Err(GrammarError::NotLineRecords(_))
+        ),
+        "two emitted lines do not parse"
+    );
 }
 
 /// Timing probe, not an assertion: the parse cost per appended line as the input grows, appending
@@ -1961,12 +2677,30 @@ fn a_declaration_the_grammar_contradicts_fails_to_compile() {
 #[test]
 #[ignore = "timing probe"]
 fn parse_cost_by_input_size() {
-    let count = |name: &str, default: usize| std::env::var(name).ok().and_then(|text| text.parse().ok()).unwrap_or(default);
-    let (appended_lines, reparsed_lines) = (count("APPEND_LINES", 10_000), count("FULL_LINES", 1_000));
+    let count = |name: &str, default: usize| {
+        std::env::var(name)
+            .ok()
+            .and_then(|text| text.parse().ok())
+            .unwrap_or(default)
+    };
+    let (appended_lines, reparsed_lines) =
+        (count("APPEND_LINES", 10_000), count("FULL_LINES", 1_000));
     let mut package = GrammarPackage::from_json_str(GRAMMAR_LINES).unwrap();
-    package.limits = Limits { grammar_bytes: 8192, input_bytes: 64 << 20, nodes: 100_000, edges: 100_000 };
+    package.limits = Limits {
+        grammar_bytes: 8192,
+        input_bytes: 64 << 20,
+        nodes: 100_000,
+        edges: 100_000,
+    };
     let grammar = package.compile().unwrap();
-    let line = |n: usize| format!("N|appended_{n}|Appended {n}|memory|demo|latency_ms={};energy={};t={};status=ok", 3 + n, 5 + n, 64 + n);
+    let line = |n: usize| {
+        format!(
+            "N|appended_{n}|Appended {n}|memory|demo|latency_ms={};energy={};t={};status=ok",
+            3 + n,
+            5 + n,
+            64 + n
+        )
+    };
 
     let started = std::time::Instant::now();
     let (mut source, mut site) = (DATA_LINES.to_owned(), site_from_lines());
@@ -1976,7 +2710,11 @@ fn parse_cost_by_input_size() {
         source.push_str(&line);
         source.push('\n');
     }
-    println!("parse_append: {appended_lines} lines in {:.3?}, {:.3?} per line", started.elapsed(), started.elapsed() / appended_lines as u32);
+    println!(
+        "parse_append: {appended_lines} lines in {:.3?}, {:.3?} per line",
+        started.elapsed(),
+        started.elapsed() / appended_lines as u32
+    );
     assert_eq!(site, grammar.parse(&source).unwrap());
 
     let started = std::time::Instant::now();
@@ -1986,5 +2724,9 @@ fn parse_cost_by_input_size() {
         source.push('\n');
         grammar.parse(&source).unwrap();
     }
-    println!("parse of the whole text: {reparsed_lines} lines in {:.3?}, {:.3?} per line", started.elapsed(), started.elapsed() / reparsed_lines as u32);
+    println!(
+        "parse of the whole text: {reparsed_lines} lines in {:.3?}, {:.3?} per line",
+        started.elapsed(),
+        started.elapsed() / reparsed_lines as u32
+    );
 }

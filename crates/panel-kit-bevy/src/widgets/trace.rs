@@ -170,7 +170,14 @@ pub fn swimlane(
         ))
         .with_children(|canvas| {
             if graph.is_empty() {
-                label_at(canvas, EMPTY_TEXT, 10.0, theme.text_muted, 8.0, graph.axis_y as f32);
+                label_at(
+                    canvas,
+                    EMPTY_TEXT,
+                    10.0,
+                    theme.text_muted,
+                    8.0,
+                    graph.axis_y as f32,
+                );
                 return;
             }
             for row in &graph.strip {
@@ -180,7 +187,13 @@ pub fn swimlane(
                 loose_row(canvas, theme, row, graph.width as f32);
             }
             for item in &graph.items {
-                item_lane(canvas, theme, graph.width as f32, item, selected == Some(item.id.as_str()));
+                item_lane(
+                    canvas,
+                    theme,
+                    graph.width as f32,
+                    item,
+                    selected == Some(item.id.as_str()),
+                );
             }
         });
 }
@@ -211,7 +224,12 @@ pub fn rails(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, view: &RailVi
             }
             match &view.canvas {
                 Some(canvas) => rail_canvas(rail, theme, canvas),
-                None => label_text(rail, view.empty.unwrap_or(EMPTY_TEXT), 11.0, theme.text_muted),
+                None => label_text(
+                    rail,
+                    view.empty.unwrap_or(EMPTY_TEXT),
+                    11.0,
+                    theme.text_muted,
+                ),
             }
         });
 }
@@ -309,14 +327,32 @@ fn item_lane(
                 BackgroundColor(tint),
             ));
             for dot in &item.dots {
-                dot_node(lane, theme, dot, dot.x as f32 - dot_side(dot) / 2.0, -dot_side(dot) / 2.0);
+                dot_node(
+                    lane,
+                    theme,
+                    dot,
+                    dot.x as f32 - dot_side(dot) / 2.0,
+                    -dot_side(dot) / 2.0,
+                );
             }
             for fork in &item.forks {
                 fork_lane(lane, theme, width, item, fork);
             }
-            lane_label(lane, item, false, item.label_x as f32, tip_tint(theme, picked));
+            lane_label(
+                lane,
+                item,
+                false,
+                item.label_x as f32,
+                tip_tint(theme, picked),
+            );
             if let Some(at) = item.start_label_x {
-                lane_label(lane, item, true, (at - label_px(&item.id)) as f32, theme.text_muted);
+                lane_label(
+                    lane,
+                    item,
+                    true,
+                    (at - label_px(&item.id)) as f32,
+                    theme.text_muted,
+                );
             }
         });
 }
@@ -350,7 +386,12 @@ fn selection_band(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, item: &I
         TraceSelected,
         Node {
             border: UiRect::all(Val::Px(1.0)),
-            ..boxed(hit.x as f32, (hit.y - item.y) as f32, hit.w as f32, hit.h as f32)
+            ..boxed(
+                hit.x as f32,
+                (hit.y - item.y) as f32,
+                hit.w as f32,
+                hit.h as f32,
+            )
         },
         BorderRadius::all(Val::Px(1.0)),
         BackgroundColor(theme.primary.with_alpha(0.14)),
@@ -445,12 +486,22 @@ fn fork_lane(
                 TraceForkLine {
                     id: fork.id.clone(),
                 },
-                boxed(fork.x0 as f32, -0.5, (fork.x1 - fork.x0).max(0.0) as f32, 1.0),
+                boxed(
+                    fork.x0 as f32,
+                    -0.5,
+                    (fork.x1 - fork.x0).max(0.0) as f32,
+                    1.0,
+                ),
                 BackgroundColor(lane_tint),
             ));
             rect(
                 lane,
-                boxed(fork.node_left() as f32, -FORK_TIP_PX / 2.0, FORK_TIP_PX, FORK_TIP_PX),
+                boxed(
+                    fork.node_left() as f32,
+                    -FORK_TIP_PX / 2.0,
+                    FORK_TIP_PX,
+                    FORK_TIP_PX,
+                ),
                 node_tint,
             );
             label_at(
@@ -479,7 +530,12 @@ fn strip_row(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, row: &StripRo
             },
         ))
         .with_children(|line| {
-            label_text(line, format!("{} · {}", row.label(), row.count), 9.0, theme.text_muted);
+            label_text(
+                line,
+                format!("{} · {}", row.label(), row.count),
+                9.0,
+                theme.text_muted,
+            );
         });
 }
 
@@ -496,7 +552,13 @@ fn loose_row(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, row: &LooseRo
         .with_children(|line| {
             rect(line, boxed(0.0, -0.5, width, 1.0), theme.divider);
             for dot in &row.dots {
-                dot_node(line, theme, dot, dot.x as f32 - dot_side(dot) / 2.0, -dot_side(dot) / 2.0);
+                dot_node(
+                    line,
+                    theme,
+                    dot,
+                    dot.x as f32 - dot_side(dot) / 2.0,
+                    -dot_side(dot) / 2.0,
+                );
             }
         });
 }
@@ -531,7 +593,12 @@ fn rail_trunk(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, canvas: &Rai
     let height = (canvas.trunk_y1 - canvas.trunk_y0).max(0) as f32;
     rect(
         parent,
-        boxed(canvas.trunk_x as f32 - 1.0, canvas.trunk_y0 as f32, 2.0, height),
+        boxed(
+            canvas.trunk_x as f32 - 1.0,
+            canvas.trunk_y0 as f32,
+            2.0,
+            height,
+        ),
         tint,
     );
 }
@@ -551,28 +618,49 @@ fn rail_fork(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, fork: &RailFo
     );
 }
 
-/// One row's dot in the gutter; the selected dot takes the text-coloured ring.
+/// One row's dot in the gutter; the selected dot takes the text-coloured ring,
+/// and a dot standing for several events is a numbered disc.
 fn rail_dot(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, row: &RailRow) {
     let (fill, ring, border) = if row.selected {
         (tone_color(theme, row.tone), theme.text, 2.0)
     } else if row.tone == Tone::Hollow {
         (theme.background, theme.text_muted, 1.5)
     } else {
-        (tone_color(theme, row.tone), tone_color(theme, row.tone), 1.5)
+        (
+            tone_color(theme, row.tone),
+            tone_color(theme, row.tone),
+            1.5,
+        )
     };
-    parent.spawn((
+    let side = if row.count > 1 { CLUSTER_PX } else { 7.0 };
+    let mut dot = parent.spawn((
         TraceRailDot {
             id: row.row_id.clone(),
             selected: row.selected,
         },
         Node {
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
             border: UiRect::all(Val::Px(border)),
-            ..boxed(row.x as f32 - 3.5, row.y as f32 - 3.5, 7.0, 7.0)
+            ..boxed(
+                row.x as f32 - side / 2.0,
+                row.y as f32 - side / 2.0,
+                side,
+                side,
+            )
         },
         BorderRadius::MAX,
         BackgroundColor(fill),
         BorderColor(ring),
     ));
+    if row.count > 1 {
+        let count_tint = if row.tone == Tone::Hollow {
+            theme.text
+        } else {
+            theme.background
+        };
+        dot.with_children(|dot| label_text(dot, row.count.to_string(), 8.0, count_tint));
+    }
 }
 
 /// One row band: its stamp, chip and caption, framed when selected.
@@ -621,7 +709,10 @@ fn rail_row(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, gutter: f32, r
         }
         label_text(line, row.stamp.clone(), 10.0, theme.text_muted);
         if let Some(chip) = &row.chip {
-            label_text(line, chip.clone(), 10.0, theme.primary);
+            let tint = row
+                .chip_tone
+                .map_or(theme.primary, |tone| tone_color(theme, tone));
+            label_text(line, chip.clone(), 10.0, tint);
         }
         let tint = if row.lane_marker {
             theme.text_muted
@@ -1134,7 +1225,11 @@ mod tests {
     fn an_empty_window_draws_only_the_empty_state() {
         let graph = layout(&[]);
         assert!(graph.is_empty());
-        assert_eq!((graph.width, graph.height), (WIDTH, 32), "model precondition");
+        assert_eq!(
+            (graph.width, graph.height),
+            (WIDTH, 32),
+            "model precondition"
+        );
 
         let mut app = swimlane_app(&graph, None);
         let root = root_node(&mut app);
@@ -1238,7 +1333,10 @@ mod tests {
             .get::<ChildOf>(*entity)
             .expect("band parent")
             .parent();
-        assert_eq!(app.world().get::<TraceLane>(parent).expect("lane").id, "imp-3");
+        assert_eq!(
+            app.world().get::<TraceLane>(parent).expect("lane").id,
+            "imp-3"
+        );
     }
 
     #[test]
@@ -1291,7 +1389,11 @@ mod tests {
     // Ported from `rails/tests.rs::one_row_per_event_in_time_order_other_agents_sit_in_their_lane_column`.
     #[test]
     fn rail_rows_keep_event_order_their_stamp_and_their_caption() {
-        let events = [re("e1", 0.0, "clara"), re("e2", 10.0, "clara"), re("e3", 30.0, "clara")];
+        let events = [
+            re("e1", 0.0, "clara"),
+            re("e2", 10.0, "clara"),
+            re("e3", 30.0, "clara"),
+        ];
         let graph = rail_graph(&events, &tree(vec![], vec![]));
         let gutter = graph.gutter;
         let view = graph.view(&RailOptions::default());

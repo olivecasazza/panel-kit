@@ -18,7 +18,6 @@ mod trio_host;
 
 use std::fmt;
 
-use panel_kit_graph_layout::{project_2d, solve, Tween};
 use panel_kit_core::frame::{
     project_into, ChromeProjectionInput, FrameStatus, ProjectionBuffer, ProjectionInput,
     TileLayoutMetrics,
@@ -27,18 +26,19 @@ use panel_kit_core::persist::{
     apply_save_decision, layout_key_for_spec, restore_snapshot, switch_layout, LayoutError,
     LayoutStore, RestoreContext,
 };
-use panel_kit_core::reducer::{reduce, ReduceContext, Snapshot, Viewport, WorkspaceEvent};
 #[cfg(target_arch = "wasm32")]
 use panel_kit_core::reducer::WheelDisposition;
+use panel_kit_core::reducer::{reduce, ReduceContext, Snapshot, Viewport, WorkspaceEvent};
 use panel_kit_core::spec::{BackendKind, BindingManifest, ResolvedWorkspace, WorkspaceSpec};
 use panel_kit_core::widgets::graph::{GraphModel, GraphView};
 use panel_kit_core::widgets::table::TableView;
 use panel_kit_core::widgets::ContentSpec;
 use panel_kit_core::{
-    ChromeSpec, Charset as SpecCharset, FocusContext, Key, KeyChord, SnapPolicy, SpecPanelId,
+    Charset as SpecCharset, ChromeSpec, FocusContext, Key, KeyChord, SnapPolicy, SpecPanelId,
     SurfaceCapabilities, SurfaceProfile,
 };
 use panel_kit_grammar::Section;
+use panel_kit_graph_layout::{project_2d, solve, Tween};
 use panel_kit_tui::badge;
 use panel_kit_tui::charts::gauges;
 use panel_kit_tui::input::{route_wheel_to, workspace_event_from_key, WheelDelta};
@@ -70,7 +70,6 @@ const GRAMMAR_JSON: &str = include_str!(env!("PANEL_KIT_TRIO_GRAMMAR_JSON"));
 const DATA_LINES: &str = include_str!(env!("PANEL_KIT_TRIO_DATA_LINES"));
 const DATA_JSON: &str = include_str!(env!("PANEL_KIT_TRIO_DATA_JSON"));
 const MORPHISM_OMEGA: &str = include_str!(env!("PANEL_KIT_TRIO_OMEGA"));
-
 
 /// Re-exported so an entry host can name the three regimes without reaching
 /// into the host module itself.
@@ -261,7 +260,11 @@ impl TrioApp {
                 .map_err(|error| HostError::Spec(format!("{regime}: {error}")))?;
             let store = make_store(&resolved);
             let snapshot = restored(&resolved, store.as_deref());
-            scenes.push(Scene { resolved, snapshot, store });
+            scenes.push(Scene {
+                resolved,
+                snapshot,
+                store,
+            });
         }
 
         // Scenes are pushed in `RegimeId::ALL` order, so agentic is the first.
@@ -312,7 +315,11 @@ impl TrioApp {
 
     /// Bindings of the active regime that cannot read the site.
     pub fn unreadable(&self) -> Vec<String> {
-        self.host.unreadable().into_iter().map(str::to_owned).collect()
+        self.host
+            .unreadable()
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
     }
 
     /// The grammar reading the site.
@@ -344,9 +351,16 @@ impl TrioApp {
     /// last frame, so a host can read one panel's text back out of the buffer.
     pub fn body_rect(&self, id: &str) -> Option<Rect> {
         let scene = &self.scenes[self.active];
-        let index = scene.resolved.panels.iter().position(|panel| panel.id == id)?;
+        let index = scene
+            .resolved
+            .panels
+            .iter()
+            .position(|panel| panel.id == id)?;
         let key = scene.snapshot.panels.get(index)?.kind;
-        self.paints.iter().find(|paint| paint.key == key).map(|paint| paint.rect)
+        self.paints
+            .iter()
+            .find(|paint| paint.key == key)
+            .map(|paint| paint.rect)
     }
 
     /// Body rectangle the graph panel was painted into by the last frame.
@@ -361,7 +375,11 @@ impl TrioApp {
 
     /// The node ids of the active graph, in declaration order.
     pub fn node_ids(&self) -> Vec<String> {
-        self.model.nodes.iter().map(|node| node.id.clone()).collect()
+        self.model
+            .nodes
+            .iter()
+            .map(|node| node.id.clone())
+            .collect()
     }
 
     /// The node colours of the active graph, as sRGB channels.
@@ -430,7 +448,10 @@ impl TrioApp {
     /// Enter the next regime, in header order.
     pub fn next_regime(&mut self, now_ms: f64) {
         let current = self.host.regime();
-        let index = RegimeId::ALL.iter().position(|regime| *regime == current).unwrap_or(0);
+        let index = RegimeId::ALL
+            .iter()
+            .position(|regime| *regime == current)
+            .unwrap_or(0);
         self.enter_regime(RegimeId::ALL[(index + 1) % RegimeId::ALL.len()], now_ms);
     }
 
@@ -506,12 +527,24 @@ impl TrioApp {
                     continue;
                 };
                 widgets::panel::draw_panel_surface(frame, panel, theme, charset, hits);
-                let body = widgets::panel::draw_panel_chrome(frame, panel, meta, theme, charset, hits);
-                widgets::panel::draw_traffic_lights(frame, panel, projected.mode, None, theme, charset, hits);
+                let body =
+                    widgets::panel::draw_panel_chrome(frame, panel, meta, theme, charset, hits);
+                widgets::panel::draw_traffic_lights(
+                    frame,
+                    panel,
+                    projected.mode,
+                    None,
+                    theme,
+                    charset,
+                    hits,
+                );
                 widgets::panel::draw_resize_grip(frame, panel, None, theme, hits);
                 let body = body.intersection(clip);
                 if body.width > 0 && body.height > 0 {
-                    jobs.push(BodyJob { body, key: panel.key });
+                    jobs.push(BodyJob {
+                        body,
+                        key: panel.key,
+                    });
                 }
             }
         });
@@ -701,10 +734,16 @@ impl TrioApp {
                     &positions,
                     self.host.selected(),
                 );
-                self.paints.push(BodyPaint { key: job.key, rect: job.body, bound: true });
+                self.paints.push(BodyPaint {
+                    key: job.key,
+                    rect: job.body,
+                    bound: true,
+                });
                 continue;
             }
-            let content = self.host.resolve(spec.content.binding_id().unwrap_or_default());
+            let content = self
+                .host
+                .resolve(spec.content.binding_id().unwrap_or_default());
             paint_body(
                 frame,
                 job.body,
@@ -797,7 +836,10 @@ impl TrioApp {
     /// many objects that covers, the grammar, the graph size, and the panels
     /// that cannot read the site, if any. The keys ride the control strip.
     pub fn status_line(&self) -> String {
-        let selection = self.host.selected().map_or_else(String::new, |id| format!(" · sel {id}"));
+        let selection = self
+            .host
+            .selected()
+            .map_or_else(String::new, |id| format!(" · sel {id}"));
         let unreadable = match self.host.unreadable().len() {
             0 => String::new(),
             count => format!(" · {count} panels cannot read the site"),
@@ -984,7 +1026,10 @@ fn wrapped_lines(text: &str, width: u16, theme: &ResolvedTuiTheme) -> Vec<Line<'
                     let space = usize::from(filled > 0 && index == 0);
                     let cells = piece.chars().count();
                     if filled > 0 && filled + space + cells > limit {
-                        lines.push(Line::from(Span::styled(std::mem::take(&mut current), style)));
+                        lines.push(Line::from(Span::styled(
+                            std::mem::take(&mut current),
+                            style,
+                        )));
                         current.clone_from(&indent);
                         filled = 0;
                     }
@@ -1018,7 +1063,10 @@ fn chunks(text: &str, width: usize) -> Vec<&str> {
     pieces
 }
 
-fn restored(resolved: &ResolvedWorkspace, store: Option<&dyn LayoutStore>) -> Snapshot<SpecPanelId> {
+fn restored(
+    resolved: &ResolvedWorkspace,
+    store: Option<&dyn LayoutStore>,
+) -> Snapshot<SpecPanelId> {
     let defaults = resolved.initial.clone();
     if !resolved.persistence.restore {
         return defaults;

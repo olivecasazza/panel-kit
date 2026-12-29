@@ -77,7 +77,12 @@ fn texts_under(world: &World, entity: Entity) -> Vec<String> {
         .unwrap_or_default();
     let glyphs: Option<String> = children
         .iter()
-        .map(|child| world.get::<Text>(*child).filter(|t| t.0.chars().count() == 1).map(|t| t.0.clone()))
+        .map(|child| {
+            world
+                .get::<Text>(*child)
+                .filter(|t| t.0.chars().count() == 1)
+                .map(|t| t.0.clone())
+        })
         .collect();
     match glyphs {
         Some(run) if children.len() > 1 => out.push(run),
@@ -195,10 +200,19 @@ fn the_canary_graph_rings_only_the_node_the_host_selected() {
         .into_iter()
         .find(|panel| panel.content.binding_id() == Some("canary.graph"))
         .expect("the canary has a graph panel");
-    let rings = |app: &mut App| app.world_mut().query::<&GraphSelectionRing>().iter(app.world()).count();
+    let rings = |app: &mut App| {
+        app.world_mut()
+            .query::<&GraphSelectionRing>()
+            .iter(app.world())
+            .count()
+    };
 
     let (_, mut none) = paint(&theme, "canary.graph", &panel.content);
-    assert_eq!(rings(&mut none), 0, "nothing is selected until a node is pressed");
+    assert_eq!(
+        rings(&mut none),
+        0,
+        "nothing is selected until a node is pressed"
+    );
 
     let first = workspace_canary::canary_graph().nodes[0].id.clone();
     let data = CanaryData {
@@ -222,7 +236,11 @@ fn the_inputs_panel_paints_every_control_of_the_shared_form() {
 
     let form = workspace_canary::canary_inputs();
     for field in form.fields.iter().filter(|field| !field.label.is_empty()) {
-        assert!(painted(&field.label.to_uppercase()), "key label {:?}: {texts:?}", field.label);
+        assert!(
+            painted(&field.label.to_uppercase()),
+            "key label {:?}: {texts:?}",
+            field.label
+        );
     }
     for (what, text) in [
         ("the text value", "pdx-01"),
@@ -242,6 +260,9 @@ fn the_inputs_panel_paints_every_control_of_the_shared_form() {
     ] {
         assert!(painted(text), "{what} {text:?} is not painted: {texts:?}");
     }
-    assert!(!painted("hunter2"), "the password is never painted in the clear");
+    assert!(
+        !painted("hunter2"),
+        "the password is never painted in the clear"
+    );
     assert!(!painted("Portland"), "a closed select paints no options");
 }

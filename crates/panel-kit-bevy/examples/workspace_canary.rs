@@ -135,14 +135,22 @@ fn card(
         })
         .with_children(|card| {
             // `.pk-custom-card h2`: .85rem, bold, .08em tracking, uppercase.
-            styled_text(card, heading, TextStyle::rem(theme, 0.85).bold().tracked_caps(0.08));
+            styled_text(
+                card,
+                heading,
+                TextStyle::rem(theme, 0.85).bold().tracked_caps(0.08),
+            );
             build(card);
         });
 }
 
 /// The shared Workspace card. Bevy panel headers carry no header actions,
 /// so their click count is 0.
-fn workspace_intro(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, facts: WorkspaceFacts<'_>) {
+fn workspace_intro(
+    parent: &mut ChildSpawnerCommands,
+    theme: &BevyTheme,
+    facts: WorkspaceFacts<'_>,
+) {
     let muted = TextStyle::body(theme).color(theme.text_muted).wrapping();
     card(parent, theme, WORKSPACE_CARD_HEADING, |card| {
         for line in workspace_card_lines(facts.title, facts.maximized, 0) {
@@ -155,7 +163,12 @@ fn workspace_intro(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, facts: 
 /// scrolls under the wheel like the TUI and web canaries.
 fn notes(parent: &mut ChildSpawnerCommands, theme: &BevyTheme) {
     let text = notes_text();
-    scroll::spawn(parent, theme, &scroll::ScrollState::for_theme(theme), text.lines());
+    scroll::spawn(
+        parent,
+        theme,
+        &scroll::ScrollState::for_theme(theme),
+        text.lines(),
+    );
 }
 
 fn theme_panel(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, data: &CanaryData) {

@@ -64,6 +64,11 @@ pub enum Stamp {
     Time,
     /// `MM-DD HH:MM`: rows span several UTC dates.
     DayTime,
+    /// `YYYY-MM`: rows months or years apart. Only by request, see
+    /// [`RailOptions::stamp`].
+    Month,
+    /// `YYYY`: rows years apart. Only by request, see [`RailOptions::stamp`].
+    Year,
 }
 
 impl Stamp {
@@ -72,8 +77,31 @@ impl Stamp {
         match self {
             Stamp::Time => time::format_time(at),
             Stamp::DayTime => time::format_day_time(at),
+            Stamp::Month => time::format_month(at),
+            Stamp::Year => time::format_year(at),
         }
     }
+}
+
+/// How lanes take gutter columns.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LaneColumns {
+    /// Each lane takes the leftmost column free over its span, so lanes that
+    /// never overlap in time share a column.
+    #[default]
+    Packed,
+    /// Each top-level lane takes its own column, in fork order. A lane's
+    /// sub-lanes pack among themselves into the columns right after it, and
+    /// their sub-lanes follow the same way. For rails whose branches are
+    /// distinct things (companies, projects) that happen not to overlap.
+    PerBranch,
+    /// Lanes pack leftwards like [`LaneColumns::Packed`], except that a
+    /// top-level lane never takes a column of the top-level lane forked just
+    /// before it (or of that lane's sub-lanes), and sub-lanes sit right of
+    /// their parent. Consecutive branches stay apart while the gutter stays
+    /// narrow: disjoint branches alternate instead of each adding a column.
+    Staggered,
 }
 
 /// What a row stands for: an event kind or a lane-start marker.
@@ -307,30 +335,232 @@ impl Placed<'_> {
     }
 }
 
-/// Pack lanes leftwards into the first column free over their span.
-fn place_lanes<'a>(lanes: &'a [Lane], merges: &HashMap<&str, Micros>) -> Vec<Placed<'a>> {
+/// Place lanes into gutter columns under `columns`.
+fn place_lanes<'a>(
+    lanes: &'a [Lane],
+    merges: &HashMap<&str, Micros>,
+    columns: LaneColumns,
+) -> Vec<Placed<'a>> {
+    match columns {
+        LaneColumns::Packed => place_packed(lanes, merges),
+        LaneColumns::PerBranch => place_per_branch(lanes, merges),
+        LaneColumns::Staggered => place_staggered(lanes, merges),
+    }
+}
+
+/// Lanes in fork order: by start, then id.
+fn by_start(lanes: &[Lane]) -> Vec<&Lane> {
     let mut sorted: Vec<&Lane> = lanes.iter().collect();
     sorted.sort_by(|a, b| a.from.cmp(&b.from).then_with(|| a.id.cmp(&b.id)));
-    let mut columns: Vec<Vec<(Micros, Micros)>> = Vec::new();
-    let mut placed = Vec::with_capacity(sorted.len());
-    for lane in sorted {
-        let merge = merges.get(lane.id.as_str()).copied();
-        let span = (lane.from, merge.unwrap_or(lane.to));
-        let free = columns
-            .iter()
-            .position(|spans| !spans.iter().any(|&(f, t)| span.0 <= t && span.1 >= f));
-        let slot = free.unwrap_or_else(|| {
+    sorted
+}
+
+/// The span a lane occupies for packing: its start to its merge, else its end.
+fn packing_span(lane: &Lane, merges: &HashMap<&str, Micros>) -> (Micros, Micros) {
+    (
+        lane.from,
+        merges.get(lane.id.as_str()).copied().unwrap_or(lane.to),
+    )
+}
+
+/// Index of the first of `columns` free over `span`, claiming it (or a new
+/// column) for `span`.
+fn claim_column(columns: &mut Vec<Vec<(Micros, Micros)>>, span: (Micros, Micros)) -> usize {
+    let slot = columns
+        .iter()
+        .position(|spans| !spans.iter().any(|&(f, t)| span.0 <= t && span.1 >= f))
+        .unwrap_or_else(|| {
             columns.push(Vec::new());
             columns.len() - 1
         });
-        columns[slot].push(span);
-        placed.push(Placed {
+    columns[slot].push(span);
+    slot
+}
+
+/// Pack lanes leftwards into the first column free over their span.
+fn place_packed<'a>(lanes: &'a [Lane], merges: &HashMap<&str, Micros>) -> Vec<Placed<'a>> {
+    let mut columns: Vec<Vec<(Micros, Micros)>> = Vec::new();
+    by_start(lanes)
+        .into_iter()
+        .map(|lane| Placed {
             lane,
-            col: slot as u32 + 1,
-            open: merge.is_none(),
-        });
+            col: claim_column(&mut columns, packing_span(lane, merges)) as u32 + 1,
+            open: !merges.contains_key(lane.id.as_str()),
+        })
+        .collect()
+}
+
+/// Lanes in fork order, the top-level ones, and each parent's sub-lanes in
+/// fork order. A lane whose parent is unknown or itself counts as top-level;
+/// lanes only a parent cycle reaches are in neither and must be placed from
+/// the full order.
+type Branches<'a> = (
+    Vec<&'a Lane>,
+    Vec<&'a Lane>,
+    HashMap<&'a str, Vec<&'a Lane>>,
+);
+
+fn split_branches(lanes: &[Lane]) -> Branches<'_> {
+    let sorted = by_start(lanes);
+    let known: HashSet<&str> = lanes.iter().map(|lane| lane.id.as_str()).collect();
+    let mut children: HashMap<&str, Vec<&Lane>> = HashMap::new();
+    let mut roots = Vec::new();
+    for &lane in &sorted {
+        match lane.parent.as_deref() {
+            Some(parent) if parent != lane.id && known.contains(parent) => {
+                children.entry(parent).or_default().push(lane);
+            }
+            _ => roots.push(lane),
+        }
     }
-    placed
+    (sorted, roots, children)
+}
+
+/// [`LaneColumns::PerBranch`]. A lane whose parent is unknown, itself, or
+/// part of a cycle counts as top-level.
+fn place_per_branch<'a>(lanes: &'a [Lane], merges: &HashMap<&str, Micros>) -> Vec<Placed<'a>> {
+    let (sorted, roots, children) = split_branches(lanes);
+    let mut layout = BranchLayout {
+        children,
+        merges,
+        placed: Vec::with_capacity(lanes.len()),
+        done: HashSet::new(),
+    };
+    let mut next = 1;
+    // Roots first; then any lane only a parent cycle reaches, as its own root.
+    for lane in roots.into_iter().chain(sorted) {
+        if layout.done.insert(lane.id.as_str()) {
+            layout.placed.push(Placed {
+                lane,
+                col: next,
+                open: !merges.contains_key(lane.id.as_str()),
+            });
+            next = layout.place_children(lane, next + 1);
+        }
+    }
+    layout.placed
+}
+
+struct BranchLayout<'a, 'm> {
+    children: HashMap<&'a str, Vec<&'a Lane>>,
+    merges: &'m HashMap<&'m str, Micros>,
+    placed: Vec<Placed<'a>>,
+    done: HashSet<&'a str>,
+}
+
+impl<'a> BranchLayout<'a, '_> {
+    /// Pack `parent`'s unplaced sub-lanes into columns from `base`, then each
+    /// one's own sub-lanes after those; returns the next free column.
+    fn place_children(&mut self, parent: &'a Lane, base: u32) -> u32 {
+        let kids: Vec<&'a Lane> = self
+            .children
+            .get(parent.id.as_str())
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|kid| self.done.insert(kid.id.as_str()))
+            .collect();
+        let mut columns: Vec<Vec<(Micros, Micros)>> = Vec::new();
+        for &kid in &kids {
+            let slot = claim_column(&mut columns, packing_span(kid, self.merges));
+            self.placed.push(Placed {
+                lane: kid,
+                col: base + slot as u32,
+                open: !self.merges.contains_key(kid.id.as_str()),
+            });
+        }
+        let mut next = base + columns.len() as u32;
+        for kid in kids {
+            next = self.place_children(kid, next);
+        }
+        next
+    }
+}
+
+/// Spans each gutter column holds; index 0 is column 1.
+#[derive(Default)]
+struct Occupancy(Vec<Vec<(Micros, Micros)>>);
+
+impl Occupancy {
+    /// Claim the first column at or after `from`, not in `skip`, that is free
+    /// over `span`.
+    fn claim(&mut self, from: u32, span: (Micros, Micros), skip: &HashSet<u32>) -> u32 {
+        let mut col = from.max(1);
+        loop {
+            let at = col as usize - 1;
+            if at >= self.0.len() {
+                self.0.resize_with(at + 1, Vec::new);
+            }
+            let free = !self.0[at].iter().any(|&(f, t)| span.0 <= t && span.1 >= f);
+            if free && !skip.contains(&col) {
+                self.0[at].push(span);
+                return col;
+            }
+            col += 1;
+        }
+    }
+}
+
+/// [`LaneColumns::Staggered`]. A lane whose parent is unknown, itself, or
+/// part of a cycle counts as top-level.
+fn place_staggered<'a>(lanes: &'a [Lane], merges: &HashMap<&str, Micros>) -> Vec<Placed<'a>> {
+    let (sorted, roots, children) = split_branches(lanes);
+    let mut layout = StaggerLayout {
+        children,
+        merges,
+        placed: Vec::with_capacity(lanes.len()),
+        done: HashSet::new(),
+        occupancy: Occupancy::default(),
+        previous: HashSet::new(),
+        block: HashSet::new(),
+    };
+    // Roots first; then any lane only a parent cycle reaches, as its own root.
+    for lane in roots.into_iter().chain(sorted) {
+        if layout.done.insert(lane.id.as_str()) {
+            layout.place(lane, 1);
+            layout.previous = std::mem::take(&mut layout.block);
+        }
+    }
+    layout.placed
+}
+
+struct StaggerLayout<'a, 'm> {
+    children: HashMap<&'a str, Vec<&'a Lane>>,
+    merges: &'m HashMap<&'m str, Micros>,
+    placed: Vec<Placed<'a>>,
+    done: HashSet<&'a str>,
+    occupancy: Occupancy,
+    /// Columns of the previous top-level lane and its sub-lanes.
+    previous: HashSet<u32>,
+    /// Columns of the top-level lane being placed and its sub-lanes.
+    block: HashSet<u32>,
+}
+
+impl<'a> StaggerLayout<'a, '_> {
+    /// Place `lane` in the first allowed column from `from`, then its unplaced
+    /// sub-lanes from the column after it.
+    fn place(&mut self, lane: &'a Lane, from: u32) {
+        let col = self
+            .occupancy
+            .claim(from, packing_span(lane, self.merges), &self.previous);
+        self.block.insert(col);
+        self.placed.push(Placed {
+            lane,
+            col,
+            open: !self.merges.contains_key(lane.id.as_str()),
+        });
+        let kids: Vec<&'a Lane> = self
+            .children
+            .get(lane.id.as_str())
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|kid| self.done.insert(kid.id.as_str()))
+            .collect();
+        for kid in kids {
+            self.place(kid, col + 1);
+        }
+    }
 }
 
 fn row_title(event: &Event, kind_label: &str) -> String {
@@ -464,12 +694,38 @@ pub fn vertical(events: &[Event], item: &ItemRef, tree: &SessionTree) -> Vertica
 /// facts and gains `line_count(facts)` rows beneath it, every row below shifts
 /// down, and the trunk, lane lines and elbows span the grown canvas. `cols`
 /// wraps the fact values; `RailOptions::wrap` is the caller's usual source.
+/// Lanes pack ([`LaneColumns::Packed`]); [`vertical_for`] takes the layout
+/// options from [`RailOptions`].
 pub fn vertical_with(
     events: &[Event],
     item: &ItemRef,
     tree: &SessionTree,
     open: &Expansion,
     cols: usize,
+) -> VerticalGraph {
+    layout(events, item, tree, open, cols, LaneColumns::Packed)
+}
+
+/// [`vertical_with`] laid out under `opts`: facts wrap at
+/// [`RailOptions::wrap`] and lanes take columns per [`RailOptions::columns`].
+/// Pass the same `opts` to [`VerticalGraph::view`].
+pub fn vertical_for(
+    events: &[Event],
+    item: &ItemRef,
+    tree: &SessionTree,
+    open: &Expansion,
+    opts: &RailOptions,
+) -> VerticalGraph {
+    layout(events, item, tree, open, opts.wrap, opts.columns)
+}
+
+fn layout(
+    events: &[Event],
+    item: &ItemRef,
+    tree: &SessionTree,
+    open: &Expansion,
+    cols: usize,
+    columns: LaneColumns,
 ) -> VerticalGraph {
     let owner = tree.agent.as_deref();
     let mut evs: Vec<&Event> = events
@@ -487,7 +743,7 @@ pub fn vertical_with(
         };
         map.insert(edge.lane.as_str(), edge.at);
     }
-    let placed = place_lanes(&tree.lanes, &merges);
+    let placed = place_lanes(&tree.lanes, &merges, columns);
 
     let mut rows: Vec<Row> = evs
         .iter()

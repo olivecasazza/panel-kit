@@ -320,7 +320,9 @@ impl GrammarPackage {
         };
         let emitter = match (&self.parser, &self.emitter, &engine) {
             (_, None, _) => None,
-            (ParserSpec::Json(spec), Some(EmitterSpec::Json(_)), _) => Some(CompiledEmitter::Json(spec.clone())),
+            (ParserSpec::Json(spec), Some(EmitterSpec::Json(_)), _) => {
+                Some(CompiledEmitter::Json(spec.clone()))
+            }
             (ParserSpec::Pest(_), Some(EmitterSpec::Pest(spec)), CompiledEngine::Pest(parser)) => {
                 let template = emitter::compile_template(spec)?;
                 template.check_round_trip(parser, &limits)?;
@@ -409,17 +411,26 @@ impl CompiledGrammar {
     /// Serialize the `support` objects of `site` so that parsing the bytes with
     /// this grammar yields exactly those objects, in site order. Output that
     /// would not (a value the wire format cannot carry) is an error, not bytes.
-    pub fn emit(&self, site: &Site, support: &std::collections::BTreeSet<String>) -> Result<Vec<u8>, GrammarError> {
+    pub fn emit(
+        &self,
+        site: &Site,
+        support: &std::collections::BTreeSet<String>,
+    ) -> Result<Vec<u8>, GrammarError> {
         let emitter = self.emitter.as_ref().ok_or(GrammarError::NoEmitter)?;
         let objects = emitter::support_objects(site, support)?;
         let bytes = match emitter {
             CompiledEmitter::Pest(template) => template.emit(&objects),
             CompiledEmitter::Json(spec) => emitter::emit_json(spec, &objects)?,
         };
-        let text = std::str::from_utf8(&bytes).map_err(|e| GrammarError::EmitterLosesData(e.to_string()))?;
-        let reparsed = self.parse(text).map_err(|e| GrammarError::EmitterLosesData(format!("emitted output does not parse: {e}")))?;
+        let text = std::str::from_utf8(&bytes)
+            .map_err(|e| GrammarError::EmitterLosesData(e.to_string()))?;
+        let reparsed = self.parse(text).map_err(|e| {
+            GrammarError::EmitterLosesData(format!("emitted output does not parse: {e}"))
+        })?;
         if !reparsed.objects.iter().eq(objects.iter().copied()) {
-            return Err(GrammarError::EmitterLosesData("emitted output parses to different objects".to_owned()));
+            return Err(GrammarError::EmitterLosesData(
+                "emitted output parses to different objects".to_owned(),
+            ));
         }
         Ok(bytes)
     }
@@ -440,11 +451,23 @@ impl CompiledGrammar {
             });
         }
         Ok(match &self.engine {
-            CompiledEngine::Pest(engine) => ParseReport { site: engine.parse(input, &self.limits)?, unresolved_links: 0 },
-            CompiledEngine::Json(engine) => ParseReport { site: engine.parse(input, &self.limits)?, unresolved_links: 0 },
+            CompiledEngine::Pest(engine) => ParseReport {
+                site: engine.parse(input, &self.limits)?,
+                unresolved_links: 0,
+            },
+            CompiledEngine::Json(engine) => ParseReport {
+                site: engine.parse(input, &self.limits)?,
+                unresolved_links: 0,
+            },
             CompiledEngine::Okf(engine) => {
-                let okf::OkfParse { site, unresolved_links } = engine.parse(input, &self.limits)?;
-                ParseReport { site, unresolved_links }
+                let okf::OkfParse {
+                    site,
+                    unresolved_links,
+                } = engine.parse(input, &self.limits)?;
+                ParseReport {
+                    site,
+                    unresolved_links,
+                }
             }
         })
     }
@@ -453,11 +476,20 @@ impl CompiledGrammar {
     /// `suffix` on a new line (`prefix` as is when empty or newline-terminated). An empty suffix
     /// appends nothing. `Ok` and `Err` are exactly those of [`parse`](Self::parse) on that text;
     /// only a `line_records` grammar parses just the suffix. On error `site` is unchanged.
-    pub fn parse_append(&self, site: &mut Site, prefix: &str, suffix: &str) -> Result<(), GrammarError> {
+    pub fn parse_append(
+        &self,
+        site: &mut Site,
+        prefix: &str,
+        suffix: &str,
+    ) -> Result<(), GrammarError> {
         if suffix.is_empty() {
             return Ok(());
         }
-        let separator = if prefix.is_empty() || prefix.ends_with('\n') { "" } else { "\n" };
+        let separator = if prefix.is_empty() || prefix.ends_with('\n') {
+            ""
+        } else {
+            "\n"
+        };
         let actual = prefix.len() + separator.len() + suffix.len();
         if actual > self.limits.input_bytes {
             return Err(GrammarError::InputTooLarge {

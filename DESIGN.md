@@ -373,7 +373,7 @@ fit and scrolls once `--tile-row-min` is reached. Tiles stay
 `position: relative` so the resize grip can anchor to them.
 
 `--tile-cols` is **not** set per tier in CSS. It is written inline on `.ws`
-from `SurfaceProfile::tile_columns()` — 1 compact, 2 tablet, `TILE_W_MAX`
+from `SurfaceProfile::tile_columns()` — 1 compact, 4 tablet, `TILE_W_MAX`
 regular — and the renderer clamps each emitted span to it. Column count is
 surface policy, so core owns it and no stylesheet re-tabulates the tiers. A
 span wider than the grid is meaningless, and a DOM grid answers one by

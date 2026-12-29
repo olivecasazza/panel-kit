@@ -12,10 +12,10 @@ use panel_kit_core::widgets::data_table::{
     TableDataBuilder, TableDefaults, TableState, Value, View,
 };
 
-#[path = "support/demo_table.rs"]
-mod demo;
 #[path = "support/budget.rs"]
 mod budget;
+#[path = "support/demo_table.rs"]
+mod demo;
 use budget::within;
 
 const ROWS: usize = 1_000_000;

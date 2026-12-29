@@ -41,7 +41,9 @@ pub(crate) fn compile_template(spec: &PestEmitter) -> Result<CompiledTemplate, G
     let mut rest = spec.object.as_str();
     while let Some(open) = rest.find('{') {
         if let Some(stray) = rest[..open].find('}') {
-            return Err(GrammarError::InvalidTemplate(format!("unmatched '}}' at byte {stray}")));
+            return Err(GrammarError::InvalidTemplate(format!(
+                "unmatched '}}' at byte {stray}"
+            )));
         }
         if open > 0 {
             tokens.push(Token::Literal(rest[..open].to_owned()));
@@ -55,7 +57,11 @@ pub(crate) fn compile_template(spec: &PestEmitter) -> Result<CompiledTemplate, G
             "kind" => Hole::Kind,
             "tags" => Hole::Tags,
             "fields" => Hole::Fields,
-            other => return Err(GrammarError::InvalidTemplate(format!("unknown hole '{{{other}}}'"))),
+            other => {
+                return Err(GrammarError::InvalidTemplate(format!(
+                    "unknown hole '{{{other}}}'"
+                )))
+            }
         };
         tokens.push(Token::Hole(hole));
         rest = &rest[open + close + 1..];
@@ -67,7 +73,9 @@ pub(crate) fn compile_template(spec: &PestEmitter) -> Result<CompiledTemplate, G
         tokens.push(Token::Literal(rest.to_owned()));
     }
     if !tokens.contains(&Token::Hole(Hole::Id)) {
-        return Err(GrammarError::InvalidTemplate("template has no {id} hole".to_owned()));
+        return Err(GrammarError::InvalidTemplate(
+            "template has no {id} hole".to_owned(),
+        ));
     }
     Ok(CompiledTemplate {
         tokens,
@@ -103,18 +111,28 @@ impl CompiledTemplate {
 
     /// Reject a template whose output for a representative object does not
     /// parse back to that object (lost tags or fields, wrong shape).
-    pub(crate) fn check_round_trip(&self, parser: &CompiledPest, limits: &Limits) -> Result<(), GrammarError> {
+    pub(crate) fn check_round_trip(
+        &self,
+        parser: &CompiledPest,
+        limits: &Limits,
+    ) -> Result<(), GrammarError> {
         let probe = Object {
             id: "x1".to_owned(),
             title: "t1".to_owned(),
             kind: "k1".to_owned(),
             tags: vec!["a1".to_owned(), "b1".to_owned()],
-            fields: BTreeMap::from([("f1".to_owned(), "v1".to_owned()), ("f2".to_owned(), "v2".to_owned())]),
+            fields: BTreeMap::from([
+                ("f1".to_owned(), "v1".to_owned()),
+                ("f2".to_owned(), "v2".to_owned()),
+            ]),
         };
         let line = self.render(&probe);
-        let site = parser
-            .parse(&line, limits)
-            .map_err(|error| GrammarError::EmitterLosesData(format!("template output '{}' did not parse: {error}", line.trim_end())))?;
+        let site = parser.parse(&line, limits).map_err(|error| {
+            GrammarError::EmitterLosesData(format!(
+                "template output '{}' did not parse: {error}",
+                line.trim_end()
+            ))
+        })?;
         if site.objects != [probe] || !site.morphisms.is_empty() {
             return Err(GrammarError::EmitterLosesData(format!(
                 "template output '{}' parses to a different object",
@@ -125,7 +143,11 @@ impl CompiledTemplate {
     }
 
     pub(crate) fn emit(&self, objects: &[&Object]) -> Vec<u8> {
-        objects.iter().map(|object| self.render(object)).collect::<String>().into_bytes()
+        objects
+            .iter()
+            .map(|object| self.render(object))
+            .collect::<String>()
+            .into_bytes()
     }
 }
 
@@ -143,7 +165,10 @@ pub(crate) fn emit_json(spec: &JsonSpec, objects: &[&Object]) -> Result<Vec<u8>,
         record.insert(map.kind.clone(), Value::String(object.kind.clone()));
         match &map.tags {
             Some(member) => {
-                record.insert(member.clone(), Value::Array(object.tags.iter().cloned().map(Value::String).collect()));
+                record.insert(
+                    member.clone(),
+                    Value::Array(object.tags.iter().cloned().map(Value::String).collect()),
+                );
             }
             None if !object.tags.is_empty() => {
                 return Err(GrammarError::EmitterLosesData(format!(
@@ -177,26 +202,33 @@ pub(crate) fn emit_json(spec: &JsonSpec, objects: &[&Object]) -> Result<Vec<u8>,
 fn put(root: &mut Value, pointer: &str, value: Value) -> Result<(), GrammarError> {
     if pointer.is_empty() {
         if !root.is_null() {
-            return Err(GrammarError::JsonShape("root pointer overlaps another pointer".to_owned()));
+            return Err(GrammarError::JsonShape(
+                "root pointer overlaps another pointer".to_owned(),
+            ));
         }
         *root = value;
         return Ok(());
     }
-    let path = pointer
-        .strip_prefix('/')
-        .ok_or_else(|| GrammarError::JsonShape(format!("pointer '{pointer}' does not start with '/'")))?;
-    let tokens: Vec<String> = path.split('/').map(|token| token.replace("~1", "/").replace("~0", "~")).collect();
+    let path = pointer.strip_prefix('/').ok_or_else(|| {
+        GrammarError::JsonShape(format!("pointer '{pointer}' does not start with '/'"))
+    })?;
+    let tokens: Vec<String> = path
+        .split('/')
+        .map(|token| token.replace("~1", "/").replace("~0", "~"))
+        .collect();
     let mut cursor = root;
     for (index, token) in tokens.iter().enumerate() {
         if cursor.is_null() {
             *cursor = Value::Object(Map::new());
         }
-        let object = cursor
-            .as_object_mut()
-            .ok_or_else(|| GrammarError::JsonShape(format!("pointer '{pointer}' overlaps another pointer")))?;
+        let object = cursor.as_object_mut().ok_or_else(|| {
+            GrammarError::JsonShape(format!("pointer '{pointer}' overlaps another pointer"))
+        })?;
         if index + 1 == tokens.len() {
             if object.contains_key(token) {
-                return Err(GrammarError::JsonShape(format!("pointer '{pointer}' overlaps another pointer")));
+                return Err(GrammarError::JsonShape(format!(
+                    "pointer '{pointer}' overlaps another pointer"
+                )));
             }
             object.insert(token.clone(), value);
             return Ok(());
@@ -207,11 +239,18 @@ fn put(root: &mut Value, pointer: &str, value: Value) -> Result<(), GrammarError
 }
 
 /// The support's objects in site order, or the first support id the site lacks.
-pub(crate) fn support_objects<'a>(site: &'a Site, support: &BTreeSet<String>) -> Result<Vec<&'a Object>, GrammarError> {
+pub(crate) fn support_objects<'a>(
+    site: &'a Site,
+    support: &BTreeSet<String>,
+) -> Result<Vec<&'a Object>, GrammarError> {
     for id in support {
         if !site.has_object(id) {
             return Err(GrammarError::UnknownSupportObject(id.clone()));
         }
     }
-    Ok(site.objects.iter().filter(|object| support.contains(&object.id)).collect())
+    Ok(site
+        .objects
+        .iter()
+        .filter(|object| support.contains(&object.id))
+        .collect())
 }

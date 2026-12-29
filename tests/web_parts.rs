@@ -168,8 +168,14 @@ fn tile_drag_tiles_keep_their_grid_slot_and_move_by_transform() {
     lifted.region.x += 37.0;
     lifted.region.y += 21.0;
     let style = panel_kit::widgets::panel::panel_style(lifted);
-    assert!(style.starts_with("grid-column:1 / span 1;grid-row:1 / span 1;"), "{style}");
-    assert!(style.contains("transform:translate(37px, 21px) scale(1.03);"), "{style}");
+    assert!(
+        style.starts_with("grid-column:1 / span 1;grid-row:1 / span 1;"),
+        "{style}"
+    );
+    assert!(
+        style.contains("transform:translate(37px, 21px) scale(1.03);"),
+        "{style}"
+    );
     assert!(style.contains("opacity:0.88;"), "{style}");
     assert!(panel_kit::widgets::panel_layout::panel_class(lifted, None).contains("tile-lifted"));
 
@@ -177,7 +183,10 @@ fn tile_drag_tiles_keep_their_grid_slot_and_move_by_transform() {
     displaced.region = Region::new(400.0, 24.0, 640.0, 180.0);
     let style = panel_kit::widgets::panel::panel_style(displaced);
     assert!(style.contains("width:640px;height:180px;"), "{style}");
-    assert!(style.contains("transform:translate(384px, 0px) scale(1);"), "{style}");
+    assert!(
+        style.contains("transform:translate(384px, 0px) scale(1);"),
+        "{style}"
+    );
 }
 
 #[component]

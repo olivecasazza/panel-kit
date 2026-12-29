@@ -231,13 +231,16 @@ impl ControlModel {
     /// Fill fraction (`0.0..=1.0`) of a slider or number within its range.
     pub fn fraction(&self) -> Option<f64> {
         match self {
-            Self::Number { value, min, max, .. } | Self::Slider { value, min, max, .. } => {
-                Some(if max > min {
-                    ((value - min) / (max - min)).clamp(0.0, 1.0)
-                } else {
-                    0.0
-                })
+            Self::Number {
+                value, min, max, ..
             }
+            | Self::Slider {
+                value, min, max, ..
+            } => Some(if max > min {
+                ((value - min) / (max - min)).clamp(0.0, 1.0)
+            } else {
+                0.0
+            }),
             _ => None,
         }
     }
@@ -247,9 +250,11 @@ impl ControlModel {
     /// Empty when the control shows its placeholder or holds no text.
     pub fn display(&self) -> String {
         match self {
-            Self::Text { value, entry: TextEntry::Password, .. } => {
-                value.chars().map(|_| MASK).collect()
-            }
+            Self::Text {
+                value,
+                entry: TextEntry::Password,
+                ..
+            } => value.chars().map(|_| MASK).collect(),
             Self::Text { value, .. } | Self::TextArea { value, .. } => value.clone(),
             Self::Number { value, .. } | Self::Slider { value, .. } => fmt_f(*value),
             Self::Radio { .. } | Self::Select { .. } => self

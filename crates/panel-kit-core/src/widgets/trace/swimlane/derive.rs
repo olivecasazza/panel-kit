@@ -423,7 +423,9 @@ impl<'e> Scratch<'e> {
                             chosen: Some(false),
                             merge: None,
                             agent,
-                            parent: row.branch.map_or(Parent::Item, |(_, name)| Parent::Branch(name)),
+                            parent: row
+                                .branch
+                                .map_or(Parent::Item, |(_, name)| Parent::Branch(name)),
                             found: 0,
                         },
                     );
@@ -452,7 +454,13 @@ impl<'e> Scratch<'e> {
 
         if lanes.len() > FORK_CAP {
             lanes.sort_unstable_by_key(|lane| {
-                (drop_rank(lane.kind), lane.to, lane.from, lane.label, lane.found)
+                (
+                    drop_rank(lane.kind),
+                    lane.to,
+                    lane.from,
+                    lane.label,
+                    lane.found,
+                )
             });
             lanes.drain(..lanes.len() - FORK_CAP);
         }

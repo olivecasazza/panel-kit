@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/panel-kit-core", "crates/panel-kit-graph-layout", "crates/panel-kit-grammar", "crates/panel-kit-tui", "crates/panel-kit-bevy", "tools/spec-parity", "tools/visual-parity"]
+members = ["crates/panel-kit-core", "crates/panel-kit-graph-layout", "crates/panel-kit-grammar", "crates/panel-kit-tui", "crates/panel-kit-bevy", "crates/panel-kit-bb", "tools/spec-parity", "tools/visual-parity"]
 # crates/beamterm-renderer: patched crates.io copy, wired in by [patch].
 # vendor: third-party crates (vendor/*/VENDORED.md) build as path
 # dependencies, outside this workspace's members and lint gates.
@@ -7,7 +7,7 @@ exclude = ["crates/beamterm-renderer", "vendor"]
 
 [package]
 name = "panel-kit"
-version = "1.2.0"
+version = "2.5.0"
 edition = "2021"
 license = "MIT"
 description = "Generic Dioxus panel-workspace library: floating/tiling panels, traffic lights, drag/resize, tiling drag-to-swap, minimize-to-dock, layout persistence"
@@ -26,7 +26,7 @@ default-target = "wasm32-unknown-unknown"
 # build.rs generates the pre-WASM boot stylesheet from the canonical token
 # source, so the palette cannot be hand-copied out of sync again.
 [build-dependencies]
-panel-kit-core = { version = "1.2.0", path = "crates/panel-kit-core" }
+panel-kit-core = { version = "2.5.0", path = "crates/panel-kit-core" }
 
 
 [features]
@@ -45,12 +45,14 @@ web-runtime = [
 ]
 bevy = ["web-runtime"]
 spec-plan = ["dep:serde", "dep:serde_json", "panel-kit-core/spec-json", "panel-kit-tui/spec-plan"]
+# The `panel-kit-export` CLI over `panel_kit::export`: panels as static SVG/HTML.
+static-export = ["web-runtime"]
 
 [dependencies]
-panel-kit-core = { version = "1.2.0", path = "crates/panel-kit-core" }
+panel-kit-core = { version = "2.5.0", path = "crates/panel-kit-core" }
 # Host glue for topos/grammar regimes (section_view, autoloop_host) paints
 # sections and edits from panel-kit-grammar's compiled site layer.
-panel-kit-grammar = { version = "1.2.0", path = "crates/panel-kit-grammar", optional = true }
+panel-kit-grammar = { version = "2.5.0", path = "crates/panel-kit-grammar", optional = true }
 dioxus = { version = "0.6", features = ["web"], optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
@@ -60,7 +62,7 @@ gloo-storage = { version = "0.3", optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 wasm-bindgen-futures = { version = "0.4", optional = true }
 js-sys = { version = "0.3", optional = true }
-web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag", "Clipboard", "DomRect", "Document", "Element", "Event", "EventTarget", "FocusEvent", "FocusOptions", "HtmlAnchorElement", "HtmlElement", "MediaQueryList", "Navigator", "Node", "NodeList", "PointerEvent", "ResizeObserver", "ResizeObserverEntry", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Selection", "Storage", "Url", "Window", "console"], optional = true }
+web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag", "Clipboard", "DomRect", "Document", "Element", "Event", "EventTarget", "FocusEvent", "FocusOptions", "HtmlAnchorElement", "HtmlElement", "KeyboardEvent", "MediaQueryList", "Navigator", "Node", "NodeList", "PointerEvent", "ResizeObserver", "ResizeObserverEntry", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Selection", "Storage", "Url", "Window", "console"], optional = true }
 
 [dev-dependencies]
 # Monarch grammars are data; these tests tokenize samples through them. The
@@ -73,12 +75,14 @@ dioxus-ssr = "0.6"
 rstest = "0.25"
 # Poisoning-free test serialization lock (src/loading.rs drive harness).
 parking_lot = "0.12"
+# Well-formedness of exported SVG (src/export).
+roxmltree = "0.20"
 # Fake-async delays in the loading example's hydration arc demo.
 gloo-timers = { version = "0.3", features = ["futures"] }
-panel-kit-tui = { version = "1.2.0", path = "crates/panel-kit-tui" }
+panel-kit-tui = { version = "2.5.0", path = "crates/panel-kit-tui" }
 # The grammar/topos host façades (examples/support/{topos_demo,trio_host}.rs)
 # and their tests, plus the panel-kit-tui trio host.
-panel-kit-grammar = { version = "1.2.0", path = "crates/panel-kit-grammar" }
+panel-kit-grammar = { version = "2.5.0", path = "crates/panel-kit-grammar" }
 # Fetch for the auto-loop host example (examples/autoloop.rs).
 web-sys = { version = "0.3", features = ["Headers", "Request", "RequestInit", "Response"] }
 # jump-cannon's graph view (renderer + canvas) for the graph hosts' graph
@@ -87,7 +91,7 @@ jump-cannon-graph-view = { path = "vendor/jump-cannon/graph-view" }
 # Static + GPU layout solvers behind the `graph` component contract
 # (crates/panel-kit-graph-layout): vendor/jump-cannon/VENDORED.md.
 graph-layouts = { path = "vendor/jump-cannon/graph-layouts" }
-panel-kit-graph-layout = { version = "0.1.0", path = "crates/panel-kit-graph-layout" }
+panel-kit-graph-layout = { version = "2.5.0", path = "crates/panel-kit-graph-layout" }
 # The ratatui parts the TUI examples draw. Crossterm and the WGPU shim are
 # target-scoped: the native loops drive a real terminal, the browser loops a
 # WebGL2 canvas.
@@ -109,6 +113,10 @@ wgpu = { version = "23", default-features = false, features = ["fragile-send-syn
 ratzilla = "0.3.1"
 console_error_panic_hook = "0.1"
 critical-section = { version = "1.2", features = ["std"] }
+
+[[bin]]
+name = "panel-kit-export"
+required-features = ["static-export"]
 
 # The TUI demos are examples of this crate; each one drives a single surface.
 [[example]]
@@ -137,6 +145,10 @@ required-features = ["spec-plan"]
 
 [[example]]
 name = "workspace_browser_tui"
+required-features = ["spec-plan"]
+
+[[example]]
+name = "statechart_tui"
 required-features = ["spec-plan"]
 
 # Injected by dioxus-cli on first `dx build` — dx builds the example demos

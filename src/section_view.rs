@@ -36,31 +36,62 @@ pub fn paint(
                 ContentSpec::Text { scroll, .. } => *scroll,
                 _ => ScrollPolicy::Auto,
             };
-            crate::widgets::content_view(ContentView::Text { text: &text.text, scroll }, 0, badge)
+            crate::widgets::content_view(
+                ContentView::Text {
+                    text: &text.text,
+                    scroll,
+                },
+                0,
+                badge,
+            )
         }
         Section::TimeSeries(series) => {
-            let views: Vec<SeriesView<'_>> =
-                series.iter().map(|model| SeriesView { name: &model.name, points: &model.points }).collect();
+            let views: Vec<SeriesView<'_>> = series
+                .iter()
+                .map(|model| SeriesView {
+                    name: &model.name,
+                    points: &model.points,
+                })
+                .collect();
             let unit = match content {
                 ContentSpec::TimeSeries { unit, .. } => unit.as_str(),
                 _ => "",
             };
-            crate::widgets::content_view(ContentView::TimeSeries { series: &views, unit }, 0, badge)
+            crate::widgets::content_view(
+                ContentView::TimeSeries {
+                    series: &views,
+                    unit,
+                },
+                0,
+                badge,
+            )
         }
         Section::Boxplot(items) => {
             let views: Vec<BoxItemView<'_>> = items
                 .iter()
                 .filter_map(|item| {
-                    five_num(&item.samples).map(|summary| BoxItemView { label: &item.label, summary, color: item.color })
+                    five_num(&item.samples).map(|summary| BoxItemView {
+                        label: &item.label,
+                        summary,
+                        color: item.color,
+                    })
                 })
                 .collect();
             crate::widgets::content_view(ContentView::Boxplot(&views), 0, badge)
         }
-        Section::Gauges(gauges) => crate::widgets::content_view(ContentView::Gauges(gauges), 0, badge),
-        Section::Flamegraph(spans) => crate::widgets::content_view(ContentView::Flamegraph(spans), 0, badge),
-        Section::Badges(specs) => crate::widgets::content_view(ContentView::Badges(specs), 0, badge),
+        Section::Gauges(gauges) => {
+            crate::widgets::content_view(ContentView::Gauges(gauges), 0, badge)
+        }
+        Section::Flamegraph(spans) => {
+            crate::widgets::content_view(ContentView::Flamegraph(spans), 0, badge)
+        }
+        Section::Badges(specs) => {
+            crate::widgets::content_view(ContentView::Badges(specs), 0, badge)
+        }
         Section::Meter(meter) => crate::widgets::content_view(ContentView::Meter(meter), 0, badge),
-        Section::Status(status) => crate::widgets::content_view(ContentView::Status(status), 0, badge),
+        Section::Status(status) => {
+            crate::widgets::content_view(ContentView::Status(status), 0, badge)
+        }
     }
 }
 
@@ -83,9 +114,19 @@ impl EditDraft {
         let values = edit
             .set
             .keys()
-            .map(|field| (field.clone(), object.fields.get(field).cloned().unwrap_or_default()))
+            .map(|field| {
+                (
+                    field.clone(),
+                    object.fields.get(field).cloned().unwrap_or_default(),
+                )
+            })
             .collect();
-        Self { binding: binding.to_owned(), object: object.id.clone(), edit: edit_id.to_owned(), values }
+        Self {
+            binding: binding.to_owned(),
+            object: object.id.clone(),
+            edit: edit_id.to_owned(),
+            values,
+        }
     }
 }
 
@@ -94,7 +135,13 @@ impl EditDraft {
 /// Text fields are uncontrolled (`initial_value`): writing the draft back into
 /// `value` on every input races fast typing and resets text and caret. `scope`
 /// keys the fields to one object and edit, so another draft gets fresh inputs.
-fn field_input(mut draft: Signal<Option<EditDraft>>, scope: &str, field: &str, ty: &FieldType, value: &str) -> Element {
+fn field_input(
+    mut draft: Signal<Option<EditDraft>>,
+    scope: &str,
+    field: &str,
+    ty: &FieldType,
+    value: &str,
+) -> Element {
     let name = field.to_owned();
     let set = move |event: FormEvent| {
         let value = event.value();
@@ -160,12 +207,22 @@ pub fn edit_form(
     on_choose: EventHandler<String>,
     on_submit: EventHandler<EditDraft>,
 ) -> Element {
-    let Some(open) = draft.read().clone() else { return rsx! {} };
+    let Some(open) = draft.read().clone() else {
+        return rsx! {};
+    };
     let scope = format!("{}/{}", open.object, open.edit);
     let fields: Vec<Element> = edit
         .set
         .iter()
-        .map(|(field, ty)| field_input(draft, &scope, field, ty, open.values.get(field).map_or("", String::as_str)))
+        .map(|(field, ty)| {
+            field_input(
+                draft,
+                &scope,
+                field,
+                ty,
+                open.values.get(field).map_or("", String::as_str),
+            )
+        })
         .collect();
     let choices: Vec<Element> = offered
         .iter()

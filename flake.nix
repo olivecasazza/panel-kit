@@ -158,6 +158,11 @@
         okfAsciiSpec = okfCatalogSpecFor "cells" "ascii";
         web-workspace = pkgs.writeText "panel-kit-web-workspace.json"
           webWorkspace.json;
+        statechart-workspace = pkgs.writeText "panel-kit-statechart-workspace.json"
+          (import ./nix/specs/statechart.nix { inherit (pkgs) lib; }).json;
+        statechartEnv = {
+          PANEL_KIT_STATECHART_SPEC = "${statechart-workspace}";
+        };
         web-workspace-provider-manifest = pkgs.writeText
           "panel-kit-web-workspace-provider-manifest.json"
           (builtins.readFile ./tools/spec-parity/fixtures/web-workspace-provider-manifest.json);
@@ -344,7 +349,7 @@
         # canary providers the moved examples also include.
         hostClippy = hostCraneLib.cargoClippy (hostArgs // trioCellsEnv // {
           cargoArtifacts = hostCargoArtifacts;
-          cargoClippyExtraArgs = "-p panel-kit-tui -p spec-parity --features panel-kit-tui/spec-plan --all-targets -- -D warnings";
+          cargoClippyExtraArgs = "-p panel-kit-tui -p spec-parity -p panel-kit-bb --features panel-kit-tui/spec-plan --all-targets -- -D warnings";
         });
         webExampleClippy = wasmCraneLib.cargoClippy (commonArgs // (workspaceSpecEnv workspace-canary) // {
           inherit cargoArtifacts;
@@ -361,6 +366,16 @@
         toposWebExampleClippy = wasmCraneLib.cargoClippy (commonArgs // toposWebEnv // {
           inherit cargoArtifacts;
           cargoClippyExtraArgs = "-p panel-kit --features web-runtime --example topos --target wasm32-unknown-unknown -- -D warnings";
+        });
+        statechartWebExampleClippy = wasmCraneLib.cargoClippy (commonArgs // statechartEnv // {
+          inherit cargoArtifacts;
+          cargoClippyExtraArgs = "-p panel-kit --features web-runtime --example statechart --target wasm32-unknown-unknown -- -D warnings";
+        });
+        # The bb engine's artifact is the wasm blob the plugin loads; its gate
+        # is clippy over the lib itself, no example needed.
+        bbWasmClippy = wasmCraneLib.cargoClippy (commonArgs // {
+          inherit cargoArtifacts;
+          cargoClippyExtraArgs = "-p panel-kit-bb --target wasm32-unknown-unknown -- -D warnings";
         });
         vendoredWebExampleClippy = wasmCraneLib.cargoClippy (commonArgs // {
           inherit cargoArtifacts;
@@ -388,6 +403,14 @@
           cargoArtifacts = hostCargoArtifacts;
           cargoClippyExtraArgs = "-p panel-kit --features spec-plan --example standalone_panel -- -D warnings";
         });
+        statechartTuiNativeClippy = hostCraneLib.cargoClippy (hostArgs // {
+          cargoArtifacts = hostCargoArtifacts;
+          cargoClippyExtraArgs = "-p panel-kit --features spec-plan --example statechart_tui -- -D warnings";
+        });
+        panelKitExportClippy = hostCraneLib.cargoClippy (hostArgs // {
+          cargoArtifacts = hostCargoArtifacts;
+          cargoClippyExtraArgs = "-p panel-kit --features static-export --bin panel-kit-export -- -D warnings";
+        });
         clippy = pkgs.runCommand "panel-kit-clippy" { } ''
           mkdir -p "$out"
           ln -s ${hostClippy} "$out/host"
@@ -396,11 +419,15 @@
           ln -s ${toposWebExampleClippy} "$out/topos-web"
           ln -s ${autoloopWebExampleClippy} "$out/autoloop-web"
           ln -s ${vendoredWebExampleClippy} "$out/vendored-web"
+          ln -s ${statechartWebExampleClippy} "$out/statechart-web"
           ln -s ${toposTuiNativeClippy} "$out/topos-tui-native"
           ln -s ${toposBrowserTuiClippy} "$out/topos-browser-tui"
           ln -s ${trioTuiNativeClippy} "$out/trio-tui-native"
           ln -s ${trioBrowserTuiClippy} "$out/trio-browser-tui"
           ln -s ${standalonePanelClippy} "$out/standalone-panel"
+          ln -s ${statechartTuiNativeClippy} "$out/statechart-tui-native"
+          ln -s ${panelKitExportClippy} "$out/panel-kit-export"
+          ln -s ${bbWasmClippy} "$out/bb-wasm"
         '';
         workspaceSpecEnv = spec: {
           PANEL_KIT_WORKSPACE_SPEC = "${spec}";
@@ -465,6 +492,11 @@
           cargoExtraArgs = "-p panel-kit --features spec-plan --example topos_tui";
           doCheck = false;
         });
+        statechart-tui-native = hostCraneLib.buildPackage (hostArgs // {
+          cargoArtifacts = hostCargoArtifacts;
+          cargoExtraArgs = "-p panel-kit --features spec-plan --example statechart_tui";
+          doCheck = false;
+        });
         topos-browser-tui-wasm = wasmCraneLib.buildPackage (commonArgs // toposAsciiEnv // {
           inherit cargoArtifacts;
           cargoExtraArgs = "-p panel-kit --features spec-plan --example topos_browser_tui";
@@ -506,6 +538,14 @@
           cargoExtraArgs = "-p panel-kit --features spec-plan --example workspace_tui";
           doCheck = false;
         });
+        # `nix run .#panel-kit-export -- statechart Spec.dot Spec.tla -o chart.svg`
+        panel-kit-export = hostCraneLib.buildPackage (hostArgs // {
+          cargoArtifacts = hostCargoArtifacts;
+          pname = "panel-kit-export";
+          cargoExtraArgs = "-p panel-kit --features static-export --bin panel-kit-export";
+          doCheck = false;
+          meta.mainProgram = "panel-kit-export";
+        });
         # The OKF engine is canaried against the pinned corpus itself: the
         # snapshot is only ever read through these two environment
         # variables, so the test asserts real counts, not a fixture.
@@ -520,6 +560,7 @@
         packages.workspace-spec-reference = workspace-spec-reference;
         packages.workspace-canary-ascii = workspace-canary-ascii;
         packages.web-workspace = web-workspace;
+        packages.statechart-workspace = statechart-workspace;
         packages.workspace-one-panel = workspace-one-panel;
         packages.workspace-spec-web-wasm = workspace-spec-web-wasm;
         packages.topos-agentic-web = topos-agentic-web;
@@ -564,6 +605,7 @@
         packages.topos-browser-tui-wasm = topos-browser-tui-wasm;
         packages.workspace-spec-browser-tui-wasm = workspace-spec-browser-tui-wasm;
         packages.workspace-spec-tui-native = workspace-spec-tui-native;
+        packages.panel-kit-export = panel-kit-export;
 
         # Version bumper for semantic-release's @semantic-release/exec step
         # (`nix run .#update-version -- 1.2.3`), mirroring how nixstation
@@ -604,6 +646,11 @@
             # Wall-clock budgets are calibrated on a laptop; a sandboxed
             # builder of unknown speed reports the timings without failing.
             PANEL_KIT_BUDGETS = "report";
+          });
+          # Native JSON contract tests for the bb wasm mount.
+          bb-native-test = hostCraneLib.cargoTest (hostArgs // {
+            cargoArtifacts = hostCargoArtifacts;
+            cargoTestExtraArgs = "-p panel-kit-bb";
           });
           spec-parity = pkgs.runCommand "panel-kit-spec-parity" {
             nativeBuildInputs = [ specParityTool ];
@@ -652,6 +699,10 @@
             ${topos-tui-native}/bin/topos_tui --check-offscreen
             touch "$out"
           '';
+          statechart-tui-native-offscreen = pkgs.runCommand "panel-kit-statechart-tui-native-check" { } ''
+            ${statechart-tui-native}/bin/statechart_tui --check-offscreen
+            touch "$out"
+          '';
           # Docs must build clean (missing_docs is warn-level in lib.rs;
           # -D warnings promotes it + broken intra-doc links to errors).
           doc = wasmCraneLib.cargoDoc (commonArgs // {
@@ -660,7 +711,7 @@
           });
         };
 
-        devShells.default = pkgs.mkShell (toposWebEnv // autoloopEnv // okfEnv // trioEnv // {
+        devShells.default = pkgs.mkShell (toposWebEnv // autoloopEnv // okfEnv // trioEnv // statechartEnv // {
           PANEL_KIT_WORKSPACE_SPEC = "${workspace-canary}";
           packages = [
             rustWasm

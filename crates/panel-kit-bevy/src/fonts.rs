@@ -48,7 +48,11 @@ const UNINSTALLED_ADVANCE_EM: f32 = 0.6;
 /// The installed theme face's advance width in em, once a theme font is
 /// installed. Monospace text lays out on this pitch, as the browser does.
 pub fn advance_em() -> Option<f32> {
-    INSTALLED.read().ok()?.as_ref().map(|installed| installed.advance_em)
+    INSTALLED
+        .read()
+        .ok()?
+        .as_ref()
+        .map(|installed| installed.advance_em)
 }
 
 /// One CSS `ch` in em: the installed face's `0` advance.
@@ -80,9 +84,11 @@ pub fn fallback_font(glyph: char) -> Option<Handle<Font>> {
 /// badge link arrows, list markers, the number stepper's minus, plus core's
 /// spinner frames.
 pub fn painted_glyphs() -> impl Iterator<Item = char> {
-    "·→×—…⟶•●★−"
-        .chars()
-        .chain(panel_kit_core::widgets::spinner::FRAMES.iter().flat_map(|frame| frame.chars()))
+    "·→×—…⟶•●★−".chars().chain(
+        panel_kit_core::widgets::spinner::FRAMES
+            .iter()
+            .flat_map(|frame| frame.chars()),
+    )
 }
 
 /// Chromium's default fixed-pitch families, in platform order.
@@ -311,7 +317,9 @@ fn face_covers(face: &FontFace, glyphs: &[char]) -> bool {
     let Ok(parsed) = ttf_parser::Face::parse(&data, face.index) else {
         return false;
     };
-    glyphs.iter().all(|glyph| parsed.glyph_index(*glyph).is_some())
+    glyphs
+        .iter()
+        .all(|glyph| parsed.glyph_index(*glyph).is_some())
 }
 
 /// The bytes of one face as a standalone font file.
@@ -409,10 +417,16 @@ mod tests {
         let faces = resolve_with(stack, lookup(installed.clone()), all).expect("menlo resolves");
         assert_eq!(faces.regular, face("Menlo", 400, false));
         assert_eq!(faces.bold, Some(face("Menlo", 700, false)));
-        assert!(faces.fallback.is_empty(), "a covering family needs no fallback");
+        assert!(
+            faces.fallback.is_empty(),
+            "a covering family needs no fallback"
+        );
 
         let generic = resolve_with("Consolas, monospace", lookup(installed), all);
-        assert_eq!(generic.map(|faces| faces.regular.family), Some("Menlo".to_owned()));
+        assert_eq!(
+            generic.map(|faces| faces.regular.family),
+            Some("Menlo".to_owned())
+        );
         assert_eq!(resolve_with("Consolas", lookup(Vec::new()), all), None);
     }
 

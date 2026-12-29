@@ -17,10 +17,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use graph_layouts::{
-    CircleAxis, CircleLayout, CircleSettings, ConcentricLayout, ConcentricMetric, ConcentricSettings,
-    DagreLayout, DagreRanker, DagreSettings, Edge, FcoseLayout, FcoseQuality, FcoseSettings, Graph,
-    GridLayout, GridSettings, Node, RankDirection, SpectralLayout, SpectralSettings, SphereLayout,
-    SphereSettings, StaticLayout,
+    CircleAxis, CircleLayout, CircleSettings, ConcentricLayout, ConcentricMetric,
+    ConcentricSettings, DagreLayout, DagreRanker, DagreSettings, Edge, FcoseLayout, FcoseQuality,
+    FcoseSettings, Graph, GridLayout, GridSettings, Node, RankDirection, SpectralLayout,
+    SpectralSettings, SphereLayout, SphereSettings, StaticLayout,
 };
 use panel_kit_core::widgets::graph::{GraphLayout, GraphModel, GraphNode, LayoutAlgorithm};
 
@@ -85,11 +85,7 @@ const GRAPH_CACHE_LIMIT: usize = 64;
 /// `Force` partitions by connected component instead, see [`force_components`].
 /// A solver that errors or returns a non-finite arrangement degrades to the
 /// seed rather than painting a broken graph.
-pub fn solve(
-    model: &GraphModel,
-    layout: &GraphLayout,
-    seed: Option<&[[f32; 3]]>,
-) -> Vec<[f32; 3]> {
+pub fn solve(model: &GraphModel, layout: &GraphLayout, seed: Option<&[[f32; 3]]>) -> Vec<[f32; 3]> {
     let count = model.nodes.len();
     if count == 0 {
         return Vec::new();
@@ -136,7 +132,11 @@ fn force_components(model: &GraphModel, layout: &GraphLayout, seed: &[[f32; 3]])
         .collect();
     pieces.sort_by(|a, b| b.2.total_cmp(&a.2));
     let widest = pieces.first().map_or(0.0, |piece| piece.2);
-    let unit = if widest > 0.0 { widest } else { reach(seed).max(1.0) };
+    let unit = if widest > 0.0 {
+        widest
+    } else {
+        reach(seed).max(1.0)
+    };
     let side = |radius: f32| 2.0 * FORCE_PACK_MARGIN * radius.max(0.25 * unit);
     let area: f32 = pieces.iter().map(|piece| side(piece.2).powi(2)).sum();
     let row_width = (area * FORCE_PACK_ASPECT).sqrt();
@@ -151,7 +151,11 @@ fn force_components(model: &GraphModel, layout: &GraphLayout, seed: &[[f32; 3]])
         let origin = [x + 0.5 * cell, top - 0.5 * cell];
         let [cx, cy, cz] = centroid(points);
         for (slot, point) in members.iter().zip(points) {
-            out[*slot] = [point[0] - cx + origin[0], point[1] - cy + origin[1], point[2] - cz];
+            out[*slot] = [
+                point[0] - cx + origin[0],
+                point[1] - cy + origin[1],
+                point[2] - cz,
+            ];
         }
         x += cell;
         row_height = row_height.max(cell);
@@ -202,14 +206,17 @@ fn face_the_viewer(points: &[[f32; 3]]) -> Vec<[f32; 3]> {
     order.sort_by(|&a, &b| values[b].total_cmp(&values[a]));
     let mut axes = order.map(|k| [vectors[0][k], vectors[1][k], vectors[2][k]]);
     let [a, b, c] = axes;
-    let handedness = (a[1] * b[2] - a[2] * b[1]) * c[0] + (a[2] * b[0] - a[0] * b[2]) * c[1]
+    let handedness = (a[1] * b[2] - a[2] * b[1]) * c[0]
+        + (a[2] * b[0] - a[0] * b[2]) * c[1]
         + (a[0] * b[1] - a[1] * b[0]) * c[2];
     if handedness < 0.0 {
         axes[2] = c.map(|v| -v);
     }
     centred
         .iter()
-        .map(|point| axes.map(|axis| (axis[0] * point[0] + axis[1] * point[1] + axis[2] * point[2]) as f32))
+        .map(|point| {
+            axes.map(|axis| (axis[0] * point[0] + axis[1] * point[1] + axis[2] * point[2]) as f32)
+        })
         .collect()
 }
 
@@ -380,7 +387,11 @@ impl Tween {
         Self {
             from,
             to,
-            duration_ms: if reduced_motion { 0.0 } else { duration_ms as f32 },
+            duration_ms: if reduced_motion {
+                0.0
+            } else {
+                duration_ms as f32
+            },
         }
     }
 
@@ -654,11 +665,7 @@ fn force_solve(
 
     // The seed owns the scale: the solved shape comes back at the seed's own
     // spread, so a topos switch keeps the layout the size it already was.
-    let settled = points
-        .iter()
-        .map(|point| norm(*point))
-        .sum::<f64>()
-        / count as f64;
+    let settled = points.iter().map(|point| norm(*point)).sum::<f64>() / count as f64;
     let scale = if settled > FORCE_MIN_SPREAD {
         spread / settled
     } else {
@@ -674,7 +681,10 @@ fn force_solve(
             ]
         })
         .collect();
-    if solved.iter().all(|point| point.iter().all(|value| value.is_finite())) {
+    if solved
+        .iter()
+        .all(|point| point.iter().all(|value| value.is_finite()))
+    {
         solved
     } else {
         fallback
@@ -741,7 +751,8 @@ fn solver_graph(model: &GraphModel, members: &[usize]) -> (Arc<Graph>, Vec<usize
             .clone()
     });
 
-    let mut order: Vec<(String, usize)> = ids.into_iter().enumerate().map(|(s, id)| (id, s)).collect();
+    let mut order: Vec<(String, usize)> =
+        ids.into_iter().enumerate().map(|(s, id)| (id, s)).collect();
     order.sort_by(|a, b| a.0.cmp(&b.0));
     (graph, order.into_iter().map(|(_, slot)| slot).collect())
 }
@@ -798,7 +809,11 @@ fn build_graph(
     for link in links {
         let model_edge = &model.edges[link.edge];
         let id = format!("e{:08}", link.edge);
-        let mut built = Edge::new(id.clone(), ids[link.source].clone(), ids[link.target].clone());
+        let mut built = Edge::new(
+            id.clone(),
+            ids[link.source].clone(),
+            ids[link.target].clone(),
+        );
         built.weight = model_edge.weight;
         built.r#type = model_edge.kind.clone();
         edges.insert(id, built);
@@ -838,7 +853,12 @@ fn run_solver(layout: &GraphLayout, graph: &Graph) -> Option<Vec<f32>> {
         LayoutAlgorithm::Circle => CircleLayout::solve(
             &CircleSettings {
                 radius: number(params, "radius", 200.0) as f32,
-                axis: variant(&[CircleAxis::X, CircleAxis::Y, CircleAxis::Z], params, "axis", 2),
+                axis: variant(
+                    &[CircleAxis::X, CircleAxis::Y, CircleAxis::Z],
+                    params,
+                    "axis",
+                    2,
+                ),
             },
             graph,
         ),
@@ -914,7 +934,11 @@ fn run_solver(layout: &GraphLayout, graph: &Graph) -> Option<Vec<f32>> {
                 ideal_edge_length: number(params, "ideal_edge_length", 50.0),
                 node_overlap: number(params, "node_overlap", 10.0),
                 quality: variant(
-                    &[FcoseQuality::Draft, FcoseQuality::Default, FcoseQuality::Proof],
+                    &[
+                        FcoseQuality::Draft,
+                        FcoseQuality::Default,
+                        FcoseQuality::Proof,
+                    ],
                     params,
                     "quality",
                     1,
@@ -1007,18 +1031,28 @@ fn centroid(points: &[[f32; 3]]) -> [f32; 3] {
         }
     }
     let count = points.len() as f32;
-    [sum[0] as f32 / count, sum[1] as f32 / count, sum[2] as f32 / count]
+    [
+        sum[0] as f32 / count,
+        sum[1] as f32 / count,
+        sum[2] as f32 / count,
+    ]
 }
 
 fn axis_range(positions: &[[f32; 3]], axis: usize) -> (f64, f64) {
-    positions.iter().fold((f64::MAX, f64::MIN), |(lo, hi), point| {
-        let value = f64::from(point[axis]);
-        (lo.min(value), hi.max(value))
-    })
+    positions
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(lo, hi), point| {
+            let value = f64::from(point[axis]);
+            (lo.min(value), hi.max(value))
+        })
 }
 
 fn number(params: &BTreeMap<String, f64>, key: &str, default: f64) -> f64 {
-    params.get(key).copied().filter(|v| v.is_finite()).unwrap_or(default)
+    params
+        .get(key)
+        .copied()
+        .filter(|v| v.is_finite())
+        .unwrap_or(default)
 }
 
 fn flag(params: &BTreeMap<String, f64>, key: &str, default: bool) -> bool {

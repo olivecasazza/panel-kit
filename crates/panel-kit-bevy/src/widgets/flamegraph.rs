@@ -2,10 +2,10 @@
 //!
 //! One row per preorder span, as the `.pk-flamegraph` CSS lays them out: a
 //! column with a 1px gap at `.68rem`, each frame indented by `depth * 1.25ch`
-//! and ending at its share of the summed root values.
+//! and ending at the extent core's `flame_bands` icicle layout gives it.
 
 use bevy::prelude::*;
-use panel_kit_core::widgets::charts::FlameSpanModel;
+use panel_kit_core::widgets::charts::{FlameSpanModel, flame_bands};
 
 use super::TextStyle;
 use crate::theme::BevyTheme;
@@ -42,15 +42,10 @@ fn mix_srgb(accent: Color, base: Color, amount: f32) -> Color {
     )
 }
 
-/// A frame's share of the summed root values as the web prints it
-/// (`--flame-w:{:.1}%`): clamped to `0..=1`, rounded to one decimal percent.
-fn share_percent(value: f64, total: f64) -> f32 {
-    let share = if total > 0.0 {
-        (value / total).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    ((share * 1000.0).round() / 10.0) as f32
+/// A band's width as the web prints `--flame-w`: rounded to one decimal
+/// percent.
+fn band_percent(width: f64) -> f32 {
+    ((width * 10.0).round() / 10.0) as f32
 }
 
 /// Spawn the flamegraph for preorder `spans`; empty input spawns nothing.
@@ -59,11 +54,7 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, spans: &[Flam
         return;
     }
 
-    let total: f64 = spans
-        .iter()
-        .filter(|span| span.depth == 0)
-        .map(|span| span.value)
-        .sum();
+    let bands = flame_bands(spans, 100.0);
     let label_style = TextStyle::rem(theme, 0.68);
     let value_style = label_style.color(theme.text_muted);
     let ch = label_style.size * crate::fonts::ch_em();
@@ -82,7 +73,7 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, spans: &[Flam
             },
         ))
         .with_children(|chart| {
-            for span in spans {
+            for (span, band) in spans.iter().zip(bands.iter()) {
                 let accent = span
                     .color
                     .map(|(r, g, b)| Color::srgb_u8(r, g, b))
@@ -91,7 +82,7 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, spans: &[Flam
                 // the frame, as `width: share - depth * 1.25ch` does in CSS.
                 chart
                     .spawn(Node {
-                        width: Val::Percent(share_percent(span.value, total)),
+                        width: Val::Percent(band_percent(band.x1 - band.x0)),
                         flex_direction: FlexDirection::Row,
                         ..default()
                     })
@@ -161,7 +152,12 @@ mod tests {
     use super::*;
 
     fn span(label: &str, depth: u16, value: f64) -> FlameSpanModel {
-        FlameSpanModel { label: label.into(), depth, value, color: None }
+        FlameSpanModel {
+            label: label.into(),
+            depth,
+            value,
+            color: None,
+        }
     }
 
     fn app_for(theme: BevyTheme, spans: Vec<FlameSpanModel>) -> App {
@@ -177,7 +173,10 @@ mod tests {
     }
 
     fn children_of(world: &World, entity: Entity) -> Vec<Entity> {
-        world.get::<Children>(entity).map(|c| c.to_vec()).unwrap_or_default()
+        world
+            .get::<Children>(entity)
+            .map(|c| c.to_vec())
+            .unwrap_or_default()
     }
 
     /// `(wrapper, spacer, frame)` per span in order.
@@ -208,9 +207,10 @@ mod tests {
         assert!(lines(app.world_mut()).is_empty());
     }
 
-    /// Share is value over summed roots, rounded to one decimal percent.
+    /// A band's width is its icicle share of the full extent, rounded to one
+    /// decimal percent.
     #[test]
-    fn width_is_root_share_rounded_to_a_tenth() {
+    fn width_is_band_share_rounded_to_a_tenth() {
         let mut app = app_for(
             BevyTheme::default(),
             vec![span("a", 0, 3.0), span("b", 1, 1.0), span("c", 0, 4.0)],
@@ -222,22 +222,33 @@ mod tests {
             .collect();
         assert_eq!(
             widths,
-            [Val::Percent(42.9), Val::Percent(14.3), Val::Percent(57.1)]
+            [Val::Percent(42.9), Val::Percent(42.9), Val::Percent(57.1)]
         );
     }
 
+    /// Zero, negative and non-finite values weigh nothing: zero-width bands.
     #[test]
-    fn zero_total_and_overshare_clamp() {
-        assert_eq!(share_percent(1.0, 0.0), 0.0);
-        assert_eq!(share_percent(5.0, 2.0), 100.0);
-        assert_eq!(share_percent(-1.0, 2.0), 0.0);
+    fn zero_negative_and_nonfinite_weigh_nothing() {
+        let bands = flame_bands(
+            &[
+                span("zero", 0, 0.0),
+                span("negative", 0, -1.0),
+                span("nonfinite", 0, f64::NAN),
+            ],
+            100.0,
+        );
+        assert!(bands.iter().all(|band| band.x0 == 0.0 && band.x1 == 0.0));
+        assert_eq!(band_percent(bands[1].x1 - bands[1].x0), 0.0);
     }
 
     /// Indent, min width, padding, gap and text size follow the theme rem.
     #[test]
     fn geometry_follows_theme_rem() {
         let theme = themed();
-        let mut app = app_for(theme.clone(), vec![span("root", 0, 1.0), span("kid", 2, 1.0)]);
+        let mut app = app_for(
+            theme.clone(),
+            vec![span("root", 0, 1.0), span("kid", 2, 1.0)],
+        );
         let world = app.world_mut();
         let rows = lines(world);
         let size = theme.metrics.rem(0.68);
@@ -250,7 +261,10 @@ mod tests {
         assert_eq!(frame.column_gap, Val::Px(theme.metrics.rem(0.5)));
         assert_eq!(
             frame.padding,
-            UiRect::axes(Val::Px(theme.metrics.rem(0.35)), Val::Px(theme.metrics.rem(0.05)))
+            UiRect::axes(
+                Val::Px(theme.metrics.rem(0.35)),
+                Val::Px(theme.metrics.rem(0.05))
+            )
         );
         assert_eq!(frame.border, UiRect::left(Val::Px(2.0)));
         let clip = children_of(world, rows[1].2)[0];
@@ -267,7 +281,12 @@ mod tests {
             theme.clone(),
             vec![
                 span("plain", 0, 1.0),
-                FlameSpanModel { label: "hot".into(), depth: 0, value: 1.0, color: Some((200, 0, 0)) },
+                FlameSpanModel {
+                    label: "hot".into(),
+                    depth: 0,
+                    value: 1.0,
+                    color: Some((200, 0, 0)),
+                },
             ],
         );
         let world = app.world_mut();
@@ -275,15 +294,25 @@ mod tests {
 
         let accent = world.get::<BorderColor>(rows[0].2).unwrap().0;
         assert_eq!(accent, theme.highlight);
-        let fill = world.get::<BackgroundColor>(rows[0].2).unwrap().0.to_srgba();
+        let fill = world
+            .get::<BackgroundColor>(rows[0].2)
+            .unwrap()
+            .0
+            .to_srgba();
         let (h, b) = (theme.highlight.to_srgba(), theme.background.to_srgba());
         assert!((fill.green - (b.green + (h.green - b.green) * 0.35)).abs() < 1e-6);
-        assert_eq!(world.get::<BorderColor>(rows[1].2).unwrap().0, Color::srgb_u8(200, 0, 0));
+        assert_eq!(
+            world.get::<BorderColor>(rows[1].2).unwrap().0,
+            Color::srgb_u8(200, 0, 0)
+        );
 
         let parts = children_of(world, rows[0].2);
         let label = children_of(world, parts[0])[0];
         assert_eq!(world.get::<TextColor>(label).unwrap().0, theme.text);
-        assert_eq!(world.get::<TextColor>(parts[1]).unwrap().0, theme.text_muted);
+        assert_eq!(
+            world.get::<TextColor>(parts[1]).unwrap().0,
+            theme.text_muted
+        );
     }
 
     /// The value prints as the raw `f64` Display string, like the web.

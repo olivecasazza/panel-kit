@@ -32,8 +32,9 @@ use panel_kit_core::persist::{
     SavePolicy,
 };
 use panel_kit_core::reducer::{
-    reduce, HitTarget, ReduceContext, ResizePolicy, Snapshot, Viewport, WorkspaceEvent,
+    reduce, HitTarget, ReduceContext, Refusal, ResizePolicy, Snapshot, Viewport, WorkspaceEvent,
 };
+use panel_kit_core::widgets::toast::refusal_toast;
 use panel_kit_core::{
     ChromeMetrics, Clamp, CommandStep, FocusContext, Mode, PanelCatalog, PanelKind, PanelWin,
     PointerButton, PointerEventKind, SnapPolicy, TileMetrics, Units,
@@ -45,6 +46,7 @@ use crate::input::{
 };
 use crate::store::LocalStorageLayoutStore;
 use crate::surface::{observe_viewport, surface_profile, viewport_size};
+use crate::widgets::toast::Toasts;
 
 /// Host-chosen workspace policy that is not part of persisted layout state.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -108,6 +110,12 @@ pub struct PanelWorkspace<K: PanelKind> {
     snap: SnapPolicy,
     defaults: fn() -> Vec<PanelWin<K>>,
     default_mode: Mode,
+    /// Host callback for input the reducer refused.
+    pub on_refused: Option<EventHandler<Refusal>>,
+    /// The host's toast queue. Set, every refusal is also pushed there as an
+    /// error toast; with neither this nor `on_refused` set, refusals log to
+    /// the console.
+    pub toasts: Option<Toasts>,
 }
 
 impl<K: PanelKind> Clone for PanelWorkspace<K> {
@@ -123,6 +131,8 @@ impl<K: PanelKind> Clone for PanelWorkspace<K> {
             snap: self.snap,
             defaults: self.defaults,
             default_mode: self.default_mode,
+            on_refused: self.on_refused,
+            toasts: self.toasts,
         }
     }
 }
@@ -180,6 +190,8 @@ pub fn use_panel_workspace<K: PanelKind>(
         snap: options.snap,
         defaults,
         default_mode: options.default_mode,
+        on_refused: None,
+        toasts: None,
     };
     let animating = snapshot
         .read()
@@ -306,7 +318,14 @@ pub fn workspace_event_handler<K: PanelKind>(
 }
 
 /// Reduce root keyboard events after app handlers decline first refusal.
+///
+/// Presses that originate inside a text-editing control never reach the
+/// shell: the workspace has no claim on keys typed into a field, and a
+/// refusal toast would fire on every Enter pressed in one.
 pub fn handle_key<K: PanelKind>(workspace: &PanelWorkspace<K>, event: &KeyboardEvent) {
+    if crate::input::key_originates_in_editor(event) || crate::input::is_editing() {
+        return;
+    }
     let focus = if crate::input::is_editing() {
         FocusContext::TextInput
     } else if let Some(key) = workspace.snapshot.read().focused {
@@ -350,7 +369,11 @@ pub fn handle_pointer_move<K: PanelKind>(
 
 /// Settle root pointer gestures and persist the settled layout.
 pub fn handle_pointer_up<K: PanelKind>(workspace: &PanelWorkspace<K>, event: &DioxusPointerEvent) {
-    settle_pointer(workspace, event, PointerEventKind::Up(PointerButton::Primary));
+    settle_pointer(
+        workspace,
+        event,
+        PointerEventKind::Up(PointerButton::Primary),
+    );
 }
 
 /// Abandon a pointer gesture the browser cancelled: a lifted tile flies home.
@@ -386,31 +409,72 @@ pub fn reduce_workspace_event<K: PanelKind>(
     workspace: &PanelWorkspace<K>,
     event: WorkspaceEvent<K>,
 ) -> bool {
-    let mut snapshot_signal = workspace.snapshot;
-    let mut snapshot = snapshot_signal.write();
-    let context = ReduceContext {
-        surface: surface_profile(snapshot.viewport.width),
-        clamp: &Clamp::WEB,
-        command_step: CommandStep::WEB,
-        tile: &TileMetrics::WEB,
-        snap: workspace.snap,
-    };
-    let reduction = reduce(&mut snapshot, event, context);
-    let changed = reduction.changed;
-    let decision = workspace.save_policy.decide(&reduction);
+    let (changed, refusal) = {
+        let mut snapshot_signal = workspace.snapshot;
+        let mut snapshot = snapshot_signal.write();
+        let context = ReduceContext {
+            surface: surface_profile(snapshot.viewport.width),
+            clamp: &Clamp::WEB,
+            command_step: CommandStep::WEB,
+            tile: &TileMetrics::WEB,
+            snap: workspace.snap,
+        };
+        let reduction = reduce(&mut snapshot, event, context);
+        let changed = reduction.changed;
+        let decision = workspace.save_policy.decide(&reduction);
 
-    if let Err(error) =
-        apply_save_decision(decision, &*workspace.store, &snapshot, &workspace.catalog)
-    {
-        log_layout_error("save layout", workspace.storage_key, &error);
-    }
+        if let Err(error) =
+            apply_save_decision(decision, &*workspace.store, &snapshot, &workspace.catalog)
+        {
+            log_layout_error("save layout", workspace.storage_key, &error);
+        }
+
+        (changed, reduction.refused)
+    };
+
+    // Borrow is dropped above: the viewport observer handles this resize
+    // by reducing into the same workspace, and a held write guard panics
+    // it (AlreadyBorrowed).
     if changed {
         if let Some(window) = web_sys::window() {
             let _ = window.dispatch_event(&web_sys::Event::new("resize").unwrap());
         }
     }
 
+    if let Some(refusal) = refusal {
+        surface_refusal(refusal, workspace.toasts, workspace.on_refused);
+    }
+
     changed
+}
+
+/// Send a refusal where the host asked for it: its toast queue and/or its
+/// callback, else the console.
+fn surface_refusal(
+    refusal: Refusal,
+    toasts: Option<Toasts>,
+    on_refused: Option<EventHandler<Refusal>>,
+) {
+    if toasts.is_none() && on_refused.is_none() {
+        log_refusal(&refusal);
+        return;
+    }
+    if let Some(toasts) = toasts {
+        toasts.push(refusal_toast(&refusal));
+    }
+    if let Some(handler) = on_refused {
+        handler.call(refusal);
+    }
+}
+
+fn log_refusal(refusal: &Refusal) {
+    let message = format!("panel-kit refused input: {}", refusal.message);
+
+    #[cfg(target_arch = "wasm32")]
+    web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(&message));
+
+    #[cfg(not(target_arch = "wasm32"))]
+    eprintln!("{message}");
 }
 
 fn current_viewport() -> Viewport {
@@ -450,4 +514,78 @@ fn log_layout_error(action: &str, storage_key: &str, error: &LayoutError) {
 
     #[cfg(not(target_arch = "wasm32"))]
     eprintln!("{message}");
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use panel_kit_core::reducer::RefusalReason;
+
+    use super::*;
+    use crate::widgets::toast::{use_toasts, Toaster};
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Route {
+        ToastsOnly,
+        HandlerOnly,
+        Both,
+    }
+
+    #[component]
+    fn Probe(route: Route, calls: Rc<Cell<u32>>) -> Element {
+        let toasts = use_toasts();
+        use_hook(|| {
+            let counted = calls.clone();
+            let handler = EventHandler::new(move |_: Refusal| counted.set(counted.get() + 1));
+            let refusal = Refusal {
+                reason: RefusalReason::ControlAbsent,
+                message: "no window drag on a compact surface".to_string(),
+            };
+            match route {
+                Route::ToastsOnly => surface_refusal(refusal, Some(toasts), None),
+                Route::HandlerOnly => surface_refusal(refusal, None, Some(handler)),
+                Route::Both => surface_refusal(refusal, Some(toasts), Some(handler)),
+            }
+        });
+        rsx! { Toaster { toasts } }
+    }
+
+    /// The rendered toaster and how often the host callback ran.
+    fn run(route: Route) -> (String, u32) {
+        let calls = Rc::new(Cell::new(0));
+        let mut dom = VirtualDom::new_with_props(
+            Probe,
+            ProbeProps {
+                route,
+                calls: calls.clone(),
+            },
+        );
+        dom.rebuild_in_place();
+        (dioxus_ssr::render(&dom), calls.get())
+    }
+
+    #[test]
+    fn a_refusal_with_a_toast_queue_becomes_an_error_toast() {
+        let (html, calls) = run(Route::ToastsOnly);
+        assert!(html.contains(r#"role="alert""#), "{html}");
+        assert!(html.contains("Window control unavailable"), "{html}");
+        assert!(html.contains("no window drag on a compact surface"), "{html}");
+        assert!(html.contains("reason: control_absent"), "{html}");
+        assert_eq!(calls, 0);
+    }
+
+    #[test]
+    fn a_refusal_with_only_a_callback_reaches_the_callback_alone() {
+        let (html, calls) = run(Route::HandlerOnly);
+        assert!(!html.contains("data-toast-id"), "{html}");
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn a_refusal_with_both_reaches_both() {
+        let (html, calls) = run(Route::Both);
+        assert!(html.contains("Window control unavailable"), "{html}");
+        assert_eq!(calls, 1);
+    }
 }

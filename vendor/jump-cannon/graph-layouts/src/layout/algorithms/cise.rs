@@ -12,9 +12,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::layout::layout_trait::{
-    LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout,
-};
+use crate::layout::layout_trait::{LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout};
 use crate::types::Graph;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -157,7 +155,10 @@ impl StaticLayout for CiseLayout {
                 let count = members.len().max(1) as f64;
                 for (k, idx) in members.iter().enumerate() {
                     let inner = tau * k as f64 / count;
-                    pos[*idx] = (cx + cluster_radius * inner.cos(), cy + cluster_radius * inner.sin());
+                    pos[*idx] = (
+                        cx + cluster_radius * inner.cos(),
+                        cy + cluster_radius * inner.sin(),
+                    );
                 }
             }
         }
@@ -195,12 +196,19 @@ mod tests {
             g.add_node(Node::new(format!("n{i}")));
         }
         for i in 0..4 {
-            g.add_edge(Edge::new(format!("e{i}"), format!("n{i}"), format!("n{}", (i + 1) % 4)));
+            g.add_edge(Edge::new(
+                format!("e{i}"),
+                format!("n{i}"),
+                format!("n{}", (i + 1) % 4),
+            ));
         }
         let out = CiseLayout::solve(&CiseSettings::default(), &g).unwrap();
         assert_eq!(out.len(), 4 * 3);
         for i in 0..4 {
-            assert!((radius(&out, i) - 100.0).abs() < 1e-3, "node {i} off the unit circle");
+            assert!(
+                (radius(&out, i) - 100.0).abs() < 1e-3,
+                "node {i} off the unit circle"
+            );
         }
     }
 

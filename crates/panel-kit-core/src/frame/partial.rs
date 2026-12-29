@@ -134,13 +134,29 @@ fn project_tiled_panel<K: PanelKey>(
     source_index: usize,
     input: PanelProjectionInput<'_>,
 ) -> (Region, Placement) {
-    let (column, row) = input.tiled_origin.unwrap_or((0, 0));
-    let placement = TilePlacement {
-        source_index,
-        column,
-        row,
-        column_span: panel.tile_w.clamp(1, TILE_W_MAX),
-        row_span: panel.tile_h.clamp(1, TILE_H_MAX),
+    // A caller that already projected the frame hands over the packed
+    // placement; stretches and shelf fills are the packer's, not authored
+    // spans, so reproducing the full projection means carrying them through.
+    let placement = match input.tiled_placement {
+        Some(Placement::Tiled {
+            column,
+            row,
+            column_span,
+            row_span,
+        }) => TilePlacement {
+            source_index,
+            column,
+            row,
+            column_span,
+            row_span,
+        },
+        _ => TilePlacement {
+            source_index,
+            column: 0,
+            row: 0,
+            column_span: panel.tile_w.clamp(1, TILE_W_MAX),
+            row_span: panel.tile_h.clamp(1, TILE_H_MAX),
+        },
     };
 
     if let Some(grid) = input.tile_grid.copied() {
@@ -150,8 +166,8 @@ fn project_tiled_panel<K: PanelKey>(
     (
         input.viewport,
         Placement::Tiled {
-            column,
-            row,
+            column: placement.column,
+            row: placement.row,
             column_span: placement.column_span,
             row_span: placement.row_span,
         },

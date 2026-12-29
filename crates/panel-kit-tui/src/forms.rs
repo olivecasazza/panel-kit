@@ -240,7 +240,11 @@ impl FormHost {
 
     /// A press that landed anywhere else: closes the popup and drops focus.
     pub fn press_outside(&mut self) -> Vec<FormAction> {
-        forms::reduce(&mut self.model, &mut self.state, FormInput::Press(FormHit::Outside))
+        forms::reduce(
+            &mut self.model,
+            &mut self.state,
+            FormInput::Press(FormHit::Outside),
+        )
     }
 
     /// Move focus to the first enabled field, for a host's "enter the form"
@@ -391,7 +395,13 @@ impl Painter<'_> {
         rows: u16,
     ) {
         let tone = self.tone(index, field);
-        self.text(self.area.x, y, key_w, &field.label.to_uppercase(), tone.muted);
+        self.text(
+            self.area.x,
+            y,
+            key_w,
+            &field.label.to_uppercase(),
+            tone.muted,
+        );
         if self.state.is_focused(index) {
             let marker = self.glyphs.focus.to_string();
             self.text(control_x - 1, y, 1, &marker, tone.edge);
@@ -485,7 +495,10 @@ impl Painter<'_> {
         let (caret_line, caret_col) = {
             let before: String = value.chars().take(self.state.caret).collect();
             let line = before.matches('\n').count();
-            let col = before.rsplit('\n').next().map_or(0, |tail| tail.chars().count());
+            let col = before
+                .rsplit('\n')
+                .next()
+                .map_or(0, |tail| tail.chars().count());
             (line, col)
         };
         let first = if focused {
@@ -498,12 +511,20 @@ impl Painter<'_> {
             self.brackets(x, line_y, width, tone);
             let line = lines.get(first + row as usize).copied();
             if value.is_empty() && !focused && row == 0 {
-                self.text(x + 1, line_y, inner, field.control.placeholder(), tone.muted);
+                self.text(
+                    x + 1,
+                    line_y,
+                    inner,
+                    field.control.placeholder(),
+                    tone.muted,
+                );
             } else if let Some(line) = line {
                 self.text(x + 1, line_y, inner, line, tone.text);
             }
             if focused && first + row as usize == caret_line && (caret_col as u16) < inner {
-                let at = line.and_then(|line| line.chars().nth(caret_col)).unwrap_or(' ');
+                let at = line
+                    .and_then(|line| line.chars().nth(caret_col))
+                    .unwrap_or(' ');
                 self.caret(x + 1 + caret_col as u16, line_y, at);
             }
         }
@@ -527,8 +548,26 @@ impl Painter<'_> {
         let minus = x + width + 1;
         self.cell(minus, y, '-', tone.muted);
         self.cell(minus + 2, y, '+', tone.muted);
-        self.zone(minus - 1, y, 2, 1, FormPart::Stepper { field: index, delta: -1 });
-        self.zone(minus + 1, y, 2, 1, FormPart::Stepper { field: index, delta: 1 });
+        self.zone(
+            minus - 1,
+            y,
+            2,
+            1,
+            FormPart::Stepper {
+                field: index,
+                delta: -1,
+            },
+        );
+        self.zone(
+            minus + 1,
+            y,
+            2,
+            1,
+            FormPart::Stepper {
+                field: index,
+                delta: 1,
+            },
+        );
         minus + 3
     }
 
@@ -565,7 +604,13 @@ impl Painter<'_> {
         let value = field.control.display();
         let shown: String = value.chars().take(SLIDER_VALUE_W as usize).collect();
         let pad = SLIDER_VALUE_W - shown.chars().count() as u16;
-        self.text(x + track + 1 + pad, y, SLIDER_VALUE_W - pad, &shown, tone.text);
+        self.text(
+            x + track + 1 + pad,
+            y,
+            SLIDER_VALUE_W - pad,
+            &shown,
+            tone.text,
+        );
         x + track + 1 + SLIDER_VALUE_W
     }
 
@@ -597,14 +642,27 @@ impl Painter<'_> {
         let mut end = x;
         for (option, choice) in field.control.options().iter().enumerate() {
             let row = y + option as i32;
-            let dot = if chosen == Some(option) { self.glyphs.dot } else { ' ' };
+            let dot = if chosen == Some(option) {
+                self.glyphs.dot
+            } else {
+                ' '
+            };
             self.cell(x, row, '(', tone.edge);
             self.cell(x + 1, row, dot, tone.live);
             self.cell(x + 2, row, ')', tone.edge);
             let label_w = width.saturating_sub(4);
             self.text(x + 4, row, label_w, &choice.label, tone.text);
             let used = 4 + (choice.label.chars().count() as u16).min(label_w);
-            self.zone(x, row, used, 1, FormPart::Choice { field: index, option });
+            self.zone(
+                x,
+                row,
+                used,
+                1,
+                FormPart::Choice {
+                    field: index,
+                    option,
+                },
+            );
             if option == 0 {
                 end = x + used;
             }
@@ -623,7 +681,11 @@ impl Painter<'_> {
         tone: Tone,
     ) -> u16 {
         let open = self.state.popup() == Some(index);
-        let edge = if open { tone.live.add_modifier(Modifier::BOLD) } else { tone.edge };
+        let edge = if open {
+            tone.live.add_modifier(Modifier::BOLD)
+        } else {
+            tone.edge
+        };
         self.brackets(x, y, width, Tone { edge, ..tone });
         let inner = width.saturating_sub(4);
         let label = field.control.display();
@@ -664,7 +726,12 @@ impl Painter<'_> {
                 (self.glyphs.edge, fill.fg(self.theme.border))
             };
             self.cell(x, y, left, left_style);
-            self.cell(x + width.saturating_sub(1), y, self.glyphs.edge, fill.fg(self.theme.border));
+            self.cell(
+                x + width.saturating_sub(1),
+                y,
+                self.glyphs.edge,
+                fill.fg(self.theme.border),
+            );
             let text = if chosen == Some(option) {
                 fill.fg(self.theme.highlight)
             } else if highlighted {
@@ -673,7 +740,16 @@ impl Painter<'_> {
                 fill.fg(self.theme.text)
             };
             self.text(x + 1, y, inner, &choice.label, text);
-            self.zone(x, y, width, 1, FormPart::Choice { field: index, option });
+            self.zone(
+                x,
+                y,
+                width,
+                1,
+                FormPart::Choice {
+                    field: index,
+                    option,
+                },
+            );
         }
     }
 

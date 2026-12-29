@@ -232,9 +232,9 @@ async fn load_monaco() -> Result<(), EditorError> {
 pub async fn register_pest_language() -> Result<(), EditorError> {
     load_monaco().await?;
     if let Err(error) = register_languages() {
-        web_sys::console::error_1(
-            &wasm_bindgen::JsValue::from_str(&format!("register languages: {error}")),
-        );
+        web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(&format!(
+            "register languages: {error}"
+        )));
     }
     Ok(())
 }

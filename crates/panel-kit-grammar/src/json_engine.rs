@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, HashSet};
 use serde_json::Value;
 
 use crate::error::GrammarError;
-use crate::site::{Morphism, Site, Object};
 use crate::package::{JsonEdgeMap, JsonNodeMap, JsonSpec, Limits};
+use crate::site::{Morphism, Object, Site};
 
 /// A JSON engine bound to its field map.
 pub struct CompiledJson {
@@ -24,8 +24,8 @@ pub fn compile(spec: &JsonSpec) -> CompiledJson {
 impl CompiledJson {
     /// Parse a JSON document into a site.
     pub fn parse(&self, input: &str, limits: &Limits) -> Result<Site, GrammarError> {
-        let root: Value =
-            serde_json::from_str(input).map_err(|error| GrammarError::JsonShape(error.to_string()))?;
+        let root: Value = serde_json::from_str(input)
+            .map_err(|error| GrammarError::JsonShape(error.to_string()))?;
 
         let nodes_value = array_at(&root, &self.spec.nodes)?;
         if nodes_value.len() > limits.nodes {
@@ -88,7 +88,10 @@ impl CompiledJson {
             }
         }
 
-        Ok(Site { objects: nodes, morphisms: edges })
+        Ok(Site {
+            objects: nodes,
+            morphisms: edges,
+        })
     }
 }
 
@@ -120,9 +123,9 @@ fn map_node(value: &Value, map: &JsonNodeMap) -> Result<Object, GrammarError> {
     let mut tags = Vec::new();
     if let Some(member) = &map.tags {
         if let Some(value) = object.get(member) {
-            let array = value
-                .as_array()
-                .ok_or_else(|| invalid("node", format!("tags member '{member}' is not an array")))?;
+            let array = value.as_array().ok_or_else(|| {
+                invalid("node", format!("tags member '{member}' is not an array"))
+            })?;
             for entry in array {
                 tags.push(string_member(entry, "node", "tag")?);
             }
@@ -157,7 +160,10 @@ fn map_edge(value: &Value, map: &JsonEdgeMap) -> Result<Morphism, GrammarError> 
     let source = required_string(object, &map.source, "edge", "source")?;
     let target = required_string(object, &map.target, "edge", "target")?;
     if source.is_empty() || target.is_empty() {
-        return Err(invalid("edge", "source and target members must be non-empty"));
+        return Err(invalid(
+            "edge",
+            "source and target members must be non-empty",
+        ));
     }
 
     let kind = match &map.kind {
@@ -174,7 +180,11 @@ fn map_edge(value: &Value, map: &JsonEdgeMap) -> Result<Morphism, GrammarError> 
         None => None,
     };
 
-    Ok(Morphism { domain: source, codomain: target, kind })
+    Ok(Morphism {
+        domain: source,
+        codomain: target,
+        kind,
+    })
 }
 
 fn required_string(
@@ -189,7 +199,11 @@ fn required_string(
     string_member(value, record, role)
 }
 
-fn string_member(value: &Value, record: &'static str, role: &'static str) -> Result<String, GrammarError> {
+fn string_member(
+    value: &Value,
+    record: &'static str,
+    role: &'static str,
+) -> Result<String, GrammarError> {
     value
         .as_str()
         .map(str::to_owned)

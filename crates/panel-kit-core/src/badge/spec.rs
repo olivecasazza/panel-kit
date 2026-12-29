@@ -67,15 +67,23 @@ impl BadgeSpec {
         self
     }
 
-    /// Action delivered by a primary body click.
-    pub fn primary_action(&self) -> BadgeAction {
+    /// Action delivered by a primary body click; `None` when the body is a
+    /// label ([`BadgeClickKind::Static`] on a non-link kind).
+    pub fn primary_action(&self) -> Option<BadgeAction> {
         match &self.kind {
-            BadgeKind::Wikilink { target, .. } => BadgeAction::Navigate {
+            BadgeKind::Wikilink { target, .. } => Some(BadgeAction::Navigate {
                 target: target.clone(),
-            },
-            BadgeKind::Url { href, .. } => BadgeAction::OpenUrl { href: href.clone() },
+            }),
+            BadgeKind::Url { href, .. } => Some(BadgeAction::OpenUrl { href: href.clone() }),
             _ => self.field_value_action(self.click_kind),
         }
+    }
+
+    /// Whether any part of the badge acts: the body, `+`, `×` or hover.
+    /// A non-interactive badge is a label and every backend paints it with no
+    /// control and no focus stop.
+    pub fn is_interactive(&self) -> bool {
+        self.primary_action().is_some() || self.with_x || self.with_plus || self.emit_hover
     }
 
     /// Action delivered by the optional `+` affordance.
@@ -102,16 +110,17 @@ impl BadgeSpec {
         })
     }
 
-    fn field_value_action(&self, click_kind: BadgeClickKind) -> BadgeAction {
+    fn field_value_action(&self, click_kind: BadgeClickKind) -> Option<BadgeAction> {
         match click_kind {
-            BadgeClickKind::Toggle => BadgeAction::Toggle {
+            BadgeClickKind::Toggle => Some(BadgeAction::Toggle {
                 field: self.field.clone(),
                 value: self.value.clone(),
-            },
-            BadgeClickKind::Clicked => BadgeAction::Clicked {
+            }),
+            BadgeClickKind::Clicked => Some(BadgeAction::Clicked {
                 field: self.field.clone(),
                 value: self.value.clone(),
-            },
+            }),
+            BadgeClickKind::Static => None,
         }
     }
 }

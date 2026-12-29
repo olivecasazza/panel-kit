@@ -87,9 +87,7 @@ fn paint_label(f: &mut Frame, row: u16, x0: u16, width: u16, bg: Color, fg: Colo
     for (offset, ch) in label.chars().take(max_width as usize).enumerate() {
         let x = x0 + offset as u16;
         if x < frame_area.right() {
-            f.buffer_mut()[(x, row)]
-                .set_char(ch)
-                .set_style(style);
+            f.buffer_mut()[(x, row)].set_char(ch).set_style(style);
         }
     }
 }

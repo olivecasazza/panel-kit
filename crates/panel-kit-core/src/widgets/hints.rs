@@ -138,8 +138,9 @@ pub fn node_title(meta: &NodeHintMeta) -> String {
         return meta.title.clone();
     }
     if !meta.path.is_empty() {
-        if let Some(stem) =
-            std::path::Path::new(&meta.path).file_stem().and_then(|s| s.to_str())
+        if let Some(stem) = std::path::Path::new(&meta.path)
+            .file_stem()
+            .and_then(|s| s.to_str())
         {
             return stem.to_string();
         }
@@ -175,11 +176,26 @@ mod tests {
     #[test]
     fn registry_is_last_wins_per_source() {
         let mut r = HintRegistry::default();
-        r.publish(Hint { source: "a", title: "1".into(), body: None, hotkeys: vec![] });
-        r.publish(Hint { source: "b", title: "2".into(), body: None, hotkeys: vec![] });
+        r.publish(Hint {
+            source: "a",
+            title: "1".into(),
+            body: None,
+            hotkeys: vec![],
+        });
+        r.publish(Hint {
+            source: "b",
+            title: "2".into(),
+            body: None,
+            hotkeys: vec![],
+        });
         assert_eq!(r.shown().unwrap().title, "2");
         // Republishing from `a` replaces its slot and becomes the shown hint.
-        r.publish(Hint { source: "a", title: "3".into(), body: None, hotkeys: vec![] });
+        r.publish(Hint {
+            source: "a",
+            title: "3".into(),
+            body: None,
+            hotkeys: vec![],
+        });
         assert_eq!(r.shown().unwrap().title, "3");
         assert_eq!(r.len(), 2);
         // Clearing the shown source falls back to the previous slot.
@@ -194,7 +210,10 @@ mod tests {
         let hint = node_hint("test", "id-1", Some(&meta()));
         assert_eq!(hint.title, "A note");
         let body = hint.body.unwrap();
-        assert!(body.starts_with("daily · journal · #work #deep #focus +1 · first line"), "{body}");
+        assert!(
+            body.starts_with("daily · journal · #work #deep #focus +1 · first line"),
+            "{body}"
+        );
         assert!(hint.hotkeys.contains(&VIEW_NODE));
     }
 

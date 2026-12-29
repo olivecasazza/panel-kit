@@ -13,9 +13,7 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
 
-use crate::layout::layout_trait::{
-    LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout,
-};
+use crate::layout::layout_trait::{LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout};
 use crate::types::Graph;
 
 /// Solve-quality preset → iteration count (draft 30 / default 50 / proof 100,
@@ -117,7 +115,12 @@ impl StaticLayout for FcoseLayout {
         let edges: Vec<(usize, usize)> = graph
             .edges
             .values()
-            .filter_map(|e| Some((*index.get(e.source.as_str())?, *index.get(e.target.as_str())?)))
+            .filter_map(|e| {
+                Some((
+                    *index.get(e.source.as_str())?,
+                    *index.get(e.target.as_str())?,
+                ))
+            })
             .collect();
 
         let node_repulsion = settings.node_repulsion;
@@ -238,7 +241,11 @@ mod tests {
             g.add_node(Node::new(format!("n{i}")));
         }
         for i in 0..5 {
-            g.add_edge(Edge::new(format!("e{i}"), format!("n{i}"), format!("n{}", i + 1)));
+            g.add_edge(Edge::new(
+                format!("e{i}"),
+                format!("n{i}"),
+                format!("n{}", i + 1),
+            ));
         }
         let out = FcoseLayout::solve(&FcoseSettings::default(), &g).unwrap();
         assert_eq!(out.len(), 6 * 3);

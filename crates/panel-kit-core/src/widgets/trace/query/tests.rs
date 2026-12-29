@@ -7,6 +7,8 @@ use rstest::rstest;
 
 use super::*;
 
+use crate::widgets::trace::EventKind;
+
 // -- fixtures -----------------------------------------------------------------
 
 fn filters(agent: Option<&str>, item: Option<&str>, kind: Option<&str>) -> Filters {
@@ -747,6 +749,78 @@ fn following_clears_query_errors() {
 }
 
 #[test]
+fn auto_fit_widens_the_window_and_keeps_the_follow_query() {
+    // {events: [], selected: K} then {events: [75 events], now}: the window
+    // widens to the narrowest range holding the oldest event and the
+    // selection's item filter survives the fit — the trace matches item:K
+    // with no manual re-apply.
+    let mut s = GraphState::default();
+    s.reduce(follow(Some("K")));
+    let now = 1_700_000_000;
+    let events: Vec<Event> = (0..75)
+        .map(|i| {
+            Event::new(format!("e{i}"), (now - 3 * DAY) * MICROS_PER_SEC, EventKind::Note)
+                .item("K")
+        })
+        .collect();
+    assert!(s.fit_window(&events, now), "the fit widens the 24h default");
+    assert_eq!(s.window, "7d");
+    assert_eq!(s.filters.item.as_deref(), Some("K"));
+    assert!(s.query_errors.is_empty() && s.tones.is_empty());
+}
+
+#[test]
+fn auto_fit_grows_a_relative_window_to_hold_the_oldest_event() {
+    let mut s = GraphState::default();
+    let now = 1_700_000_000;
+    let events = vec![Event::new(
+        "e".to_owned(),
+        (now - 45 * DAY) * MICROS_PER_SEC,
+        EventKind::Note,
+    )];
+    assert!(s.fit_window(&events, now));
+    assert_eq!(s.window, "90d");
+}
+
+#[test]
+fn auto_fit_never_narrows_a_wider_window() {
+    let mut s = GraphState::default();
+    s.reduce(query("range:30d"));
+    let now = 1_700_000_000;
+    let events = vec![Event::new(
+        "e".to_owned(),
+        (now - DAY) * MICROS_PER_SEC,
+        EventKind::Note,
+    )];
+    assert!(!s.fit_window(&events, now), "a wider window stays");
+    assert_eq!(s.window, "30d");
+}
+
+#[test]
+fn auto_fit_leaves_absolute_windows_and_user_filters_alone() {
+    let mut s = GraphState::default();
+    s.reduce(query("item:K range:2026-12-01 agent:worker"));
+    // `now` sits long before the chosen day: the fit must not clobber it.
+    let now = 1_700_000_000;
+    let events = vec![Event::new(
+        "e".to_owned(),
+        (now - DAY) * MICROS_PER_SEC,
+        EventKind::Note,
+    )
+    .item("K")];
+    assert!(!s.fit_window(&events, now));
+    assert_eq!(s.window, "2026-12-01");
+    assert_eq!(s.filters.agent.as_deref(), Some("worker"));
+}
+
+#[test]
+fn auto_fit_without_events_is_a_no_op() {
+    let mut s = GraphState::default();
+    assert!(!s.fit_window(&[], 1_700_000_000));
+    assert_eq!(s.window, "24h");
+}
+
+#[test]
 fn v3_mode_switch_keeps_filters_window_and_tree() {
     let mut s = GraphState::default();
     s.reduce(query("agent:worker range:7d tree:on"));
@@ -1433,4 +1507,97 @@ proptest! {
             prop_assert!(q.errors.is_empty(), "{}", c.value);
         }
     }
+}
+
+// -- persisted state ----------------------------------------------------------------
+
+fn stored(json: &str) -> StoredGraph {
+    serde_json::from_str(json).expect("a stored graph reads from any JSON object")
+}
+
+/// A state the user changed in every way the payload keeps, and in two it does not.
+fn worked_state() -> GraphState {
+    let mut s = GraphState::default();
+    s.reduce(GraphAction::Query("agent:bob range:7d tree:on".into()));
+    s.reduce(GraphAction::ToggleShowAll);
+    s.reduce(GraphAction::ToggleTone(Tone::Red));
+    s.reduce(GraphAction::FollowItem(Some("SDGR-1".into())));
+    s.reduce(GraphAction::SetMode("lanes".into()));
+    s.compact = true;
+    s.lane = Some("bob".into());
+    s.lane_filter = "bo".into();
+    s
+}
+
+#[test]
+fn persisted_state_restores_the_view_through_json() {
+    let worked = worked_state();
+    let json = serde_json::to_string(&worked.persisted()).unwrap();
+
+    let mut fresh = GraphState::default();
+    fresh.restore(&stored(&json));
+
+    assert_eq!(fresh.persisted(), worked.persisted());
+    assert_eq!(fresh.window, "7d");
+    assert_eq!(fresh.filters, filters(Some("bob"), Some("SDGR-1"), None));
+    assert_eq!(fresh.followed, Followed::Item(Some("SDGR-1".into())));
+    assert_eq!(fresh.mode, Mode::Lanes);
+    assert!(fresh.tree && fresh.show_all && fresh.compact);
+    assert_eq!(fresh.tones, BTreeSet::from([Tone::Red]));
+    // What describes the loaded events starts fresh.
+    assert_eq!(fresh.lane, None);
+    assert_eq!(fresh.lane_filter, "");
+}
+
+#[test]
+fn a_restored_follow_keeps_a_hand_edited_query_when_the_host_reasserts_the_selection() {
+    let mut worked = GraphState::default();
+    worked.reduce(GraphAction::FollowItem(Some("SDGR-1".into())));
+    worked.reduce(GraphAction::Query("agent:bob".into()));
+    assert_eq!(worked.filters.item, None);
+
+    let json = serde_json::to_string(&worked.persisted()).unwrap();
+    let mut fresh = GraphState::default();
+    fresh.restore(&stored(&json));
+
+    assert_eq!(
+        fresh.reduce(GraphAction::FollowItem(Some("SDGR-1".into()))),
+        Effect::None
+    );
+    assert_eq!(fresh.filters, filters(Some("bob"), None, None));
+}
+
+#[test]
+fn restore_checks_every_field_on_its_own() {
+    let mut s = GraphState::default();
+    s.restore(&stored(
+        r#"{"window":"fortnight","filters":{"agent":5},"followed":7,"mode":"bogus",
+            "tree":"yes","tones":["red","mauve"],"compact":true,"show_all":null,"extra":1}"#,
+    ));
+
+    let want = GraphState {
+        compact: true,
+        ..GraphState::default()
+    };
+    assert_eq!(s, want);
+}
+
+#[test]
+fn restore_drops_blank_filter_values_and_keeps_a_valid_window() {
+    let mut s = GraphState::default();
+    s.restore(&stored(
+        r#"{"window":"30d","filters":{"agent":"  ","item":"SDGR-2","kind":""}}"#,
+    ));
+
+    assert_eq!(s.window, "30d");
+    assert_eq!(s.filters, filters(None, Some("SDGR-2"), None));
+    assert_eq!(s.line(), "item:SDGR-2 range:30d");
+}
+
+#[test]
+fn an_empty_payload_changes_nothing() {
+    let mut s = worked_state();
+    let before = s.clone();
+    s.restore(&stored("{}"));
+    assert_eq!(s, before);
 }

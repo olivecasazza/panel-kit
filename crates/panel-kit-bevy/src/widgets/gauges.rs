@@ -127,11 +127,18 @@ mod tests {
     }
 
     fn gauge(label: &str, ratio: f64, text: &str) -> GaugeModel {
-        GaugeModel { label: label.into(), ratio, text: text.into() }
+        GaugeModel {
+            label: label.into(),
+            ratio,
+            text: text.into(),
+        }
     }
 
     fn children_of(app: &App, entity: Entity) -> Vec<Entity> {
-        app.world().get::<Children>(entity).map(|c| c.to_vec()).unwrap_or_default()
+        app.world()
+            .get::<Children>(entity)
+            .map(|c| c.to_vec())
+            .unwrap_or_default()
     }
 
     /// Text contents in document order (depth-first through the hierarchy).
@@ -182,7 +189,10 @@ mod tests {
         );
         // Track: background colour and border match theme tokens.
         assert_eq!(
-            app.world().get::<BackgroundColor>(row_children[1]).unwrap().0,
+            app.world()
+                .get::<BackgroundColor>(row_children[1])
+                .unwrap()
+                .0,
             theme.background
         );
         assert_eq!(
@@ -195,7 +205,10 @@ mod tests {
             theme.text_muted
         );
         assert_eq!(
-            app.world().get::<TextFont>(row_children[2]).unwrap().font_size,
+            app.world()
+                .get::<TextFont>(row_children[2])
+                .unwrap()
+                .font_size,
             theme.metrics.rem(0.72)
         );
     }
@@ -234,10 +247,7 @@ mod tests {
         let track_node = app.world().get::<Node>(track).unwrap();
         let theme = BevyTheme::default();
         assert_eq!(track_node.flex_grow, 1.0);
-        assert_eq!(
-            track_node.height,
-            Val::Px(theme.metrics.rem(0.55))
-        );
+        assert_eq!(track_node.height, Val::Px(theme.metrics.rem(0.55)));
         assert_eq!(
             app.world().get::<BackgroundColor>(track).unwrap().0,
             theme.background

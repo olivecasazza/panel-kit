@@ -17,8 +17,8 @@
 mod types;
 
 pub use types::{
-    ChangePhase, HitTarget, PanelPart, ReduceContext, Reduction, ResizePolicy, Snapshot, Viewport,
-    WheelDisposition, WorkspaceEvent,
+    ChangePhase, HitTarget, PanelPart, ReduceContext, Reduction, Refusal, RefusalReason,
+    ResizePolicy, Snapshot, Viewport, WheelDisposition, WorkspaceEvent,
 };
 
 use crate::tile_drag::{occupies_slot, swap_tiles, TileDrag, TileDragPhase};
@@ -34,9 +34,10 @@ use crate::{
 /// [`apply_command`] — a reduced event produces exactly the state those
 /// free functions produce when called directly. A command that changes
 /// anything is
-/// [`ChangePhase::Settled`]; unmapped chords, invalid targets, and
-/// already-satisfied commands are no-ops (`changed: false`), never
-/// panics.
+/// [`ChangePhase::Settled`]; unmapped chords and already-satisfied commands
+/// are no-ops (`changed: false`), never panics. Input targeting chrome the
+/// surface class withholds, unknown panels, and focus-requiring commands with
+/// nothing focused also report [`Reduction::refused`].
 ///
 /// Performs no I/O and invokes no callback; hosts act on the returned
 /// [`Reduction`] (persistence policy, focus moves) themselves.
@@ -100,12 +101,59 @@ fn apply_command_to_snapshot<K: PanelKey>(
     target: Option<K>,
     command: PanelCommand,
 ) -> Reduction<K> {
-    // An authored target absent from the layout is invalid input — a
-    // no-op, never a panic, and never a dangling `focused` write-back.
+    // An authored target absent from the layout is refused input — never a
+    // panic, and never a dangling `focused` write-back.
     if let Some(key) = target {
         if !snapshot.panels.iter().any(|panel| panel.kind == key) {
-            return Reduction::unchanged();
+            return refused(
+                RefusalReason::UnknownPanel,
+                "command targets a panel that is not in the layout",
+            );
         }
+    }
+
+    // A surface without window-management chrome refuses the commands that
+    // control offers. Leaving a window state stays offered by design, so a
+    // maximized panel may still restore on any surface.
+    if !context.surface.window_management() {
+        match command {
+            PanelCommand::Move { .. }
+            | PanelCommand::Resize { .. }
+            | PanelCommand::Minimize
+            | PanelCommand::ToggleMode => {
+                return refused(
+                    RefusalReason::ControlAbsent,
+                    "this surface does not offer window-management commands",
+                );
+            }
+            PanelCommand::Maximize
+                if resolved_panel_state(snapshot, target) != Some(WinState::Maximized) =>
+            {
+                return refused(
+                    RefusalReason::ControlAbsent,
+                    "this surface does not offer maximizing; only an already maximized panel restores",
+                );
+            }
+            _ => {}
+        }
+    }
+
+    if target.is_none()
+        && snapshot.focused.is_none()
+        && matches!(
+            command,
+            PanelCommand::Move { .. }
+                | PanelCommand::Resize { .. }
+                | PanelCommand::Minimize
+                | PanelCommand::Maximize
+                | PanelCommand::Restore
+                | PanelCommand::Raise
+        )
+    {
+        return refused(
+            RefusalReason::NothingFocused,
+            "command acts on the focused panel and nothing is focused",
+        );
     }
 
     let dropped_drag = snapshot.tile_drag.take().is_some();
@@ -120,6 +168,7 @@ fn apply_command_to_snapshot<K: PanelKey>(
         changed: true,
         phase: Some(ChangePhase::Settled),
         focus_request: None,
+        refused: None,
     }
 }
 
@@ -190,6 +239,18 @@ fn reduce_panel_pointer_down<K: PanelKey>(
     let Some(index) = panel_index(&snapshot.panels, key) else {
         return Reduction::unchanged();
     };
+
+    // Presses on chrome this surface withholds are refused input; body
+    // clicks still focus. The maximize light doubles as the always-offered
+    // restore escape hatch for maximized panels.
+    if !context.surface.window_management()
+        && !matches!(part, PanelPart::Surface | PanelPart::MaximizeControl)
+    {
+        return refused(
+            RefusalReason::ControlAbsent,
+            "this surface does not offer that window-management control",
+        );
+    }
 
     match part {
         PanelPart::Header => begin_panel_drag(snapshot, context, index, key, DragKind::Move, event),
@@ -606,7 +667,32 @@ fn changed<K: PanelKey>(phase: ChangePhase, focus_request: Option<K>) -> Reducti
         changed: true,
         phase: Some(phase),
         focus_request,
+        refused: None,
     }
+}
+
+/// Build the [`Reduction`] for refused input: the snapshot is untouched and
+/// the reason is reported for the host to surface.
+fn refused<K: PanelKey>(reason: RefusalReason, message: &str) -> Reduction<K> {
+    Reduction {
+        changed: false,
+        phase: None,
+        focus_request: None,
+        refused: Some(Refusal {
+            reason,
+            message: message.to_string(),
+        }),
+    }
+}
+
+/// Window state of the panel a command resolves to: the authored target, or
+/// the focused panel.
+fn resolved_panel_state<K: PanelKey>(
+    snapshot: &Snapshot<K>,
+    target: Option<K>,
+) -> Option<WinState> {
+    let key = target.or(snapshot.focused)?;
+    panel_by_key(&snapshot.panels, key).map(|panel| panel.state)
 }
 
 /// Locate a panel by stable runtime key.

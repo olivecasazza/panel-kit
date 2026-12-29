@@ -63,29 +63,29 @@ fn badge_actions_match_across_backends() {
 
     assert_eq!(
         spec.primary_action(),
-        BadgeAction::Toggle {
+        Some(BadgeAction::Toggle {
             field: "tag".into(),
             value: "alpha".into()
-        }
+        })
     );
     assert_eq!(
         clicked.primary_action(),
-        BadgeAction::Clicked {
+        Some(BadgeAction::Clicked {
             field: "tag".into(),
             value: "alpha".into()
-        }
+        })
     );
     assert_eq!(
         link.primary_action(),
-        BadgeAction::Navigate {
+        Some(BadgeAction::Navigate {
             target: "PanelCatalog".into()
-        }
+        })
     );
     assert_eq!(
         url.primary_action(),
-        BadgeAction::OpenUrl {
+        Some(BadgeAction::OpenUrl {
             href: "https://github.com/ratatui/ratzilla".into()
-        }
+        })
     );
     assert_eq!(
         spec.plus_action(),
@@ -108,6 +108,52 @@ fn badge_actions_match_across_backends() {
             value: "alpha".into()
         })
     );
+}
+
+#[test]
+fn static_badge_is_a_label_not_a_control() {
+    let label = BadgeSpec {
+        click_kind: BadgeClickKind::Static,
+        ..BadgeSpec::new("state", "draft", BadgeKind::Generic)
+    };
+    assert_eq!(label.primary_action(), None);
+    assert!(!label.is_interactive());
+
+    // Any other affordance keeps it a control.
+    for spec in [
+        BadgeSpec {
+            with_x: true,
+            ..label.clone()
+        },
+        BadgeSpec {
+            with_plus: true,
+            ..label.clone()
+        },
+        BadgeSpec {
+            emit_hover: true,
+            ..label.clone()
+        },
+    ] {
+        assert!(spec.is_interactive(), "{spec:?}");
+    }
+
+    // A link still navigates: Static only silences field/value clicks.
+    let link = BadgeSpec {
+        click_kind: BadgeClickKind::Static,
+        ..BadgeSpec::new(
+            "link",
+            "PanelCatalog",
+            BadgeKind::Wikilink {
+                resolved: true,
+                target: "PanelCatalog".into(),
+            },
+        )
+    };
+    assert!(link.primary_action().is_some());
+    assert!(link.is_interactive());
+
+    // The default stays a toggle control.
+    assert!(BadgeSpec::new("tag", "alpha", BadgeKind::Tag).is_interactive());
 }
 
 #[test]

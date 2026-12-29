@@ -92,9 +92,7 @@ fn cell_wheel(event: &JsValue, canvas: &Element, grid: (f64, f64)) -> Option<Whe
 }
 
 fn number(event: &JsValue, key: &str) -> Option<f64> {
-    Reflect::get(event, &JsValue::from_str(key))
-        .ok()?
-        .as_f64()
+    Reflect::get(event, &JsValue::from_str(key)).ok()?.as_f64()
 }
 
 fn boolean(event: &JsValue, key: &str) -> bool {

@@ -118,7 +118,10 @@ fn a_branch_lane_runs_from_its_first_to_its_last_event_and_is_judged_by_how_the_
     let (lanes, edges) = derive(&events);
     let lane = &lanes[0];
     assert_eq!(lane.id, "imp-1/branch/feat/x");
-    assert_eq!((lane.kind, lane.label.as_str()), (LaneKind::Branch, "feat/x"));
+    assert_eq!(
+        (lane.kind, lane.label.as_str()),
+        (LaneKind::Branch, "feat/x")
+    );
     assert_eq!((lane.from - since()) / SEC, 1);
     assert_eq!(lane.chosen, chosen);
     let mine: Vec<_> = elbows(&edges)
@@ -215,7 +218,11 @@ fn a_collab_lane_that_holds_the_last_event_never_merges() {
 
 #[test]
 fn unattributed_events_name_no_first_agent_and_no_lane() {
-    let events = [at_s(0, EventKind::Note, "  "), note(2, "omp"), note(4, "clara")];
+    let events = [
+        at_s(0, EventKind::Note, "  "),
+        note(2, "omp"),
+        note(4, "clara"),
+    ];
     let (lanes, _) = derive(&events);
     assert_eq!(shape(&lanes), [(LaneKind::Collab, "clara", 4, 4, None)]);
 }
@@ -328,17 +335,29 @@ fn names(lanes: &[Lane]) -> HashSet<&str> {
 #[test]
 fn ten_candidates_keep_eight_and_the_least_recent_collab_lanes_go_first() {
     let mut events = vec![note(0, "first")];
-    events.extend(["b1", "b2", "b3"].iter().enumerate().map(|(i, name)| commit(10 + i as i64, "first", name)));
+    events.extend(
+        ["b1", "b2", "b3"]
+            .iter()
+            .enumerate()
+            .map(|(i, name)| commit(10 + i as i64, "first", name)),
+    );
     events.push(handoff(20, "h1", "first"));
     events.push(handoff(21, "h2", "first"));
-    events.extend(["c1", "c2", "c3", "c4", "c5"].iter().enumerate().map(|(i, name)| note(30 + 2 * i as i64, name)));
+    events.extend(
+        ["c1", "c2", "c3", "c4", "c5"]
+            .iter()
+            .enumerate()
+            .map(|(i, name)| note(30 + 2 * i as i64, name)),
+    );
     let (lanes, edges) = derive(&events);
     assert_eq!(lanes.len(), FORK_CAP);
     assert_eq!(
         names(&lanes),
         HashSet::from(["b1", "b2", "b3", "h1", "h2", "c3", "c4", "c5"])
     );
-    assert!(edges.iter().all(|edge| lanes.iter().any(|lane| lane.id == edge.lane)));
+    assert!(edges
+        .iter()
+        .all(|edge| lanes.iter().any(|lane| lane.id == edge.lane)));
 }
 
 #[test]
@@ -350,7 +369,10 @@ fn past_the_collab_and_handoff_lanes_the_least_recent_branches_go() {
     let kept: Vec<&str> = lanes.iter().map(|lane| lane.label.as_str()).collect();
     assert_eq!(
         kept,
-        ["feat/b03", "feat/b04", "feat/b05", "feat/b06", "feat/b07", "feat/b08", "feat/b09", "feat/b10"]
+        [
+            "feat/b03", "feat/b04", "feat/b05", "feat/b06", "feat/b07", "feat/b08", "feat/b09",
+            "feat/b10"
+        ]
     );
 }
 
@@ -360,8 +382,14 @@ fn a_parent_the_cap_removed_is_the_item_line_again() {
     events.extend((1..=9).map(|n| commit(n, "omp", &format!("feat/b{n}"))));
     let (lanes, _) = derive(&events);
     assert_eq!(lanes.len(), FORK_CAP);
-    let path = lanes.iter().find(|lane| lane.kind == LaneKind::Path).expect("path");
-    assert_eq!(path.parent, None, "feat/b1 and feat/b2 were the least recent branches");
+    let path = lanes
+        .iter()
+        .find(|lane| lane.kind == LaneKind::Path)
+        .expect("path");
+    assert_eq!(
+        path.parent, None,
+        "feat/b1 and feat/b2 were the least recent branches"
+    );
     assert!(!names(&lanes).contains("feat/b1"));
 }
 
@@ -428,7 +456,15 @@ const BRANCHES: [Option<&str>; 14] = [
     Some("refactor/h"),
     Some("refactor/i"),
 ];
-const RUNS: [Option<&str>; 7] = [None, None, Some("r1"), Some("r2"), Some("r3"), Some("r4"), Some("r5")];
+const RUNS: [Option<&str>; 7] = [
+    None,
+    None,
+    Some("r1"),
+    Some("r2"),
+    Some("r3"),
+    Some("r4"),
+    Some("r5"),
+];
 const STATUSES: [Option<&str>; 4] = [None, None, Some("done"), Some("claimed")];
 
 #[derive(Clone, Debug)]
@@ -457,17 +493,19 @@ fn arb_spec() -> impl Strategy<Value = Spec> {
         0u64..3,
         any::<bool>(),
     )
-        .prop_map(|(secs, kind, agent, branch, run, from, status, seq, git)| Spec {
-            secs,
-            kind,
-            agent,
-            branch,
-            run,
-            from,
-            status,
-            seq,
-            git,
-        })
+        .prop_map(
+            |(secs, kind, agent, branch, run, from, status, seq, git)| Spec {
+                secs,
+                kind,
+                agent,
+                branch,
+                run,
+                from,
+                status,
+                seq,
+                git,
+            },
+        )
 }
 
 /// One item's events from `specs`, ids distinct, in generation order.
@@ -476,10 +514,18 @@ fn item_events(specs: &[Spec]) -> Vec<Event> {
         .iter()
         .enumerate()
         .map(|(i, spec)| {
-            let mut event = Event::new(format!("e{i}"), since() + spec.secs * SEC, EventKind::ALL[spec.kind])
-                .item(ITEM)
-                .seq(spec.seq)
-                .source(if spec.git { Source::Git } else { Source::Ledger });
+            let mut event = Event::new(
+                format!("e{i}"),
+                since() + spec.secs * SEC,
+                EventKind::ALL[spec.kind],
+            )
+            .item(ITEM)
+            .seq(spec.seq)
+            .source(if spec.git {
+                Source::Git
+            } else {
+                Source::Ledger
+            });
             event.agent = AGENTS[spec.agent].map(str::to_owned);
             event.branch = BRANCHES[spec.branch].map(str::to_owned);
             event.run_id = RUNS[spec.run].map(str::to_owned);
@@ -599,7 +645,10 @@ fn forks_of<'g>(graph: &'g Graph, id: &str) -> Vec<&'g str> {
 #[test]
 fn with_the_tree_off_no_lane_is_derived() {
     let graph = layout(&branchy());
-    assert!(graph.items.iter().all(|item| item.forks.is_empty() && item.edges.is_empty()));
+    assert!(graph
+        .items
+        .iter()
+        .all(|item| item.forks.is_empty() && item.edges.is_empty()));
     assert_eq!(graph.rows, graph.lanes);
 }
 
@@ -611,7 +660,10 @@ fn with_the_tree_on_items_without_lanes_get_theirs_from_their_events() {
     assert!(forks_of(&graph, "imp-2").is_empty());
     let item = graph.items.iter().find(|item| item.id == "imp-1").unwrap();
     assert_eq!(item.edges.len(), 1);
-    assert!(graph.rows > graph.lanes, "the fork keeps a row under its item");
+    assert!(
+        graph.rows > graph.lanes,
+        "the fork keeps a row under its item"
+    );
 
     let off = Graph::layout(&branchy(), &opts().tree(&tree).derive_forks(false));
     assert!(off.items.iter().all(|item| item.forks.is_empty()));
@@ -647,9 +699,8 @@ fn the_callers_status_decides_whether_the_item_landed() {
 
 #[test]
 fn a_long_derived_caption_reserves_room_at_the_right_edge() {
-    let near_now = |hours: f64, kind: EventKind| {
-        Event::new(uid(), at(hours), kind).agent("omp").item(ITEM)
-    };
+    let near_now =
+        |hours: f64, kind: EventKind| Event::new(uid(), at(hours), kind).agent("omp").item(ITEM);
     let events = [
         near_now(166.0, EventKind::Commit).branch("feat/a-branch-with-a-long-name"),
         near_now(167.0, EventKind::Note),
@@ -659,7 +710,10 @@ fn a_long_derived_caption_reserves_room_at_the_right_edge() {
     let off = x1(opts());
     assert_eq!(x1(opts().tree(&tree).derive_forks(false)), off);
     let on = x1(opts().tree(&tree));
-    assert!(on < off - 20.0, "the axis gives way to the caption: {on} vs {off}");
+    assert!(
+        on < off - 20.0,
+        "the axis gives way to the caption: {on} vs {off}"
+    );
 }
 
 /// Items with branches, handoffs and failed runs, shuffled in time.
@@ -690,7 +744,10 @@ fn a_lazy_graph_derives_the_same_forks_row_heights_and_axis_as_a_built_one() {
     let capped = Graph::layout(&events, &opts().tree(&tree).limit(Some(5)));
 
     assert!(built.items.iter().any(|item| item.forks.len() >= 3));
-    assert_eq!((lazy.rows, lazy.lanes, lazy.height), (built.rows, built.lanes, built.height));
+    assert_eq!(
+        (lazy.rows, lazy.lanes, lazy.height),
+        (built.rows, built.lanes, built.height)
+    );
     assert_eq!((&lazy.ticks, &lazy.gaps), (&built.ticks, &built.gaps));
     assert_eq!((&capped.ticks, &capped.gaps), (&built.ticks, &built.gaps));
     assert_eq!(lazy.row_spans().len(), built.items.len());
@@ -719,7 +776,15 @@ fn the_view_derives_forks_for_a_host_that_holds_no_tree() {
     let now = now() / SEC;
     let on = view::graph(&events, &state, None, now);
     assert_eq!(forks_of(&on, "imp-1"), ["imp-1/branch/feat/x"]);
-    let off = view::graph(&events, &GraphState { tree: false, ..state }, None, now);
+    let off = view::graph(
+        &events,
+        &GraphState {
+            tree: false,
+            ..state
+        },
+        None,
+        now,
+    );
     assert!(off.items.iter().all(|item| item.forks.is_empty()));
 }
 

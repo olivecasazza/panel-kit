@@ -42,10 +42,7 @@ pub struct ConvergenceStatus {
 /// 4. `converged = drift < threshold`.
 /// 5. `stable_steps`: walk backwards from the last element, counting
 ///    consecutive steps where `|stress[i] - stress[i-1]| < threshold`.
-pub fn check_convergence(
-    stress_history: &[f32],
-    threshold: f32,
-) -> ConvergenceStatus {
+pub fn check_convergence(stress_history: &[f32], threshold: f32) -> ConvergenceStatus {
     let n = stress_history.len();
     if n < 20 {
         let stress = stress_history.last().copied().unwrap_or(0.0);
@@ -64,16 +61,9 @@ pub fn check_convergence(
 
     // Split into halves; for odd n the second half gets the extra element.
     let mid = n / 2;
-    let first_half_mean = stress_history[..mid]
-        .iter()
-        .map(|&s| s as f64)
-        .sum::<f64>()
-        / mid as f64;
-    let second_half_mean = stress_history[mid..]
-        .iter()
-        .map(|&s| s as f64)
-        .sum::<f64>()
-        / (n - mid) as f64;
+    let first_half_mean = stress_history[..mid].iter().map(|&s| s as f64).sum::<f64>() / mid as f64;
+    let second_half_mean =
+        stress_history[mid..].iter().map(|&s| s as f64).sum::<f64>() / (n - mid) as f64;
     let drift = (second_half_mean - first_half_mean).abs() as f32;
 
     // Walk backwards counting consecutive steps where step-to-step
@@ -234,29 +224,37 @@ mod tests {
         // well under 0.002 and stable_steps should be large.
         let history = convergent_sequence(200);
         let status = check_convergence(&history, 0.002);
-        assert!(status.converged,
+        assert!(
+            status.converged,
             "convergent sequence should converge: drift={} stable_steps={}",
-            status.drift, status.stable_steps);
+            status.drift, status.stable_steps
+        );
     }
 
     #[test]
     fn oscillating_sequence_does_not_converge() {
         let history = oscillating_sequence(100);
         let status = check_convergence(&history, 0.001);
-        assert!(!status.converged,
+        assert!(
+            !status.converged,
             "oscillating sequence should not converge: drift={} stable_steps={}",
-            status.drift, status.stable_steps);
+            status.drift, status.stable_steps
+        );
         // Step-to-step jumps are 0.02, which is >> 0.001.
-        assert_eq!(status.stable_steps, 0,
-            "oscillating: no consecutive steps should be within threshold");
+        assert_eq!(
+            status.stable_steps, 0,
+            "oscillating: no consecutive steps should be within threshold"
+        );
     }
 
     #[test]
     fn short_sequence_returns_not_converged() {
         let history = convergent_sequence(10);
         let status = check_convergence(&history, 0.001);
-        assert!(!status.converged,
-            "fewer than 20 samples must return not converged");
+        assert!(
+            !status.converged,
+            "fewer than 20 samples must return not converged"
+        );
     }
 
     #[test]
@@ -273,9 +271,12 @@ mod tests {
         let history = convergent_sequence(200);
         let early = check_convergence(&history[..50], 0.01);
         let late = check_convergence(&history, 0.01);
-        assert!(late.drift < early.drift,
+        assert!(
+            late.drift < early.drift,
             "drift should decrease as sequence stabilises: early={} late={}",
-            early.drift, late.drift);
+            early.drift,
+            late.drift
+        );
     }
 
     #[test]
@@ -284,8 +285,10 @@ mod tests {
         let status = check_convergence(&history, 0.001);
         assert!(status.converged, "constant sequence should converge");
         assert!(status.drift < 1e-7, "drift near zero for constant sequence");
-        assert_eq!(status.stable_steps, 99,
-            "all 99 consecutive pairs are stable");
+        assert_eq!(
+            status.stable_steps, 99,
+            "all 99 consecutive pairs are stable"
+        );
     }
 
     #[test]
@@ -298,8 +301,11 @@ mod tests {
         history[99] = 0.05;
         let status = check_convergence(&history, 0.001);
         // Walking backwards: [99]→[98] diff=0, [98]→[97] diff=0, [97]→[96] diff=0.02 > t
-        assert_eq!(status.stable_steps, 2,
-            "expected 2 stable steps, got {}", status.stable_steps);
+        assert_eq!(
+            status.stable_steps, 2,
+            "expected 2 stable steps, got {}",
+            status.stable_steps
+        );
     }
 
     #[test]
@@ -312,8 +318,10 @@ mod tests {
         let status = check_convergence(&history, 0.002);
         // The only "big" step change is at index 50: 0.0301-0.03 = 0.0001 < 0.002.
         // All 99 consecutive pairs are within threshold.
-        assert_eq!(status.stable_steps, 99,
-            "all consecutive pairs should be stable");
+        assert_eq!(
+            status.stable_steps, 99,
+            "all consecutive pairs should be stable"
+        );
     }
 
     // -----------------------------------------------------------------

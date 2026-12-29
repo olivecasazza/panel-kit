@@ -120,13 +120,16 @@ fn App() -> Element {
     // The viewport observer hook captures the workspace it mounted with; a
     // topos switch installs a new one, so the signal is read per event instead.
     let observed = workspace;
-    let _viewport = panel_kit::surface::observe_viewport(EventHandler::new(move |size: Viewport| {
-        let current = observed.read();
-        spec_workspace::workspace_event_handler(&current).call(WorkspaceEvent::ViewportChanged {
-            size,
-            policy: current.resolved.surface.resize_policy,
-        });
-    }));
+    let _viewport =
+        panel_kit::surface::observe_viewport(EventHandler::new(move |size: Viewport| {
+            let current = observed.read();
+            spec_workspace::workspace_event_handler(&current).call(
+                WorkspaceEvent::ViewportChanged {
+                    size,
+                    policy: current.resolved.surface.resize_policy,
+                },
+            );
+        }));
 
     // One transaction per axis: a topos swap exchanges the WorkspaceSpec and
     // the stalks together, a grammar switch only re-parses the source.

@@ -50,12 +50,14 @@ pub(super) fn draw_item(
 }
 
 fn summary_rows(scale: BoxScale, summary: FiveNum) -> SummaryRows {
+    let (min, q1, median, q3, max) = scale.fractions(&summary);
+
     SummaryRows {
-        min: scale.row_of(summary.min),
-        q1: scale.row_of(summary.q1),
-        median: scale.row_of(summary.median),
-        q3: scale.row_of(summary.q3),
-        max: scale.row_of(summary.max),
+        min: scale.row_of(min),
+        q1: scale.row_of(q1),
+        median: scale.row_of(median),
+        q3: scale.row_of(q3),
+        max: scale.row_of(max),
     }
 }
 
@@ -77,9 +79,7 @@ fn draw_whisker(
         let x = center_x
             .min(area.right().saturating_sub(1))
             .min(frame_area.right().saturating_sub(1));
-        f.buffer_mut()[(x, y)]
-            .set_char('│')
-            .set_style(dim);
+        f.buffer_mut()[(x, y)].set_char('│').set_style(dim);
     }
 }
 
@@ -170,7 +170,11 @@ fn draw_label(
     let frame_area = f.area();
     for (offset, ch) in label.chars().take(geometry.slot_w as usize).enumerate() {
         let x = label_x + offset as u16;
-        if x < area.right() && x < frame_area.right() && plot_bottom < area.bottom() && plot_bottom < frame_area.bottom() {
+        if x < area.right()
+            && x < frame_area.right()
+            && plot_bottom < area.bottom()
+            && plot_bottom < frame_area.bottom()
+        {
             f.buffer_mut()[(x, plot_bottom)]
                 .set_char(ch)
                 .set_style(Style::default().fg(t.text_muted));

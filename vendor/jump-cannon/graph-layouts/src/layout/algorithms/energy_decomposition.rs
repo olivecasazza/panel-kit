@@ -366,8 +366,16 @@ mod tests {
                 "node {} should have zero attractive",
                 ni(i)
             );
-            assert!(e.repulsive > 0.0, "node {} should have repulsive > 0", ni(i));
-            assert!(e.gravity.abs() < 1e-10, "node {} gravity should be zero", ni(i));
+            assert!(
+                e.repulsive > 0.0,
+                "node {} should have repulsive > 0",
+                ni(i)
+            );
+            assert!(
+                e.gravity.abs() < 1e-10,
+                "node {} gravity should be zero",
+                ni(i)
+            );
             assert_eq!(e.edge_count, 0);
             assert_eq!(e.energy_per_edge, 0.0);
         }
@@ -382,9 +390,15 @@ mod tests {
         // Equilateral triangle side length 1, so d_ij = 1 everywhere.
         let sqrt3 = 3.0f32.sqrt();
         let positions = vec![
-            0.0, 0.0, 0.0,            // node 0
-            1.0, 0.0, 0.0,            // node 1
-            0.5, sqrt3 / 2.0, 0.0,    // node 2
+            0.0,
+            0.0,
+            0.0, // node 0
+            1.0,
+            0.0,
+            0.0, // node 1
+            0.5,
+            sqrt3 / 2.0,
+            0.0, // node 2
         ];
         let edges = vec![(0, 1), (1, 2), (0, 2)];
         let strengths = vec![1.0, 1.0, 1.0];
@@ -395,14 +409,23 @@ mod tests {
         // Since d_ij = 1 everywhere and spring_len = 1, delta = 0,
         // attractive energy is zero. Total = 0 per node.
         for e in &energies {
-            assert!((e.total - 0.0).abs() < 1e-5, "equilateral at rest → stress 0");
+            assert!(
+                (e.total - 0.0).abs() < 1e-5,
+                "equilateral at rest → stress 0"
+            );
         }
 
         // Now displace one node so d != spring_len → non-zero stress.
         let positions2 = vec![
-            0.0, 0.0, 0.0,
-            2.0, 0.0, 0.0, // node 1 moved farther
-            0.5, sqrt3 / 2.0, 0.0,
+            0.0,
+            0.0,
+            0.0,
+            2.0,
+            0.0,
+            0.0, // node 1 moved farther
+            0.5,
+            sqrt3 / 2.0,
+            0.0,
         ];
         let energies2 = compute_per_node_energy(&positions2, &edges, &strengths, &params, None);
         let per_node_sum: f64 = energies2.iter().map(|e| e.total as f64).sum();
@@ -508,7 +531,11 @@ mod tests {
             assert!(
                 diff < tolerance,
                 "corner {} energy {} != corner 0 energy {} (diff={}, tolerance={})",
-                c, energies[c].total, ref_total, diff, tolerance
+                c,
+                energies[c].total,
+                ref_total,
+                diff,
+                tolerance
             );
         }
 

@@ -90,6 +90,20 @@ pub struct Candidate {
     pub label: String,
 }
 
+/// One group of a mode's key reference, ready for a help panel.
+///
+/// [`Keymap::key_reference`] is the single source for help surfaces: groups
+/// appear in first-authored order, the ungrouped rules form the last group,
+/// and rows keep authoring order within a group. Hosts render this instead of
+/// hand-rolling their own listing so a popup and the help panel cannot drift.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyReferenceGroup<'a> {
+    /// Group name; `None` is the ungrouped tail.
+    pub group: Option<&'a str>,
+    /// Rules in the group: display sequence and label.
+    pub rows: Vec<(&'a str, &'a str)>,
+}
+
 /// Who owns the keyboard right now, for a mode line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Posture<K> {
@@ -413,13 +427,38 @@ impl<I: IntentVocabulary> Keymap<I> {
         })
     }
 
+    /// Grouped key reference for `mode`: the one listing a help panel renders.
+    ///
+    /// Rules are stored highest-precedence first, so this walks them in
+    /// reverse to return authoring order; hosts must not re-order it.
+    pub fn key_reference(&self, mode: usize) -> Vec<KeyReferenceGroup<'_>> {
+        let mut groups: Vec<KeyReferenceGroup<'_>> = Vec::new();
+        for rule in self.rules[mode].iter().rev() {
+            let group = rule.group.as_deref();
+            let row = (rule.display.as_str(), rule.label.as_str());
+            match groups.iter_mut().find(|g| g.group == group) {
+                Some(existing) => existing.rows.push(row),
+                None => groups.push(KeyReferenceGroup {
+                    group,
+                    rows: vec![row],
+                }),
+            }
+        }
+        // Stable: named groups keep first-authored order, the tail goes last.
+        groups.sort_by_key(|g| g.group.is_none());
+        groups
+    }
+
     /// Rules in `mode` whose sequence starts with `pending`, as candidates.
     pub fn candidates(&self, state: &KeymapState) -> Vec<Candidate> {
         self.rules[state.mode]
             .iter()
             .filter(|r| {
                 r.tokens.len() > state.pending.len()
-                    && r.tokens.iter().zip(&state.pending).all(|(t, c)| t.matches(*c))
+                    && r.tokens
+                        .iter()
+                        .zip(&state.pending)
+                        .all(|(t, c)| t.matches(*c))
             })
             .map(|r| Candidate {
                 keys: r.display.clone(),
@@ -467,7 +506,11 @@ impl<I: IntentVocabulary> Keymap<I> {
                         .iter()
                         .any(|r| r.tokens[0].matches(chord));
                     if !starts_rule && (state.count.is_some() || digit != 0) {
-                        let count = state.count.unwrap_or(0).saturating_mul(10).saturating_add(digit);
+                        let count = state
+                            .count
+                            .unwrap_or(0)
+                            .saturating_mul(10)
+                            .saturating_add(digit);
                         state.count = Some(count);
                         return Resolved::Pending {
                             candidates: Vec::new(),
@@ -483,8 +526,7 @@ impl<I: IntentVocabulary> Keymap<I> {
             .iter()
             .filter(|r| {
                 r.tokens.len() >= depth
-                    && r
-                        .tokens
+                    && r.tokens
                         .iter()
                         .zip(&state.pending)
                         .all(|(t, c)| t.matches(*c))
@@ -624,12 +666,24 @@ pub fn chord_display(chord: KeyChord) -> String {
         Key::PageDown => "pgdn".into(),
     };
     let mut mods = String::new();
-    if chord.ctrl { mods.push_str("c-"); }
-    if chord.alt { mods.push_str("a-"); }
-    if chord.meta { mods.push_str("m-"); }
-    if chord.shift && !matches!(chord.key, Key::Char(_)) { mods.push_str("s-"); }
+    if chord.ctrl {
+        mods.push_str("c-");
+    }
+    if chord.alt {
+        mods.push_str("a-");
+    }
+    if chord.meta {
+        mods.push_str("m-");
+    }
+    if chord.shift && !matches!(chord.key, Key::Char(_)) {
+        mods.push_str("s-");
+    }
     let named = !matches!(chord.key, Key::Char(c) if c != ' ');
-    if mods.is_empty() && !named { name } else { format!("<{mods}{name}>") }
+    if mods.is_empty() && !named {
+        name
+    } else {
+        format!("<{mods}{name}>")
+    }
 }
 
 fn chord_is_bare(chord: KeyChord) -> bool {

@@ -12,26 +12,28 @@
 #[path = "../examples/support/canary_content.rs"]
 mod fixtures;
 
-use dioxus::prelude::*;
+use crate::widgets::inline::{
+    inline_content, paint_badges, paint_boxplot, paint_custom, paint_external, paint_flamegraph,
+    paint_gauges, paint_meter, paint_series, paint_spinner, paint_status, paint_text,
+};
 use crate::PanelHeaderButton;
-use panel_kit_core::badge::{BadgeAction, BadgeClickKind, BadgeKind, BadgeSpec};
+use dioxus::prelude::*;
+use panel_kit_core::badge::{BadgeClickKind, BadgeKind, BadgeSpec};
 use panel_kit_core::frame::{FrameStatus, PanelProjection, Placement, ProjectedFrame};
 use panel_kit_core::reducer::{HitTarget, PanelPart, Snapshot, WorkspaceEvent};
-use panel_kit_core::{PointerButton, PointerEventKind};
 use panel_kit_core::spec::{PanelSpec, ResolvedWorkspace};
-use panel_kit_core::widgets::charts::{
-    five_num, BoxItemModel, BoxItemView, FlameSpanModel, GaugeModel, SeriesModel, SeriesView,
-};
+use panel_kit_core::widgets::charts::{BoxItemModel, FlameSpanModel, GaugeModel, SeriesModel};
 use panel_kit_core::widgets::data_table::ColumnKind;
-use panel_kit_core::widgets::forms::{FormModel, FormState};
-use panel_kit_core::widgets::graph::{GraphLayout, GraphModel, GraphView};
+use panel_kit_core::widgets::forms::FormState;
+use panel_kit_core::widgets::graph::GraphModel;
 use panel_kit_core::widgets::meter::MeterModel;
 use panel_kit_core::widgets::status::{StatusModel, StatusState};
 use panel_kit_core::widgets::table::{
     ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TableView, TextAlign,
 };
-use panel_kit_core::widgets::{ContentSpec, ContentView, DataSource, ScrollPolicy};
+use panel_kit_core::widgets::{ContentSpec, DataSource};
 use panel_kit_core::SpecPanelId;
+use panel_kit_core::{PointerButton, PointerEventKind};
 
 /// Host-supplied content for one provider-backed (`DataSource::Binding`) id.
 ///
@@ -96,7 +98,15 @@ pub fn workspace_contents_kept(
         frame,
         crate::keepalive::spec_keep_mounted(resolved, &resolved.catalog),
         |panel, _meta, _hidden| {
-            panel_section(panel, resolved, emit, header_clicks, binding, show_header, show_lights)
+            panel_section(
+                panel,
+                resolved,
+                emit,
+                header_clicks,
+                binding,
+                show_header,
+                show_lights,
+            )
         },
     )
 }
@@ -176,8 +186,15 @@ fn panel_pointer_event(
 ) -> WorkspaceEvent<SpecPanelId> {
     let coords = event.client_coordinates();
     WorkspaceEvent::Pointer {
-        target: HitTarget::Panel { key, part: PanelPart::Surface },
-        event: panel_kit_core::PointerEvent { kind, x: coords.x, y: coords.y },
+        target: HitTarget::Panel {
+            key,
+            part: PanelPart::Surface,
+        },
+        event: panel_kit_core::PointerEvent {
+            kind,
+            x: coords.x,
+            y: coords.y,
+        },
     }
 }
 
@@ -255,61 +272,13 @@ fn render_content(
 ) -> Element {
     let content = &spec.content;
     match content {
-        ContentSpec::Custom { binding: id } => {
-            render_custom(id, spec, maximized, header_clicks)
-                .unwrap_or_else(|| binding(id, content))
-        }
-        ContentSpec::Editor { binding: id, .. } => binding(id, content),
-        ContentSpec::Text { source, scroll } => match source {
-            DataSource::Inline { value } => paint_text(&value.text, *scroll),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::Badges { source } => match source {
-            DataSource::Inline { value } => paint_badges(value),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::Table { source } => match source {
-            DataSource::Inline { value } => paint_table(&spec.id, value),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::TimeSeries { source, unit } => match source {
-            DataSource::Inline { value } => paint_series(value, unit),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::Gauges { source } => match source {
-            DataSource::Inline { value } => paint_gauges(value),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::Flamegraph { source } => match source {
-            DataSource::Inline { value } => paint_flamegraph(value),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::Boxplot { source } => match source {
-            DataSource::Inline { value } => paint_boxplot(value),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::Meter { source } => match source {
-            DataSource::Inline { value } => paint_meter(value),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::Status { source } => match source {
-            DataSource::Inline { value } => paint_status(value),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::Spinner { label } => match label {
-            DataSource::Inline { value } => paint_spinner(value),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::External { component, source, layout } => match source {
-            DataSource::Inline { value } => paint_external(component, "", layout, value),
-            DataSource::Binding { id } => binding(id, content),
-        },
-        ContentSpec::Form { source } => match source {
-            DataSource::Inline { value } => rsx! {
-                InlineForm { id: format!("pk-form-{}", spec.id), seed: value.clone() }
-            },
-            DataSource::Binding { id } => binding(id, content),
-        },
+        ContentSpec::Custom { binding: id } => render_custom(id, spec, maximized, header_clicks)
+            .unwrap_or_else(|| binding(id, content)),
+        ContentSpec::Table {
+            source: DataSource::Inline { value },
+        } => paint_table(&spec.id, value),
+        _ => inline_content(&spec.id, content)
+            .unwrap_or_else(|| binding(content.binding().unwrap_or_default(), content)),
     }
 }
 
@@ -335,9 +304,9 @@ pub fn canary_content(id: &str, content: &ContentSpec) -> Element {
             multiline,
             placeholder,
         } => editor_placeholder(binding, *multiline, placeholder),
-        ContentSpec::External { component, layout, .. } => {
-            paint_external(component, id, layout, &GraphModel::default())
-        }
+        ContentSpec::External {
+            component, layout, ..
+        } => paint_external(component, id, layout, &GraphModel::default()),
         ContentSpec::Form { .. } if id == "canary.inputs" => rsx! { CanaryInputs {} },
         ContentSpec::Form { .. } => paint_custom(id),
     }
@@ -388,19 +357,6 @@ fn CanaryInputs() -> Element {
     rsx! { crate::widgets::Form { model, state, id: "canary-inputs" } }
 }
 
-/// A spec-authored inline form. The panel owns the values from mount on;
-/// `seed` is only their starting point.
-#[component]
-fn InlineForm(id: String, seed: FormModel) -> Element {
-    let model = use_signal(|| seed);
-    let state = use_signal(FormState::default);
-    rsx! { crate::widgets::Form { model, state, id } }
-}
-
-fn paint_text(text: &str, scroll: ScrollPolicy) -> Element {
-    crate::widgets::content_view(ContentView::Text { text, scroll }, 0, noop_badge_action())
-}
-
 /// The editor body for a host that does not bind editors: the authored
 /// prompt in a plain textarea, so an editor panel is never a blank body.
 pub fn editor_placeholder(binding: &str, multiline: bool, placeholder: &str) -> Element {
@@ -414,34 +370,6 @@ pub fn editor_placeholder(binding: &str, multiline: bool, placeholder: &str) -> 
     }
 }
 
-fn paint_custom(binding: &str) -> Element {
-    crate::widgets::content_view(ContentView::Custom { binding }, 0, noop_badge_action())
-}
-
-/// Paint the seam a host overlays for an external body: the same
-/// `data-binding` hook `Custom` uses, named by its declared component.
-fn paint_external(
-    component: &str,
-    binding: &str,
-    layout: &GraphLayout,
-    graph: &GraphModel,
-) -> Element {
-    crate::widgets::content_view(
-        ContentView::External {
-            component,
-            binding,
-            layout,
-            graph: GraphView { nodes: &graph.nodes, edges: &graph.edges },
-        },
-        0,
-        noop_badge_action(),
-    )
-}
-
-fn paint_badges(specs: &[BadgeSpec]) -> Element {
-    crate::widgets::content_view(ContentView::Badges(specs), 0, noop_badge_action())
-}
-
 /// A table painted under `owner`: the panel or binding id it belongs to.
 /// Windowed: the canary's Nodes table is long enough to mount a window.
 fn paint_table(owner: &str, table: &TableModel) -> Element {
@@ -453,66 +381,6 @@ fn paint_table(owner: &str, table: &TableModel) -> Element {
         },
         fixtures::NODES_CURSOR,
     )
-}
-
-fn paint_series(series: &[SeriesModel], unit: &str) -> Element {
-    let views: Vec<SeriesView<'_>> = series
-        .iter()
-        .map(|model| SeriesView {
-            name: &model.name,
-            points: &model.points,
-        })
-        .collect();
-    crate::widgets::content_view(
-        ContentView::TimeSeries {
-            series: &views,
-            unit,
-        },
-        0,
-        noop_badge_action(),
-    )
-}
-
-fn paint_gauges(gauges: &[GaugeModel]) -> Element {
-    crate::widgets::content_view(ContentView::Gauges(gauges), 0, noop_badge_action())
-}
-
-fn paint_flamegraph(spans: &[FlameSpanModel]) -> Element {
-    crate::widgets::content_view(ContentView::Flamegraph(spans), 0, noop_badge_action())
-}
-
-fn paint_boxplot(items: &[BoxItemModel]) -> Element {
-    let views = box_item_views(items);
-    crate::widgets::content_view(ContentView::Boxplot(&views), 0, noop_badge_action())
-}
-
-fn paint_meter(meter: &MeterModel) -> Element {
-    crate::widgets::content_view(ContentView::Meter(meter), 0, noop_badge_action())
-}
-
-fn paint_status(status: &StatusModel) -> Element {
-    crate::widgets::content_view(ContentView::Status(status), 0, noop_badge_action())
-}
-
-fn paint_spinner(label: &str) -> Element {
-    crate::widgets::content_view(ContentView::Spinner { label }, 0, noop_badge_action())
-}
-
-fn box_item_views(items: &[BoxItemModel]) -> Vec<BoxItemView<'_>> {
-    items
-        .iter()
-        .filter_map(|item| {
-            five_num(&item.samples).map(|summary| BoxItemView {
-                label: &item.label,
-                summary,
-                color: item.color,
-            })
-        })
-        .collect()
-}
-
-fn noop_badge_action() -> EventHandler<BadgeAction> {
-    EventHandler::new(|_: BadgeAction| {})
 }
 
 fn bound_text(id: &str) -> String {
@@ -648,7 +516,7 @@ fn bound_flamegraph(id: &str) -> Vec<FlameSpanModel> {
         FlameSpanModel {
             label: "root".into(),
             depth: 0,
-            value: 100.0,
+            value: 55.0,
             color: Some((94, 243, 140)),
         },
         FlameSpanModel {

@@ -6,7 +6,7 @@
 //! (`dt-*` there, `pk-dt-*` here), so its stylesheet and its tests port
 //! unchanged in meaning.
 
-mod dom;
+pub(crate) mod dom;
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -17,11 +17,11 @@ use panel_kit_core::badge::{
     BadgeAction, BadgeClickKind, BadgeKind, BadgeSpec, BadgeTone, BadgeVariant,
 };
 use panel_kit_core::widgets::data_table::{
-    empty_sentence, export_view, ribbon_label, segment_label, tag_letter, tag_slot, tally,
-    BuildOptions, ColumnFilter, ColumnKind, Entry, ExportFormat, FilterKind, MoveTarget, OrderKey,
-    Ordered, QueryMode, RibbonMode, ScrollMap, SelectMode, Selectable, SortDir, TableEvent,
-    TableKey, TableQuery, TableState, TagMode, View, ViewMode, DEFAULT_PAGE, NARROW_WIDTH,
-    OVERSCAN,
+    empty_sentence, export_view, ribbon_label, segment_label, table_min_width_css, tag_letter,
+    tag_slot, tally, BuildOptions, ColumnFilter, ColumnKind, Entry, ExportFormat, FilterKind,
+    MoveTarget, OrderKey, Ordered, QueryMode, RibbonMode, ScrollMap, SelectMode, Selectable,
+    SortDir, TableEvent, TableKey, TableQuery, TableState, TagMode, View, ViewMode, DEFAULT_PAGE,
+    NARROW_WIDTH, OVERSCAN,
 };
 
 use crate::badge::Badge;
@@ -284,6 +284,18 @@ pub fn DataTable(
     let visible_at: Vec<usize> = visible.iter().filter_map(|c| index_of(&c.id)).collect();
     let selectable = current.selectable;
     let multi = selectable == Selectable::Multi;
+    // The grid's floor: below it the table scrolls sideways rather than
+    // squeezing a flexible column under its own header.
+    let grid_min_width = {
+        let mut leading: Vec<&str> = Vec::new();
+        if tagged {
+            leading.push("var(--dt-tag-gutter)");
+        }
+        if multi {
+            leading.push("var(--dt-select)");
+        }
+        table_min_width_css(&visible, &current.widths, &leading)
+    };
     // A host's list becomes a set once per change, not once per render.
     let host_selection: HostSelection = use_hook(|| Rc::new(RefCell::new(None)));
     let hosted = selected.is_some();
@@ -387,8 +399,20 @@ pub fn DataTable(
         let (columns, data, view) = (columns.clone(), data.clone(), view.clone());
         let (current, selection) = (current.clone(), selection.clone());
         move |selected_only: bool, as_csv: bool| {
-            let format = if as_csv { ExportFormat::Csv } else { ExportFormat::Tsv };
-            export_view(&columns, &data, &view, &current, &selection, selected_only, format)
+            let format = if as_csv {
+                ExportFormat::Csv
+            } else {
+                ExportFormat::Tsv
+            };
+            export_view(
+                &columns,
+                &data,
+                &view,
+                &current,
+                &selection,
+                selected_only,
+                format,
+            )
         }
     };
     let copy = {
@@ -906,6 +930,7 @@ pub fn DataTable(
                 table {
                     id: "{id}-grid",
                     class: "pk-dt-grid",
+                    style: "min-width: {grid_min_width}",
                     role: "grid",
                     aria_label: label.clone(),
                     aria_rowcount: "{header_rows + view.entries.len()}",
@@ -923,7 +948,7 @@ pub fn DataTable(
                                 let width = match (resizing.read().as_ref(), current.widths.get(&column.id)) {
                                     (Some((key, _, _, live)), _) if *key == column.id => Some(format!("width: {}px", live.round())),
                                     (_, Some(px)) => Some(format!("width: {px}px")),
-                                    (_, None) => column.width.as_ref().map(|w| format!("width: {w}")),
+                                    (_, None) => column.declared_width_css().map(|w| format!("width: {w}")),
                                 };
                                 rsx! { col { key: "{column.id}", style: width } }
                             }

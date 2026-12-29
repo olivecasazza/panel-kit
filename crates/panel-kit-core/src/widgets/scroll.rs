@@ -66,13 +66,7 @@ impl ContentScroll {
     ///
     /// Returns whether clamping moved either offset, which happens when a
     /// panel shrank since the previous frame.
-    pub fn set_extent(
-        &mut self,
-        content_w: u16,
-        content_h: u16,
-        view_w: u16,
-        view_h: u16,
-    ) -> bool {
+    pub fn set_extent(&mut self, content_w: u16, content_h: u16, view_w: u16, view_h: u16) -> bool {
         self.max_x = max_offset(content_w as usize, view_w) as u16;
         self.max_y = max_offset(content_h as usize, view_h) as u16;
         let clamped_x = self.offset_x.min(self.max_x);

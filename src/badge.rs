@@ -90,8 +90,8 @@ fn push_accent(style: &mut String, color: &str, tint_owns_fill: bool) {
     }
 }
 
-/// Action delivered by a primary body click.
-pub(crate) fn body_action(spec: &BadgeSpec) -> BadgeAction {
+/// Action delivered by a primary body click; `None` for a label body.
+pub(crate) fn body_action(spec: &BadgeSpec) -> Option<BadgeAction> {
     spec.primary_action()
 }
 
@@ -110,21 +110,29 @@ pub(crate) fn hover_action(spec: &BadgeSpec) -> Option<BadgeAction> {
     spec.hover_action()
 }
 
-/// Paint the badge body button with an already-selected primary action.
-fn badge_body_button(
+/// Paint the badge body: a button when it acts, a plain label when it does
+/// not ([`BadgeClickKind::Static`]), so a read-only badge is no focus stop.
+fn badge_body(
     aria_label: String,
     label: String,
-    action: BadgeAction,
+    action: Option<BadgeAction>,
     on_action: EventHandler<BadgeAction>,
 ) -> Element {
-    rsx! {
-        button {
-            class: "badge-main",
-            r#type: "button",
-            aria_label,
-            onclick: move |_| on_action.call(action.clone()),
-            span { class: "badge-label", "{label}" }
-        }
+    match action {
+        Some(action) => rsx! {
+            button {
+                class: "badge-main",
+                r#type: "button",
+                aria_label,
+                onclick: move |_| on_action.call(action.clone()),
+                span { class: "badge-label", "{label}" }
+            }
+        },
+        None => rsx! {
+            span { class: "badge-main",
+                span { class: "badge-label", "{label}" }
+            }
+        },
     }
 }
 
@@ -185,18 +193,20 @@ pub(crate) fn paint_badge(
     });
     let hover = hover_action(spec);
 
+    // A group only when there are controls inside it to group.
+    let role = spec.is_interactive().then_some("group");
     rsx! {
         span {
             class: "{class}",
             style: "{style}",
-            role: "group",
+            role,
             title: "{spec.value}",
             onpointerenter: move |_| {
                 if let Some(action) = hover.as_ref() {
                     on_action.call(action.clone());
                 }
             },
-            {badge_body_button(access, label, body, on_action)}
+            {badge_body(access, label, body, on_action)}
             {optional_badge_affordance(plus, "badge-btn badge-plus", "+", on_action)}
             {optional_badge_affordance(x, "badge-btn badge-x", "\u{00D7}", on_action)}
         }
@@ -321,5 +331,30 @@ mod tests {
         assert_eq!(plus_action(&tag), tag.plus_action());
         assert_eq!(x_action(&tag), tag.x_action());
         assert_eq!(hover_action(&tag), tag.hover_action());
+    }
+
+    #[component]
+    fn StaticProbe(with_x: bool) -> Element {
+        let spec = BadgeSpec {
+            click_kind: BadgeClickKind::Static,
+            with_x,
+            ..BadgeSpec::new("state", "draft", BadgeKind::Generic)
+        };
+        rsx! { Badge { spec, on_action: move |_| {} } }
+    }
+
+    /// A read-only badge is a label: no button to tab to, and no group role
+    /// with nothing in it. A Static badge with a `×` is still a control.
+    #[test]
+    fn static_badge_paints_no_control() {
+        let html = dioxus_ssr::render_element(rsx! { StaticProbe { with_x: false } });
+        assert!(!html.contains("<button"), "{html}");
+        assert!(!html.contains("role="), "{html}");
+        assert!(html.contains("class=\"badge-main\""), "{html}");
+        assert!(html.contains(">draft<"), "{html}");
+
+        let html = dioxus_ssr::render_element(rsx! { StaticProbe { with_x: true } });
+        assert_eq!(html.matches("<button").count(), 1, "{html}");
+        assert!(html.contains("role=\"group\""), "{html}");
     }
 }

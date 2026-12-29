@@ -46,20 +46,21 @@
 pub mod badge;
 pub mod charts;
 pub mod forms;
+pub mod graph;
 pub mod input;
 pub mod meter;
 pub mod scroll;
-pub mod graph;
 #[cfg(feature = "spec-plan")]
 pub mod spec_plan;
 pub mod spinner;
+pub mod statechart;
 pub mod status;
 pub mod store;
 pub mod table;
 pub mod theme;
-pub mod widgets;
 #[cfg(target_arch = "wasm32")]
 pub mod wheel;
+pub mod widgets;
 
 use panel_kit_core::Region;
 pub use theme::{ResolvedTuiTheme, TuiThemeDisposition};

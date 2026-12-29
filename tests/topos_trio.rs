@@ -83,9 +83,18 @@ impl Fixture {
             }
         };
         let fixture = Fixture {
-            agentic: read("PANEL_KIT_TRIO_AGENTIC", exported!("PANEL_KIT_TRIO_AGENTIC")),
-            membrane: read("PANEL_KIT_TRIO_MEMBRANE", exported!("PANEL_KIT_TRIO_MEMBRANE")),
-            okf_catalog: read("PANEL_KIT_TRIO_OKF_CATALOG", exported!("PANEL_KIT_TRIO_OKF_CATALOG")),
+            agentic: read(
+                "PANEL_KIT_TRIO_AGENTIC",
+                exported!("PANEL_KIT_TRIO_AGENTIC"),
+            ),
+            membrane: read(
+                "PANEL_KIT_TRIO_MEMBRANE",
+                exported!("PANEL_KIT_TRIO_MEMBRANE"),
+            ),
+            okf_catalog: read(
+                "PANEL_KIT_TRIO_OKF_CATALOG",
+                exported!("PANEL_KIT_TRIO_OKF_CATALOG"),
+            ),
             base: read("PANEL_KIT_TRIO_BASE", exported!("PANEL_KIT_TRIO_BASE")),
             f: read("PANEL_KIT_TRIO_F", exported!("PANEL_KIT_TRIO_F")),
             psi: read("PANEL_KIT_TRIO_PSI", exported!("PANEL_KIT_TRIO_PSI")),
@@ -170,7 +179,10 @@ fn bindings(spec: &WorkspaceSpec) -> Vec<(String, &'static str)> {
     spec.panels
         .iter()
         .filter_map(|panel| {
-            panel.content.binding_id().map(|id| (id.to_owned(), panel.content.kind()))
+            panel
+                .content
+                .binding_id()
+                .map(|id| (id.to_owned(), panel.content.kind()))
         })
         .collect()
 }
@@ -194,7 +206,9 @@ fn table_rows(host: &TrioHost, binding: &str) -> usize {
 
 #[test]
 fn every_workspace_binding_resolves_under_every_regime() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let mut host = fixture.host();
     for regime in RegimeId::ALL {
         host.set_regime(regime);
@@ -202,18 +216,29 @@ fn every_workspace_binding_resolves_under_every_regime() {
         assert_eq!(spec.id, format!("{}-ws", regime.topos_id()));
         let bound = bindings(spec);
         assert!(!bound.is_empty(), "{regime} has no binding-backed panels");
-        assert_eq!(host.unreadable(), Vec::<&str>::new(), "{regime} reads the whole site");
+        assert_eq!(
+            host.unreadable(),
+            Vec::<&str>::new(),
+            "{regime} reads the whole site"
+        );
         for (binding, kind) in bound {
             let section = host
                 .resolve(&binding)
                 .unwrap_or_else(|| panic!("{binding} unresolved in {regime}"));
             if kind == "external" || kind == "editor" {
-                assert_eq!(section.kind(), "text", "{binding} answers with a host-owned document");
+                assert_eq!(
+                    section.kind(),
+                    "text",
+                    "{binding} answers with a host-owned document"
+                );
             } else {
                 assert_eq!(section.kind(), kind, "{binding} kind mismatch in {regime}");
             }
             if section.kind() == "text" {
-                assert!(!text(&host, &binding).is_empty(), "{binding} is empty in {regime}");
+                assert!(
+                    !text(&host, &binding).is_empty(),
+                    "{binding} is empty in {regime}"
+                );
             }
         }
     }
@@ -221,7 +246,9 @@ fn every_workspace_binding_resolves_under_every_regime() {
 
 #[test]
 fn the_foreign_panels_read_their_fields_through_the_attribute_maps() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let mut host = fixture.host();
 
     // An OKF object read in agentic: the table's latency meter and status cell
@@ -241,7 +268,10 @@ fn the_foreign_panels_read_their_fields_through_the_attribute_maps() {
         panel_kit_core::widgets::table::TableCell::Meter { text, .. } => text.clone(),
         other => panic!("the latency cell is a meter: {other:?}"),
     };
-    assert_eq!(latency, "7", "the agentic latency reads the object's stale_after: {row:?}");
+    assert_eq!(
+        latency, "7",
+        "the agentic latency reads the object's stale_after: {row:?}"
+    );
     let status = match &row.cells[3] {
         panel_kit_core::widgets::table::TableCell::Status { label, .. } => label.clone(),
         other => panic!("the status cell is a status: {other:?}"),
@@ -260,22 +290,30 @@ fn the_foreign_panels_read_their_fields_through_the_attribute_maps() {
         .iter()
         .find(|row| matches!(&row.cells[0], panel_kit_core::widgets::table::TableCell::Text(text) if text == "Session c0"))
         .expect("a session is a row of the catalog's concepts");
-    let cells: Vec<String> = row
-        .cells
-        .iter()
-        .map(|cell| format!("{cell:?}"))
-        .collect();
-    assert!(cells[3].contains("240"), "trust reads the session's energy: {cells:?}");
-    assert!(cells[5].contains("30"), "stale_after reads the session's latency_ms: {cells:?}");
+    let cells: Vec<String> = row.cells.iter().map(|cell| format!("{cell:?}")).collect();
+    assert!(
+        cells[3].contains("240"),
+        "trust reads the session's energy: {cells:?}"
+    );
+    assert!(
+        cells[5].contains("30"),
+        "stale_after reads the session's latency_ms: {cells:?}"
+    );
 }
 
 #[test]
 fn one_site_carries_the_sessions_the_knowledge_objects_and_the_cross_morphisms() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let host = fixture.host();
     let site = host.site();
 
-    let kinds: BTreeSet<&str> = site.objects.iter().map(|object| object.kind.as_str()).collect();
+    let kinds: BTreeSet<&str> = site
+        .objects
+        .iter()
+        .map(|object| object.kind.as_str())
+        .collect();
     for kind in [
         "planner",
         "coder",
@@ -292,12 +330,18 @@ fn one_site_carries_the_sessions_the_knowledge_objects_and_the_cross_morphisms()
         "concept",
         "log",
     ] {
-        assert!(kinds.contains(kind), "the merged site is missing the kind {kind}");
+        assert!(
+            kinds.contains(kind),
+            "the merged site is missing the kind {kind}"
+        );
     }
     assert_eq!(kinds.len(), 14, "fourteen kinds on one site");
 
-    let morphism_kinds: BTreeSet<&str> =
-        site.morphisms.iter().filter_map(|morphism| morphism.kind.as_deref()).collect();
+    let morphism_kinds: BTreeSet<&str> = site
+        .morphisms
+        .iter()
+        .filter_map(|morphism| morphism.kind.as_deref())
+        .collect();
     for kind in [
         "continues",
         "shares",
@@ -311,31 +355,53 @@ fn one_site_carries_the_sessions_the_knowledge_objects_and_the_cross_morphisms()
         "produces",
         "verifies",
     ] {
-        assert!(morphism_kinds.contains(kind), "the merged site is missing {kind}");
+        assert!(
+            morphism_kinds.contains(kind),
+            "the merged site is missing {kind}"
+        );
     }
-    assert_eq!(morphism_kinds.len(), 11, "eleven morphism kinds on one site");
+    assert_eq!(
+        morphism_kinds.len(),
+        11,
+        "eleven morphism kinds on one site"
+    );
 
     let cross = site
         .morphisms
         .iter()
-        .filter(|morphism| matches!(morphism.kind.as_deref(), Some("produces") | Some("verifies")))
+        .filter(|morphism| {
+            matches!(
+                morphism.kind.as_deref(),
+                Some("produces") | Some("verifies")
+            )
+        })
         .count();
-    assert!((10..=20).contains(&cross), "the trace data carries {cross} cross morphisms");
+    assert!(
+        (10..=20).contains(&cross),
+        "the trace data carries {cross} cross morphisms"
+    );
 
     // Every cross morphism joins a session to a knowledge object.
     let session: BTreeSet<&str> = site
         .objects
         .iter()
-        .filter(|object| matches!(object.kind.as_str(), "planner" | "coder" | "reviewer" | "memory"))
+        .filter(|object| {
+            matches!(
+                object.kind.as_str(),
+                "planner" | "coder" | "reviewer" | "memory"
+            )
+        })
         .map(|object| object.id.as_str())
         .collect();
-    for morphism in site
-        .morphisms
-        .iter()
-        .filter(|morphism| matches!(morphism.kind.as_deref(), Some("produces") | Some("verifies")))
-    {
+    for morphism in site.morphisms.iter().filter(|morphism| {
+        matches!(
+            morphism.kind.as_deref(),
+            Some("produces") | Some("verifies")
+        )
+    }) {
         assert!(
-            session.contains(morphism.domain.as_str()) ^ session.contains(morphism.codomain.as_str()),
+            session.contains(morphism.domain.as_str())
+                ^ session.contains(morphism.codomain.as_str()),
             "a cross morphism joins a session to a knowledge object: {morphism:?}"
         );
     }
@@ -355,11 +421,16 @@ fn binding_of(host: &TrioHost, regime: RegimeId, cell: &str) -> String {
 
 #[test]
 fn every_regime_reaches_every_kind_along_a_morphism() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let host = fixture.host();
     let site = host.site();
-    let kinds: BTreeSet<String> =
-        site.objects.iter().map(|object| object.kind.clone()).collect();
+    let kinds: BTreeSet<String> = site
+        .objects
+        .iter()
+        .map(|object| object.kind.clone())
+        .collect();
 
     let natives = host.native_regimes();
     assert_eq!(
@@ -370,11 +441,21 @@ fn every_regime_reaches_every_kind_along_a_morphism() {
 
     for kind in &kinds {
         let native = host.native_regime(kind);
-        assert!(host.route_to(kind, native).is_native(), "{kind} is native in {native}");
+        assert!(
+            host.route_to(kind, native).is_native(),
+            "{kind} is native in {native}"
+        );
         for regime in RegimeId::ALL {
             let route = host.route_to(kind, regime);
-            assert!(!route.path.is_empty() || regime == native, "{kind} must be sorted in {regime}");
-            assert!(!route.text().is_empty(), "{kind} in {regime}: {}", route.text());
+            assert!(
+                !route.path.is_empty() || regime == native,
+                "{kind} must be sorted in {regime}"
+            );
+            assert!(
+                !route.text().is_empty(),
+                "{kind} in {regime}: {}",
+                route.text()
+            );
         }
     }
 
@@ -411,7 +492,9 @@ fn every_regime_reaches_every_kind_along_a_morphism() {
 
 #[test]
 fn the_graph_physics_is_identical_across_the_regimes_of_one_site() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     /// One regime's tuning as read off the graph: `(id, size, mass, repulsion)`
     /// per node and `(source, target, weight, rest length)` per edge.
     type Tuning = (Vec<(String, f32, f64, f64)>, Vec<(u32, u32, f64, f64)>);
@@ -421,8 +504,16 @@ fn the_graph_physics_is_identical_across_the_regimes_of_one_site() {
     for (at, regime) in RegimeId::ALL.into_iter().enumerate() {
         host.set_regime(regime);
         let graph = host.graph();
-        assert_eq!(graph.nodes.len(), host.site().objects.len(), "{regime} node count");
-        assert_eq!(graph.edges.len(), host.site().morphisms.len(), "{regime} edge count");
+        assert_eq!(
+            graph.nodes.len(),
+            host.site().objects.len(),
+            "{regime} node count"
+        );
+        assert_eq!(
+            graph.edges.len(),
+            host.site().morphisms.len(),
+            "{regime} edge count"
+        );
         let nodes: Vec<(String, f32, f64, f64)> = graph
             .nodes
             .iter()
@@ -440,8 +531,14 @@ fn the_graph_physics_is_identical_across_the_regimes_of_one_site() {
         match &read {
             None => read = Some((nodes, edges)),
             Some((base_nodes, base_edges)) => {
-                assert_eq!(base_nodes, &nodes, "{regime} node tuning differs from regime {at}");
-                assert_eq!(base_edges, &edges, "{regime} edge tuning differs from regime {at}");
+                assert_eq!(
+                    base_nodes, &nodes,
+                    "{regime} node tuning differs from regime {at}"
+                );
+                assert_eq!(
+                    base_edges, &edges,
+                    "{regime} edge tuning differs from regime {at}"
+                );
             }
         }
     }
@@ -453,27 +550,44 @@ fn the_graph_physics_is_identical_across_the_regimes_of_one_site() {
 /// carries across is one simulation relabelled.
 #[test]
 fn every_regime_pulls_back_the_same_species() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let mut host = fixture.host();
     let mut per_regime = Vec::new();
     for regime in RegimeId::ALL {
         host.set_regime(regime);
-        let species: Vec<String> = host.graph().nodes.iter().map(|node| node.species.clone()).collect();
+        let species: Vec<String> = host
+            .graph()
+            .nodes
+            .iter()
+            .map(|node| node.species.clone())
+            .collect();
         assert!(
-            species.iter().all(|s| matches!(s.as_str(), "hydrophilic" | "hydrophobic" | "solvent")),
+            species
+                .iter()
+                .all(|s| matches!(s.as_str(), "hydrophilic" | "hydrophobic" | "solvent")),
             "{regime}: every node is a base particle: {species:?}"
         );
         per_regime.push(species);
     }
-    assert!(per_regime.windows(2).all(|pair| pair[0] == pair[1]), "species differ across regimes");
+    assert!(
+        per_regime.windows(2).all(|pair| pair[0] == pair[1]),
+        "species differ across regimes"
+    );
     let heads = per_regime[0].iter().filter(|s| *s == "hydrophilic").count();
     let tails = per_regime[0].iter().filter(|s| *s == "hydrophobic").count();
-    assert!(heads > 0 && tails > heads, "amphiphiles need more tails than heads: {heads} heads, {tails} tails");
+    assert!(
+        heads > 0 && tails > heads,
+        "amphiphiles need more tails than heads: {heads} heads, {tails} tails"
+    );
 }
 
 #[test]
 fn the_graph_sorts_and_colours_move_while_the_physics_does_not() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let palette = ThemeTokens::dark().colors;
     let fallback = (palette.text.r, palette.text.g, palette.text.b);
     let mut host = fixture.host();
@@ -483,7 +597,10 @@ fn the_graph_sorts_and_colours_move_while_the_physics_does_not() {
         host.set_regime(regime);
         let graph = host.graph();
         assert!(
-            graph.nodes.iter().all(|node| (node.color.0, node.color.1, node.color.2) != fallback),
+            graph
+                .nodes
+                .iter()
+                .all(|node| (node.color.0, node.color.1, node.color.2) != fallback),
             "{regime} paints every sort from the palette, not the fallback"
         );
         per_regime.push((
@@ -498,7 +615,10 @@ fn the_graph_sorts_and_colours_move_while_the_physics_does_not() {
             sorts.iter().any(|sort| *sort != per_regime[0].1[0]),
             "{regime} sorts objects by its own sorts"
         );
-        assert!(colors.iter().any(|color| *color != per_regime[0].2[0]), "{regime} recolours");
+        assert!(
+            colors.iter().any(|color| *color != per_regime[0].2[0]),
+            "{regime} recolours"
+        );
     }
     for left in 0..per_regime.len() {
         for right in 0..per_regime.len() {
@@ -506,13 +626,15 @@ fn the_graph_sorts_and_colours_move_while_the_physics_does_not() {
                 continue;
             }
             assert_ne!(
-                per_regime[left].1, per_regime[right].1,
+                per_regime[left].1,
+                per_regime[right].1,
                 "{} and {} must not share a sort reading",
                 per_regime[left].0.label(),
                 per_regime[right].0.label()
             );
             assert_ne!(
-                per_regime[left].2, per_regime[right].2,
+                per_regime[left].2,
+                per_regime[right].2,
                 "{} and {} must not share a colouring",
                 per_regime[left].0.label(),
                 per_regime[right].0.label()
@@ -523,12 +645,20 @@ fn the_graph_sorts_and_colours_move_while_the_physics_does_not() {
 
 #[test]
 fn the_sessions_still_assemble_into_every_stage() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     for regime in [RegimeId::Agentic, RegimeId::Membrane] {
         let host = fixture.host_at(regime);
         let components = host.assembly();
         let stages: Vec<Stage> = components.iter().map(|component| component.stage).collect();
-        for wanted in [Stage::Membrane, Stage::Tube, Stage::Sheet, Stage::Ring, Stage::Chain] {
+        for wanted in [
+            Stage::Membrane,
+            Stage::Tube,
+            Stage::Sheet,
+            Stage::Ring,
+            Stage::Chain,
+        ] {
             assert!(
                 stages.contains(&wanted),
                 "{regime}: the sessions have no {wanted:?} component, only {stages:?}"
@@ -550,7 +680,10 @@ fn the_sessions_still_assemble_into_every_stage() {
 
     // The catalog assembles the knowledge objects over their own bonds.
     let host = fixture.host_at(RegimeId::OkfCatalog);
-    assert!(!host.assembly().is_empty(), "the catalog assembles the knowledge objects");
+    assert!(
+        !host.assembly().is_empty(),
+        "the catalog assembles the knowledge objects"
+    );
 }
 
 /// Every assembly component of the agentic read, as node indices into the
@@ -572,7 +705,10 @@ fn session_components(host: &TrioHost) -> Vec<(Stage, Vec<usize>)> {
         .morphisms
         .iter()
         .filter(|morphism| {
-            morphism.kind.as_deref().is_some_and(|kind| bonds.contains(&kind))
+            morphism
+                .kind
+                .as_deref()
+                .is_some_and(|kind| bonds.contains(&kind))
         })
         .filter_map(|morphism| {
             Some((
@@ -618,13 +754,19 @@ fn session_components(host: &TrioHost) -> Vec<(Stage, Vec<usize>)> {
 /// — and no other component's nodes sit inside.
 #[test]
 fn the_session_membrane_forms_a_shell() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let components = session_components(&fixture.host_at(RegimeId::Agentic));
     let (_, shell) = components
         .iter()
         .find(|(stage, _)| *stage == Stage::Membrane)
         .expect("the sessions assemble a membrane");
-    assert!(shell.len() >= 12, "the membrane is a surface, not a pair: {} nodes", shell.len());
+    assert!(
+        shell.len() >= 12,
+        "the membrane is a surface, not a pair: {} nodes",
+        shell.len()
+    );
 
     for regime in [RegimeId::Agentic, RegimeId::Membrane] {
         let host = fixture.host_at(regime);
@@ -632,10 +774,15 @@ fn the_session_membrane_forms_a_shell() {
         let positions = graph_layout::solve(&host.graph(), &layout, None);
         let point = |index: usize| positions[index].map(f64::from);
         let centre = (0..3)
-            .map(|axis| shell.iter().map(|&index| point(index)[axis]).sum::<f64>() / shell.len() as f64)
+            .map(|axis| {
+                shell.iter().map(|&index| point(index)[axis]).sum::<f64>() / shell.len() as f64
+            })
             .collect::<Vec<_>>();
-        let from_centre =
-            |index: usize| (0..3).map(|axis| point(index)[axis] - centre[axis]).fold(0.0_f64, f64::hypot);
+        let from_centre = |index: usize| {
+            (0..3)
+                .map(|axis| point(index)[axis] - centre[axis])
+                .fold(0.0_f64, f64::hypot)
+        };
         let radii: Vec<f64> = shell.iter().map(|&index| from_centre(index)).collect();
         let mean = radii.iter().sum::<f64>() / radii.len() as f64;
         println!("{regime}: {:?} shell radii {radii:.1?}", layout.algorithm);
@@ -659,7 +806,9 @@ fn the_session_membrane_forms_a_shell() {
 
 #[test]
 fn a_selection_survives_transport_between_the_regimes() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let metric = "metric";
     let metric_id = "acme_retail/gross-margin";
     let session = "planner";
@@ -674,9 +823,16 @@ fn a_selection_survives_transport_between_the_regimes() {
 
     host.set_regime(RegimeId::Membrane);
     assert_eq!(host.route(metric).path, vec![MorphismId::Psi]);
-    assert_eq!(host.selected(), Some(metric_id), "one site, so the node survives");
+    assert_eq!(
+        host.selected(),
+        Some(metric_id),
+        "one site, so the node survives"
+    );
     let after = host.active_sorts().clone();
-    assert!(!after.is_empty(), "the subobject travels with the selection");
+    assert!(
+        !after.is_empty(),
+        "the subobject travels with the selection"
+    );
     assert_ne!(before, after, "the sorts are read in the new regime");
 
     host.set_regime(RegimeId::Agentic);
@@ -699,7 +855,9 @@ fn a_selection_survives_transport_between_the_regimes() {
 
 #[test]
 fn cycling_the_selection_walks_the_site_and_clears_on_an_unknown_node() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let mut host = fixture.host_at(RegimeId::Agentic);
     assert_eq!(host.selected(), None);
     let first = host.site().objects[0].id.clone();
@@ -711,28 +869,45 @@ fn cycling_the_selection_walks_the_site_and_clears_on_an_unknown_node() {
     host.cycle_selection(-1);
     assert_eq!(host.selected(), Some(first.as_str()));
     host.select(Some("not-a-node"));
-    assert_eq!(host.selected(), None, "an unknown node clears rather than lies");
+    assert_eq!(
+        host.selected(),
+        None,
+        "an unknown node clears rather than lies"
+    );
 }
 
 #[test]
 fn the_morphism_overlay_states_the_routes_the_laws_and_the_attribute_maps() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     for regime in RegimeId::ALL {
         let host = fixture.host_at(regime);
         let text = text(&host, MORPHISM);
         assert!(text.contains("one site"), "{regime}: {text}");
         assert!(text.contains("triangle: f ∘ χ = ψ"), "{regime}: {text}");
         assert!(text.contains("square: ψ ∘ ω = f"), "{regime}: {text}");
-        assert!(text.contains("ω: topos-agentic -> topos-okf-catalog"), "{regime}: {text}");
+        assert!(
+            text.contains("ω: topos-agentic -> topos-okf-catalog"),
+            "{regime}: {text}"
+        );
         // The attribute maps every regime's sheaves read through.
         assert!(text.contains("trust <- energy"), "{regime}: {text}");
-        assert!(text.contains("latency_ms <- stale_after"), "{regime}: {text}");
+        assert!(
+            text.contains("latency_ms <- stale_after"),
+            "{regime}: {text}"
+        );
         // Every site kind is sorted in the active regime.
-        let kinds: BTreeSet<&str> =
-            host.site().objects.iter().map(|object| object.kind.as_str()).collect();
+        let kinds: BTreeSet<&str> = host
+            .site()
+            .objects
+            .iter()
+            .map(|object| object.kind.as_str())
+            .collect();
         for kind in kinds {
             assert!(
-                text.lines().any(|line| line.starts_with(&format!("  {kind} ["))),
+                text.lines()
+                    .any(|line| line.starts_with(&format!("  {kind} ["))),
                 "{regime}: the overlay does not sort {kind}: {text}"
             );
         }
@@ -740,8 +915,14 @@ fn the_morphism_overlay_states_the_routes_the_laws_and_the_attribute_maps() {
 
     let host = fixture.host_at(RegimeId::Membrane);
     let text = text(&host, MORPHISM);
-    assert!(text.contains("χ then f"), "the triangle's composite is reported: {text}");
-    assert!(text.contains("ω then ψ"), "the square's composite is reported: {text}");
+    assert!(
+        text.contains("χ then f"),
+        "the triangle's composite is reported: {text}"
+    );
+    assert!(
+        text.contains("ω then ψ"),
+        "the square's composite is reported: {text}"
+    );
     // The rows cover the site once: every object lands in exactly one row.
     let total: usize = text
         .lines()
@@ -753,19 +934,29 @@ fn the_morphism_overlay_states_the_routes_the_laws_and_the_attribute_maps() {
                 .and_then(|count| count.parse::<usize>().ok())
         })
         .sum();
-    assert_eq!(total, host.site().objects.len(), "the rows cover the site once: {text}");
+    assert_eq!(
+        total,
+        host.site().objects.len(),
+        "the rows cover the site once: {text}"
+    );
 }
 
 #[test]
 fn the_physics_overlay_states_the_pulled_back_tuning() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     for regime in RegimeId::ALL {
         let host = fixture.host_at(regime);
         let Some(Section::Table(table)) = host.resolve(PHYSICS) else {
             panic!("{PHYSICS} is not a table");
         };
         assert_eq!(
-            table.columns.iter().map(|column| column.title.as_str()).collect::<Vec<_>>(),
+            table
+                .columns
+                .iter()
+                .map(|column| column.title.as_str())
+                .collect::<Vec<_>>(),
             ["Part", "Sort", "Engine", "Tuning"]
         );
         assert!(table.rows.len() > 5, "one row per sort plus the law");
@@ -778,7 +969,10 @@ fn the_physics_overlay_states_the_pulled_back_tuning() {
                 other => format!("{other:?}"),
             })
             .collect();
-        assert!(text[3].contains("agrees"), "the overlay states the invariance: {text:?}");
+        assert!(
+            text[3].contains("agrees"),
+            "the overlay states the invariance: {text:?}"
+        );
         assert!(
             table.rows.iter().any(|row| {
                 matches!(&row.cells[2], panel_kit_core::widgets::table::TableCell::Text(engine) if engine == "hydrophilic")
@@ -796,7 +990,9 @@ fn the_physics_overlay_states_the_pulled_back_tuning() {
 
 #[test]
 fn the_selected_overlay_names_the_object_its_route_and_its_neighbours() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let mut host = fixture.host_at(RegimeId::OkfCatalog);
     assert!(text(&host, SELECTED).contains("nothing selected"));
     host.select(Some("acme_retail/orders"));
@@ -830,7 +1026,9 @@ fn the_selected_overlay_names_the_object_its_route_and_its_neighbours() {
 /// grammar's language, and follows `g`.
 #[test]
 fn the_grammar_panel_shows_the_active_grammars_source() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let mut host = fixture.host();
     for regime in RegimeId::ALL {
         host.set_regime(regime);
@@ -841,7 +1039,10 @@ fn the_grammar_panel_shows_the_active_grammars_source() {
         assert_eq!(host.grammar_language(), "json");
         let json = text(&host, trio_host::GRAMMAR);
         assert_ne!(json, lines, "{regime}: `g` changes the document");
-        assert!(json.trim_start().starts_with('{'), "{regime}: a JSON grammar: {json}");
+        assert!(
+            json.trim_start().starts_with('{'),
+            "{regime}: a JSON grammar: {json}"
+        );
         assert!(host.set_grammar(GRAMMAR_LINES));
     }
 }
@@ -851,10 +1052,17 @@ fn the_grammar_panel_shows_the_active_grammars_source() {
 /// ignored and a stranger changes nothing.
 #[test]
 fn badge_clicks_select_the_object_they_name() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let mut host = fixture.host_at(RegimeId::Agentic);
     let kind_of = |host: &TrioHost, id: &str| {
-        host.site().objects.iter().find(|o| o.id == id).map(|o| o.kind.clone()).unwrap()
+        host.site()
+            .objects
+            .iter()
+            .find(|o| o.id == id)
+            .map(|o| o.kind.clone())
+            .unwrap()
     };
     host.select_matching("kind", "Reviewer 9");
     let first = host.selected().expect("a reviewer is selected").to_owned();
@@ -867,27 +1075,47 @@ fn badge_clicks_select_the_object_they_name() {
     host.set_regime(RegimeId::OkfCatalog);
     host.select_matching("value", "okf 27");
     let tagged = host.selected().unwrap().to_owned();
-    let tag = host.site().objects.iter().find(|o| o.id == tagged).and_then(|o| o.tags.first().cloned());
+    let tag = host
+        .site()
+        .objects
+        .iter()
+        .find(|o| o.id == tagged)
+        .and_then(|o| o.tags.first().cloned());
     assert_eq!(tag.as_deref(), Some("okf"));
 
     host.select_matching("object", "Session c3");
     assert_eq!(host.selected(), Some("c3"));
     host.select_matching("kind", "Nobody 0");
-    assert_eq!(host.selected(), Some("c3"), "an unmatched badge leaves the selection");
+    assert_eq!(
+        host.selected(),
+        Some("c3"),
+        "an unmatched badge leaves the selection"
+    );
 }
 
 #[test]
 fn both_grammars_read_the_one_site() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let mut host = fixture.host();
     assert_eq!(host.grammar_id(), GRAMMAR_LINES);
     assert_eq!(host.grammar_ids(), &[GRAMMAR_LINES, GRAMMAR_JSON]);
-    let lines = host.site().objects.iter().map(|object| object.id.clone()).collect::<Vec<_>>();
+    let lines = host
+        .site()
+        .objects
+        .iter()
+        .map(|object| object.id.clone())
+        .collect::<Vec<_>>();
     let lines_edges = host.site().morphisms.clone();
     assert!(host.set_grammar(GRAMMAR_JSON));
     assert_eq!(host.grammar_id(), GRAMMAR_JSON);
     assert_eq!(
-        host.site().objects.iter().map(|object| object.id.clone()).collect::<Vec<_>>(),
+        host.site()
+            .objects
+            .iter()
+            .map(|object| object.id.clone())
+            .collect::<Vec<_>>(),
         lines,
         "the two grammars read one site"
     );
@@ -901,7 +1129,9 @@ fn both_grammars_read_the_one_site() {
 /// swaps panel bodies and moves nothing.
 #[test]
 fn every_regime_shares_one_panel_grid() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let mut host = fixture.host();
     let grid = |host: &TrioHost| {
         host.workspace_spec()
@@ -909,7 +1139,14 @@ fn every_regime_shares_one_panel_grid() {
             .iter()
             .map(|panel| {
                 let w = &panel.window;
-                (w.x.to_bits(), w.y.to_bits(), w.w.to_bits(), w.h.to_bits(), w.tile_w, w.tile_h)
+                (
+                    w.x.to_bits(),
+                    w.y.to_bits(),
+                    w.w.to_bits(),
+                    w.h.to_bits(),
+                    w.tile_w,
+                    w.tile_h,
+                )
             })
             .collect::<Vec<_>>()
     };
@@ -918,13 +1155,19 @@ fn every_regime_shares_one_panel_grid() {
     assert_eq!(agentic.len(), 10);
     for regime in [RegimeId::Membrane, RegimeId::OkfCatalog] {
         host.set_regime(regime);
-        assert_eq!(grid(&host), agentic, "{regime} lays its panels on the agentic grid");
+        assert_eq!(
+            grid(&host),
+            agentic,
+            "{regime} lays its panels on the agentic grid"
+        );
     }
 }
 
 #[test]
 fn the_graph_panel_declares_its_component_and_layout() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     let mut host = fixture.host();
     for regime in RegimeId::ALL {
         host.set_regime(regime);
@@ -936,7 +1179,11 @@ fn the_graph_panel_declares_its_component_and_layout() {
         assert!(component.keep_mounted, "an imperative canvas stays mounted");
         assert_eq!(component.events.len(), 2, "select and hover");
         let layout = host.graph_layout();
-        assert_eq!(layout.algorithm, LayoutAlgorithm::Amphiphile, "{regime} runs the one pulled-back self-assembly");
+        assert_eq!(
+            layout.algorithm,
+            LayoutAlgorithm::Amphiphile,
+            "{regime} runs the one pulled-back self-assembly"
+        );
         assert!(
             text(&host, regime.graph_binding()).contains("TrioHost::graph()"),
             "the external panel's body is named"
@@ -951,33 +1198,54 @@ fn the_graph_panel_declares_its_component_and_layout() {
 
 #[test]
 fn an_omega_that_maps_the_reviewer_to_a_skill_fails_load_with_the_square_named() {
-    let Some(fixture) = Fixture::load() else { return };
+    let Some(fixture) = Fixture::load() else {
+        return;
+    };
     TrioHost::load(&fixture.specs()).expect("the authored trio loads");
 
     // The reviewer is a policy in ω, and ψ sends a policy to the head where f
     // sends a reviewer. Map it to a skill instead and the square breaks.
-    let tampered = fixture.omega.replace("\"reviewer\":\"policy\"", "\"reviewer\":\"skill\"");
+    let tampered = fixture
+        .omega
+        .replace("\"reviewer\":\"policy\"", "\"reviewer\":\"skill\"");
     assert_ne!(tampered, fixture.omega, "the tamper reached the document");
 
     let mut specs = fixture.specs();
     specs.omega = &tampered;
-    let error = TrioHost::load(&specs).err().expect("an ω that is not ψ⁻¹∘f must not load");
+    let error = TrioHost::load(&specs)
+        .err()
+        .expect("an ω that is not ψ⁻¹∘f must not load");
     assert!(error.contains("ψ ∘ ω = f"), "the law is named: {error}");
-    assert!(error.contains("reviewer"), "the sort that breaks it is named: {error}");
+    assert!(
+        error.contains("reviewer"),
+        "the sort that breaks it is named: {error}"
+    );
     assert!(error.contains("head"), "and where f sends it: {error}");
 
     // A broken ψ is named against the triangle.
-    let other = fixture.psi.replace("\"concept\":\"solvent\"", "\"concept\":\"tail\"");
+    let other = fixture
+        .psi
+        .replace("\"concept\":\"solvent\"", "\"concept\":\"tail\"");
     assert_ne!(other, fixture.psi);
     let mut specs = fixture.specs();
     specs.psi = &other;
-    let error = TrioHost::load(&specs).err().expect("a ψ that is not χ then f must not load");
+    let error = TrioHost::load(&specs)
+        .err()
+        .expect("a ψ that is not χ then f must not load");
     assert!(error.contains("f ∘ χ = ψ"), "the law is named: {error}");
-    assert!(error.contains("concept"), "the sort that breaks it is named: {error}");
+    assert!(
+        error.contains("concept"),
+        "the sort that breaks it is named: {error}"
+    );
 
     // A document that is not a morphism at all is named by its own id.
     let mut specs = fixture.specs();
     specs.omega = "{ not json";
-    let error = TrioHost::load(&specs).err().expect("an undecodable ω must not load");
-    assert!(error.contains("ω: topos-agentic -> topos-okf-catalog does not decode"), "{error}");
+    let error = TrioHost::load(&specs)
+        .err()
+        .expect("an undecodable ω must not load");
+    assert!(
+        error.contains("ω: topos-agentic -> topos-okf-catalog does not decode"),
+        "{error}"
+    );
 }

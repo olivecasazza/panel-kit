@@ -11,9 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::layout::layout_trait::{
-    LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout,
-};
+use crate::layout::layout_trait::{LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout};
 use crate::types::Graph;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -74,7 +72,7 @@ impl StaticLayout for HilbertLayout {
         // total = 2^(dims*order)
         let total: u64 = 1u64 << (dims * order);
         let side: u64 = 1u64 << order; // 2^order cells per axis
-        // Cell size in world units. Avoid divide-by-zero when side==1.
+                                       // Cell size in world units. Avoid divide-by-zero when side==1.
         let cell = if side > 0 { extent / side as f32 } else { 0.0 };
         let half = if settings.center { extent * 0.5 } else { 0.0 };
 
@@ -161,7 +159,7 @@ fn d2xyz_3d(d: u64, order: u32) -> (u32, u32, u32) {
     }
 
     let big_n: u32 = 2u32 << (b - 1); // 2^b
-    // Gray decode by H ^ (H/2)
+                                      // Gray decode by H ^ (H/2)
     let t = x[n - 1] >> 1;
     for i in (1..n).rev() {
         x[i] ^= x[i - 1];
@@ -247,7 +245,10 @@ mod tests {
         for i in 0..n {
             g.add_node(crate::types::Node::new(format!("{i:07}")));
         }
-        let s = HilbertSettings { order: 6, ..Default::default() };
+        let s = HilbertSettings {
+            order: 6,
+            ..Default::default()
+        };
         let out = HilbertLayout::solve(&s, &g).expect("solve");
         assert_eq!(out.len(), n * 3);
     }

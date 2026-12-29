@@ -10,7 +10,7 @@ use panel_kit_core::{
     ChromeMetrics, Clamp, LayoutBuilder, Mode, PanelCatalog, Region, Units, WinState,
 };
 use panel_kit_tui::widgets::{self, TuiHitBuffer};
-use panel_kit_tui::{TerminalCharset, ResolvedTuiTheme};
+use panel_kit_tui::{ResolvedTuiTheme, TerminalCharset};
 use ratatui::layout::{Position, Rect};
 use ratatui::widgets::Paragraph;
 
@@ -64,16 +64,41 @@ fn tui_panel_title_and_traffic_lights_do_not_collide() {
     let theme = ResolvedTuiTheme::default();
 
     let buffer = render_to_buffer(80, 24, |frame| {
-        widgets::panel::draw_panel_surface(frame, panel, &theme, TerminalCharset::Ascii, &mut hit_buffer);
-        widgets::panel::draw_panel_chrome(frame, panel, meta, &theme, TerminalCharset::Ascii, &mut hit_buffer);
-        widgets::panel::draw_traffic_lights(frame, panel, projected.mode, None, &theme, TerminalCharset::Ascii, &mut hit_buffer);
+        widgets::panel::draw_panel_surface(
+            frame,
+            panel,
+            &theme,
+            TerminalCharset::Ascii,
+            &mut hit_buffer,
+        );
+        widgets::panel::draw_panel_chrome(
+            frame,
+            panel,
+            meta,
+            &theme,
+            TerminalCharset::Ascii,
+            &mut hit_buffer,
+        );
+        widgets::panel::draw_traffic_lights(
+            frame,
+            panel,
+            projected.mode,
+            None,
+            &theme,
+            TerminalCharset::Ascii,
+            &mut hit_buffer,
+        );
     });
 
     // Title "Alpha" must be present uncorrupted in the rendered buffer
     assert!(
         buffer_contains(&buffer, "Alpha"),
         "Title 'Alpha' must not be overwritten by traffic lights: {:?}",
-        (0..buffer.area.height).map(|y| (0..buffer.area.width).map(|x| buffer[(x, y)].symbol()).collect::<String>()).collect::<Vec<_>>()
+        (0..buffer.area.height)
+            .map(|y| (0..buffer.area.width)
+                .map(|x| buffer[(x, y)].symbol())
+                .collect::<String>())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -93,9 +118,30 @@ fn unicode_chrome_is_square_like_the_web_chrome() {
     let theme = ResolvedTuiTheme::default();
 
     let buffer = render_to_buffer(80, 24, |frame| {
-        widgets::panel::draw_panel_surface(frame, panel, &theme, TerminalCharset::Unicode, &mut hit_buffer);
-        widgets::panel::draw_panel_chrome(frame, panel, meta, &theme, TerminalCharset::Unicode, &mut hit_buffer);
-        widgets::panel::draw_traffic_lights(frame, panel, projected.mode, None, &theme, TerminalCharset::Unicode, &mut hit_buffer);
+        widgets::panel::draw_panel_surface(
+            frame,
+            panel,
+            &theme,
+            TerminalCharset::Unicode,
+            &mut hit_buffer,
+        );
+        widgets::panel::draw_panel_chrome(
+            frame,
+            panel,
+            meta,
+            &theme,
+            TerminalCharset::Unicode,
+            &mut hit_buffer,
+        );
+        widgets::panel::draw_traffic_lights(
+            frame,
+            panel,
+            projected.mode,
+            None,
+            &theme,
+            TerminalCharset::Unicode,
+            &mut hit_buffer,
+        );
     });
 
     let outer = rect_from_region(panel.chrome.outer);
@@ -136,8 +182,21 @@ fn tui_panel_resize_grip_aligns_with_bottom_right_border() {
     // Hover directly on resize_hit
     let hover = Some(ratatui::layout::Position::new(resize_hit.x, resize_hit.y));
     let buffer = render_to_buffer(80, 24, |frame| {
-        widgets::panel::draw_panel_surface(frame, panel, &theme, TerminalCharset::Ascii, &mut hit_buffer);
-        widgets::panel::draw_panel_chrome(frame, panel, meta, &theme, TerminalCharset::Ascii, &mut hit_buffer);
+        widgets::panel::draw_panel_surface(
+            frame,
+            panel,
+            &theme,
+            TerminalCharset::Ascii,
+            &mut hit_buffer,
+        );
+        widgets::panel::draw_panel_chrome(
+            frame,
+            panel,
+            meta,
+            &theme,
+            TerminalCharset::Ascii,
+            &mut hit_buffer,
+        );
         widgets::panel::draw_resize_grip(frame, panel, hover, &theme, &mut hit_buffer);
     });
 
@@ -167,7 +226,7 @@ fn standalone_panel_surface_draws_no_implicit_chrome_or_dock() {
             clamp: &Clamp::CELLS,
             chrome: &chrome,
             tile_grid: None,
-            tiled_origin: None,
+            tiled_placement: None,
         },
     )
     .expect("surface-only panel projects");
@@ -281,10 +340,20 @@ fn parameterized_dock_chips_are_clickable_for_all_docked_panels() {
 
     // Both Alpha and Docked must be clickable in their recorded hit zones
     let alpha_hit = hit_buffer.hit_test((8.0, 11.0));
-    assert_eq!(alpha_hit, Some(HitTarget::Dock { key: TestPanel::Alpha }));
+    assert_eq!(
+        alpha_hit,
+        Some(HitTarget::Dock {
+            key: TestPanel::Alpha
+        })
+    );
 
     let docked_hit = hit_buffer.hit_test((17.0, 11.0));
-    assert_eq!(docked_hit, Some(HitTarget::Dock { key: TestPanel::Docked }));
+    assert_eq!(
+        docked_hit,
+        Some(HitTarget::Dock {
+            key: TestPanel::Docked
+        })
+    );
 }
 
 #[test]
@@ -312,8 +381,21 @@ fn parameterized_resize_grip_aligns_across_modes_and_dimensions() {
             let outer = rect_from_region(panel.chrome.outer);
 
             let buffer = render_to_buffer(100, 30, |frame| {
-                widgets::panel::draw_panel_surface(frame, panel, &theme, TerminalCharset::Ascii, &mut hit_buffer);
-                widgets::panel::draw_panel_chrome(frame, panel, meta, &theme, TerminalCharset::Ascii, &mut hit_buffer);
+                widgets::panel::draw_panel_surface(
+                    frame,
+                    panel,
+                    &theme,
+                    TerminalCharset::Ascii,
+                    &mut hit_buffer,
+                );
+                widgets::panel::draw_panel_chrome(
+                    frame,
+                    panel,
+                    meta,
+                    &theme,
+                    TerminalCharset::Ascii,
+                    &mut hit_buffer,
+                );
                 // Hover at bottom-right corner to activate glyph
                 let hover = Some(Position::new(outer.right() - 1, outer.bottom() - 1));
                 widgets::panel::draw_resize_grip(frame, panel, hover, &theme, &mut hit_buffer);
@@ -356,9 +438,30 @@ fn panels_extending_below_or_outside_frame_area_never_panic() {
     render_to_buffer(67, 39, |frame| {
         for panel in projected.panels.iter().copied() {
             let meta = catalog.get(panel.key).unwrap();
-            widgets::panel::draw_panel_surface(frame, panel, &theme, TerminalCharset::Ascii, &mut hit_buffer);
-            widgets::panel::draw_panel_chrome(frame, panel, meta, &theme, TerminalCharset::Ascii, &mut hit_buffer);
-            widgets::panel::draw_traffic_lights(frame, panel, projected.mode, None, &theme, TerminalCharset::Ascii, &mut hit_buffer);
+            widgets::panel::draw_panel_surface(
+                frame,
+                panel,
+                &theme,
+                TerminalCharset::Ascii,
+                &mut hit_buffer,
+            );
+            widgets::panel::draw_panel_chrome(
+                frame,
+                panel,
+                meta,
+                &theme,
+                TerminalCharset::Ascii,
+                &mut hit_buffer,
+            );
+            widgets::panel::draw_traffic_lights(
+                frame,
+                panel,
+                projected.mode,
+                None,
+                &theme,
+                TerminalCharset::Ascii,
+                &mut hit_buffer,
+            );
             widgets::panel::draw_resize_grip(frame, panel, None, &theme, &mut hit_buffer);
         }
     });
@@ -464,13 +567,25 @@ fn fractional_tracks_snap_to_shared_cell_edges() {
     };
 
     for column in 0..3 {
-        assert_eq!(cell(column, 0).right(), cell(column + 1, 0).x, "column {column} seam");
+        assert_eq!(
+            cell(column, 0).right(),
+            cell(column + 1, 0).x,
+            "column {column} seam"
+        );
     }
     for row in 0..2 {
         assert_eq!(cell(0, row).bottom(), cell(0, row + 1).y, "row {row} seam");
     }
-    assert_eq!(cell(3, 0).right(), workspace.right(), "last column reaches the edge");
-    assert_eq!(cell(0, 2).bottom(), workspace.bottom(), "last row reaches the edge");
+    assert_eq!(
+        cell(3, 0).right(),
+        workspace.right(),
+        "last column reaches the edge"
+    );
+    assert_eq!(
+        cell(0, 2).bottom(),
+        workspace.bottom(),
+        "last row reaches the edge"
+    );
 }
 
 #[test]
@@ -493,18 +608,46 @@ fn panels_overflowing_the_workspace_leave_the_dock_rows_untouched() {
     let mut clip_scratch = widgets::ClipScratch::default();
 
     let buffer = render_to_buffer(80, 24, |frame| {
-        frame.render_widget(Paragraph::new("~".repeat(80 * 24)).wrap(ratatui::widgets::Wrap { trim: false }), frame.area());
+        frame.render_widget(
+            Paragraph::new("~".repeat(80 * 24)).wrap(ratatui::widgets::Wrap { trim: false }),
+            frame.area(),
+        );
         widgets::paint_clipped(frame, clip, &mut clip_scratch, |frame| {
-            widgets::panel::draw_panel_surface(frame, panel, &ResolvedTuiTheme::default(), TerminalCharset::Ascii, &mut hits);
-            widgets::panel::draw_panel_chrome(frame, panel, meta, &ResolvedTuiTheme::default(), TerminalCharset::Ascii, &mut hits);
+            widgets::panel::draw_panel_surface(
+                frame,
+                panel,
+                &ResolvedTuiTheme::default(),
+                TerminalCharset::Ascii,
+                &mut hits,
+            );
+            widgets::panel::draw_panel_chrome(
+                frame,
+                panel,
+                meta,
+                &ResolvedTuiTheme::default(),
+                TerminalCharset::Ascii,
+                &mut hits,
+            );
         });
     });
     hits.clip_panels(clip);
 
     for x in outer.x..outer.right() {
-        assert_eq!(buffer[(x, dock_row)].symbol(), "~", "panel painted over row {dock_row} at column {x}");
-        assert_ne!(buffer[(x, outer.y)].symbol(), "~", "panel top edge must still paint at column {x}");
+        assert_eq!(
+            buffer[(x, dock_row)].symbol(),
+            "~",
+            "panel painted over row {dock_row} at column {x}"
+        );
+        assert_ne!(
+            buffer[(x, outer.y)].symbol(),
+            "~",
+            "panel top edge must still paint at column {x}"
+        );
     }
     let below = (f64::from(outer.x + 1), f64::from(dock_row));
-    assert_eq!(hits.hit_test(below), None, "a clipped-away panel part must not answer hits");
+    assert_eq!(
+        hits.hit_test(below),
+        None,
+        "a clipped-away panel part must not answer hits"
+    );
 }

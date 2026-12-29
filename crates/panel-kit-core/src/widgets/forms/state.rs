@@ -6,8 +6,8 @@
 //! of a [`FormModel`]'s values. It performs no I/O; hosts act on the returned
 //! [`FormAction`]s.
 
-use super::model::{ControlModel, FieldValue, FormModel};
 use super::fmt_f;
+use super::model::{ControlModel, FieldValue, FormModel};
 use crate::widgets::dropdown::highlight_next;
 use crate::{Key, KeyChord};
 
@@ -215,7 +215,10 @@ pub fn key_input(model: &FormModel, state: &FormState, key: FormKey) -> Option<F
         K::BackTab => return Some(I::FocusPrev),
         _ => {}
     }
-    let (index, field) = match state.focus.and_then(|i| model.fields.get(i).map(|f| (i, f))) {
+    let (index, field) = match state
+        .focus
+        .and_then(|i| model.fields.get(i).map(|f| (i, f)))
+    {
         Some(focused) => focused,
         None => {
             return match key {
@@ -226,7 +229,11 @@ pub fn key_input(model: &FormModel, state: &FormState, key: FormKey) -> Option<F
         }
     };
     if key == K::Escape {
-        return Some(if state.open || state.draft.is_some() { I::Cancel } else { I::Blur });
+        return Some(if state.open || state.draft.is_some() {
+            I::Cancel
+        } else {
+            I::Blur
+        });
     }
     match &field.control {
         ControlModel::Text { .. } | ControlModel::TextArea { .. } => match key {
@@ -256,18 +263,24 @@ pub fn key_input(model: &FormModel, state: &FormState, key: FormKey) -> Option<F
         ControlModel::Slider { min, max, .. } => match key {
             K::Up | K::Right => Some(I::Step(1)),
             K::Down | K::Left => Some(I::Step(-1)),
-            K::Home => Some(I::SetNumber { field: index, value: *min }),
-            K::End => Some(I::SetNumber { field: index, value: *max }),
+            K::Home => Some(I::SetNumber {
+                field: index,
+                value: *min,
+            }),
+            K::End => Some(I::SetNumber {
+                field: index,
+                value: *max,
+            }),
             _ => None,
         },
-        ControlModel::Checkbox { .. } | ControlModel::Switch { .. } | ControlModel::Button { .. } => {
-            match key {
-                K::Enter | K::Char(' ') => Some(I::Activate),
-                K::Up => Some(I::FocusPrev),
-                K::Down => Some(I::FocusNext),
-                _ => None,
-            }
-        }
+        ControlModel::Checkbox { .. }
+        | ControlModel::Switch { .. }
+        | ControlModel::Button { .. } => match key {
+            K::Enter | K::Char(' ') => Some(I::Activate),
+            K::Up => Some(I::FocusPrev),
+            K::Down => Some(I::FocusNext),
+            _ => None,
+        },
         ControlModel::Radio { .. } => match key {
             K::Down | K::Right => Some(I::Step(1)),
             K::Up | K::Left => Some(I::Step(-1)),
@@ -400,7 +413,9 @@ fn neighbor(model: &FormModel, from: Option<usize>, forward: bool) -> Option<usi
         (None, true) => (0..len).find(enabled),
         (None, false) => (0..len).rev().find(enabled),
         (Some(from), true) => (1..=len).map(|offset| (from + offset) % len).find(enabled),
-        (Some(from), false) => (1..=len).map(|offset| (from + len - offset % len) % len).find(enabled),
+        (Some(from), false) => (1..=len)
+            .map(|offset| (from + len - offset % len) % len)
+            .find(enabled),
     }
 }
 
@@ -459,8 +474,18 @@ fn set_number(model: &mut FormModel, index: usize, requested: f64, out: &mut Vec
     if field.disabled || requested.is_nan() {
         return;
     }
-    if let ControlModel::Number { value, min, max, step }
-    | ControlModel::Slider { value, min, max, step } = &mut field.control
+    if let ControlModel::Number {
+        value,
+        min,
+        max,
+        step,
+    }
+    | ControlModel::Slider {
+        value,
+        min,
+        max,
+        step,
+    } = &mut field.control
     {
         let next = snap(requested, *min, *max, *step);
         if next != *value {
@@ -491,7 +516,9 @@ fn set_text(
         ControlModel::Text { value, entry, .. } => {
             let entry = *entry;
             let accepted = next.chars().filter(|c| entry.accepts(*c));
-            let next: String = accepted.take(entry.max_len().unwrap_or(usize::MAX)).collect();
+            let next: String = accepted
+                .take(entry.max_len().unwrap_or(usize::MAX))
+                .collect();
             (value, next)
         }
         ControlModel::TextArea { value, .. } => (value, next),
@@ -610,7 +637,9 @@ fn insert(
     let field = &mut model.fields[index];
     let (value, accepted) = match &mut field.control {
         ControlModel::Text { value, entry, .. } => {
-            let fits = entry.max_len().is_none_or(|max| value.chars().count() < max);
+            let fits = entry
+                .max_len()
+                .is_none_or(|max| value.chars().count() < max);
             let accepted = entry.accepts(c) && fits;
             (value, accepted)
         }
@@ -706,7 +735,12 @@ fn press(model: &mut FormModel, state: &mut FormState, hit: FormHit, out: &mut V
                 return;
             }
             if let ControlModel::Slider { min, max, .. } = model.fields[field].control {
-                set_number(model, field, min + fraction.clamp(0.0, 1.0) * (max - min), out);
+                set_number(
+                    model,
+                    field,
+                    min + fraction.clamp(0.0, 1.0) * (max - min),
+                    out,
+                );
             }
         }
         FormHit::Stepper { field, delta } => {

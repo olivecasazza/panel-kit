@@ -11,10 +11,10 @@
 //! returned root and spawn a new dropdown with the new list.
 
 use bevy::prelude::*;
-pub use panel_kit_core::widgets::dropdown::{DropdownAction, DropdownItem};
 use panel_kit_core::widgets::dropdown::{
     filter_items, group_items, highlight_next, DropdownState as CoreDropdownState,
 };
+pub use panel_kit_core::widgets::dropdown::{DropdownAction, DropdownItem};
 
 use crate::theme::BevyTheme;
 
@@ -191,32 +191,14 @@ struct DropdownView {
 /// Marks every entity the dropdown sync system knows how to paint.
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 enum DropdownPart {
-    Trigger {
-        dropdown: Entity,
-    },
-    TriggerLabel {
-        dropdown: Entity,
-    },
-    Popup {
-        dropdown: Entity,
-    },
-    Search {
-        dropdown: Entity,
-    },
-    List {
-        dropdown: Entity,
-    },
-    Group {
-        dropdown: Entity,
-        group: String,
-    },
-    Option {
-        dropdown: Entity,
-        value: String,
-    },
-    Empty {
-        dropdown: Entity,
-    },
+    Trigger { dropdown: Entity },
+    TriggerLabel { dropdown: Entity },
+    Popup { dropdown: Entity },
+    Search { dropdown: Entity },
+    List { dropdown: Entity },
+    Group { dropdown: Entity, group: String },
+    Option { dropdown: Entity, value: String },
+    Empty { dropdown: Entity },
 }
 
 impl DropdownPart {
@@ -630,11 +612,7 @@ mod tests {
         parts
     }
 
-    fn find_part(
-        app: &mut App,
-        root: Entity,
-        predicate: impl Fn(&DropdownPart) -> bool,
-    ) -> Entity {
+    fn find_part(app: &mut App, root: Entity, predicate: impl Fn(&DropdownPart) -> bool) -> Entity {
         parts(app)
             .into_iter()
             .find_map(|(entity, part)| {
@@ -685,7 +663,11 @@ mod tests {
 
     fn rendered_groups(app: &mut App, root: Entity) -> Vec<(String, Vec<String>)> {
         let list = find_part(app, root, |part| matches!(part, DropdownPart::List { .. }));
-        let groups = app.world().get::<Children>(list).expect("list children").to_vec();
+        let groups = app
+            .world()
+            .get::<Children>(list)
+            .expect("list children")
+            .to_vec();
         groups
             .iter()
             .filter_map(|group| {
@@ -746,7 +728,13 @@ mod tests {
             "pick a policy",
             true,
         );
-        let empty = spawn_dropdown(&mut app, &items, &DropdownState::default(), "pick a policy", true);
+        let empty = spawn_dropdown(
+            &mut app,
+            &items,
+            &DropdownState::default(),
+            "pick a policy",
+            true,
+        );
         let missing = spawn_dropdown(
             &mut app,
             &items,
@@ -776,8 +764,12 @@ mod tests {
         let mut app = test_app();
         let root = spawn_dropdown(&mut app, &items, &DropdownState::default(), "select…", true);
         app.update();
-        let trigger = find_part(&mut app, root, |part| matches!(part, DropdownPart::Trigger { .. }));
-        let popup = find_part(&mut app, root, |part| matches!(part, DropdownPart::Popup { .. }));
+        let trigger = find_part(&mut app, root, |part| {
+            matches!(part, DropdownPart::Trigger { .. })
+        });
+        let popup = find_part(&mut app, root, |part| {
+            matches!(part, DropdownPart::Popup { .. })
+        });
 
         assert_eq!(display_of(&app, popup), Display::None);
         press(&mut app, trigger);
@@ -813,9 +805,11 @@ mod tests {
         let mut app = test_app();
         let root = spawn_dropdown(&mut app, &items, &DropdownState::opened(), "select…", true);
         app.update();
-        let option = find_part(&mut app, root, |part| {
-            matches!(part, DropdownPart::Option { value, .. } if value.as_str() == "v74-001")
-        });
+        let option = find_part(
+            &mut app,
+            root,
+            |part| matches!(part, DropdownPart::Option { value, .. } if value.as_str() == "v74-001"),
+        );
         let trigger_label = find_part(&mut app, root, |part| {
             matches!(part, DropdownPart::TriggerLabel { .. })
         });
@@ -826,7 +820,10 @@ mod tests {
         assert_eq!(state.selected.as_deref(), Some("v74-001"));
         assert!(!state.is_open());
         assert_eq!(text_of(&app, trigger_label), "velocity tracker");
-        assert_eq!(background_of(&app, option), option_background(&BevyTheme::default(), false, true));
+        assert_eq!(
+            background_of(&app, option),
+            option_background(&BevyTheme::default(), false, true)
+        );
         assert_eq!(
             actions(&mut app),
             vec![
@@ -862,9 +859,11 @@ mod tests {
             rendered_groups(&mut app, root),
             vec![("c1".to_string(), vec!["real trot".to_string()])]
         );
-        let c2 = find_part(&mut app, root, |part| {
-            matches!(part, DropdownPart::Group { group, .. } if group.as_str() == "c2")
-        });
+        let c2 = find_part(
+            &mut app,
+            root,
+            |part| matches!(part, DropdownPart::Group { group, .. } if group.as_str() == "c2"),
+        );
         assert_eq!(display_of(&app, c2), Display::None);
 
         app.world_mut()
@@ -887,8 +886,12 @@ mod tests {
         let root = spawn_dropdown(&mut app, &items, &state, "select…", true);
         app.update();
 
-        let empty = find_part(&mut app, root, |part| matches!(part, DropdownPart::Empty { .. }));
-        let group = find_part(&mut app, root, |part| matches!(part, DropdownPart::Group { .. }));
+        let empty = find_part(&mut app, root, |part| {
+            matches!(part, DropdownPart::Empty { .. })
+        });
+        let group = find_part(&mut app, root, |part| {
+            matches!(part, DropdownPart::Group { .. })
+        });
         assert_eq!(display_of(&app, empty), Display::Flex);
         assert_eq!(text_of(&app, empty), "no matches");
         assert_eq!(display_of(&app, group), Display::None);
@@ -901,7 +904,9 @@ mod tests {
         let root = spawn_dropdown(&mut app, &[], &DropdownState::opened(), "select…", true);
         app.update();
 
-        let empty = find_part(&mut app, root, |part| matches!(part, DropdownPart::Empty { .. }));
+        let empty = find_part(&mut app, root, |part| {
+            matches!(part, DropdownPart::Empty { .. })
+        });
         assert_eq!(display_of(&app, empty), Display::Flex);
         assert_eq!(text_of(&app, empty), "no matches");
     }
@@ -920,14 +925,19 @@ mod tests {
         assert_eq!(
             rendered_groups(&mut app, root),
             vec![
-                ("g2".to_string(), vec!["alpha".to_string(), "gamma".to_string()]),
+                (
+                    "g2".to_string(),
+                    vec!["alpha".to_string(), "gamma".to_string()]
+                ),
                 ("g1".to_string(), vec!["beta".to_string()]),
             ]
         );
 
-        let g2 = find_part(&mut app, root, |part| {
-            matches!(part, DropdownPart::Group { group, .. } if group.as_str() == "g2")
-        });
+        let g2 = find_part(
+            &mut app,
+            root,
+            |part| matches!(part, DropdownPart::Group { group, .. } if group.as_str() == "g2"),
+        );
         let first_child = app.world().get::<Children>(g2).expect("group children")[0];
         assert_eq!(text_of(&app, first_child), "g2");
     }
@@ -939,7 +949,9 @@ mod tests {
         let root = spawn_dropdown(&mut app, &items, &DropdownState::opened(), "select…", true);
         app.update();
 
-        let group = find_part(&mut app, root, |part| matches!(part, DropdownPart::Group { .. }));
+        let group = find_part(&mut app, root, |part| {
+            matches!(part, DropdownPart::Group { .. })
+        });
         let first_child = app.world().get::<Children>(group).expect("group children")[0];
         assert!(matches!(
             app.world().get::<DropdownPart>(first_child),
@@ -968,13 +980,20 @@ mod tests {
         let root = spawn_dropdown(&mut app, &items, &state, "select…", true);
         app.update();
 
-        let first = find_part(&mut app, root, |part| {
-            matches!(part, DropdownPart::Option { value, .. } if value.as_str() == "a")
-        });
-        let second = find_part(&mut app, root, |part| {
-            matches!(part, DropdownPart::Option { value, .. } if value.as_str() == "b")
-        });
-        assert_eq!(background_of(&app, first), option_background(&BevyTheme::default(), true, false));
+        let first = find_part(
+            &mut app,
+            root,
+            |part| matches!(part, DropdownPart::Option { value, .. } if value.as_str() == "a"),
+        );
+        let second = find_part(
+            &mut app,
+            root,
+            |part| matches!(part, DropdownPart::Option { value, .. } if value.as_str() == "b"),
+        );
+        assert_eq!(
+            background_of(&app, first),
+            option_background(&BevyTheme::default(), true, false)
+        );
         assert_eq!(background_of(&app, second), Color::NONE);
     }
 

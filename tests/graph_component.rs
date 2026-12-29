@@ -9,7 +9,9 @@ mod graph_component;
 
 use graph_component::graph_layout::{FORCE_LENGTH, FORCE_MIN_MASS};
 use graph_component::{describe, edge_physics, force_options, node_physics};
-use panel_kit_core::widgets::graph::{GraphEdge, GraphLayout, GraphModel, GraphNode, LayoutAlgorithm};
+use panel_kit_core::widgets::graph::{
+    GraphEdge, GraphLayout, GraphModel, GraphNode, LayoutAlgorithm,
+};
 use std::collections::BTreeMap;
 
 fn node(id: &str, mass: f64, repulsion: f64) -> GraphNode {
@@ -26,22 +28,44 @@ fn node(id: &str, mass: f64, repulsion: f64) -> GraphNode {
 }
 
 fn edge(source: u32, target: u32, weight: f64, rest_length: f64) -> GraphEdge {
-    GraphEdge { source, target, kind: "k".into(), weight, rest_length }
+    GraphEdge {
+        source,
+        target,
+        kind: "k".into(),
+        weight,
+        rest_length,
+    }
 }
 
 #[test]
 fn node_charges_keep_the_models_ratios_at_unit_mean() {
     // head 9, tail 3, solvent 0.5: mean 4.1666…
     let model = GraphModel {
-        nodes: vec![node("head", 1.0, 9.0), node("tail", 1.5, 3.0), node("solvent", 0.25, 0.5)],
+        nodes: vec![
+            node("head", 1.0, 9.0),
+            node("tail", 1.5, 3.0),
+            node("solvent", 0.25, 0.5),
+        ],
         edges: vec![],
     };
     let physics = node_physics(&model);
     let mean = physics.iter().map(|p| p.repulsion).sum::<f32>() / 3.0;
-    assert!((mean - 1.0).abs() < 1e-5, "charges are normalised to unit mean: {mean}");
-    assert!((physics[0].repulsion / physics[1].repulsion - 3.0).abs() < 1e-5, "head is 3x tail");
-    assert!((physics[1].repulsion / physics[2].repulsion - 6.0).abs() < 1e-5, "tail is 6x solvent");
-    assert_eq!([physics[0].mass, physics[1].mass, physics[2].mass], [1.0, 1.5, 0.25]);
+    assert!(
+        (mean - 1.0).abs() < 1e-5,
+        "charges are normalised to unit mean: {mean}"
+    );
+    assert!(
+        (physics[0].repulsion / physics[1].repulsion - 3.0).abs() < 1e-5,
+        "head is 3x tail"
+    );
+    assert!(
+        (physics[1].repulsion / physics[2].repulsion - 6.0).abs() < 1e-5,
+        "tail is 6x solvent"
+    );
+    assert_eq!(
+        [physics[0].mass, physics[1].mass, physics[2].mass],
+        [1.0, 1.5, 0.25]
+    );
 }
 
 #[test]
@@ -52,9 +76,18 @@ fn unusable_physics_falls_back_without_poisoning_the_rest() {
     };
     let nodes = node_physics(&model);
     assert_eq!(nodes[0].mass, 1.0, "a non-finite mass is unit mass");
-    assert_eq!(nodes[0].repulsion, 1.0, "a non-positive charge is unit charge");
-    assert_eq!(nodes[1].mass, FORCE_MIN_MASS as f32, "a weightless node keeps the floor mass");
-    assert_eq!(nodes[1].repulsion, 2.0, "the mean counts every node, as the CPU solve does");
+    assert_eq!(
+        nodes[0].repulsion, 1.0,
+        "a non-positive charge is unit charge"
+    );
+    assert_eq!(
+        nodes[1].mass, FORCE_MIN_MASS as f32,
+        "a weightless node keeps the floor mass"
+    );
+    assert_eq!(
+        nodes[1].repulsion, 2.0,
+        "the mean counts every node, as the CPU solve does"
+    );
     let edges = edge_physics(&model);
     assert_eq!((edges[0].weight, edges[0].rest_length), (1.0, 0.0));
 }
@@ -80,7 +113,10 @@ fn engine_options_keep_the_engines_stable_ratio_at_the_canonical_length() {
     // base bond (weight 5) lands on the defaults' unit stiffness.
     assert!((options.spring_k * 5.0 - defaults.spring_k).abs() < 1e-6);
     assert_eq!(options.repulsion_radius as f64, 4.0 * FORCE_LENGTH);
-    assert!(options.gravity > 0.0 && options.gravity < defaults.gravity, "weaker centring than the defaults");
+    assert!(
+        options.gravity > 0.0 && options.gravity < defaults.gravity,
+        "weaker centring than the defaults"
+    );
 }
 
 #[test]

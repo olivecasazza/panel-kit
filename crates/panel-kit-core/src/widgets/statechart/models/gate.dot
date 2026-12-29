@@ -1,0 +1,21 @@
+strict digraph DiskGraph {
+nodesep=0.35;
+subgraph cluster_graph {
+color="white";
+1101972546330510830 [label="/\\ status = \"none\"\n/\\ approval = \"none\"",style = filled]
+1101972546330510830 -> 134312775783054917 [label="Create",color="black",fontcolor="black"];
+134312775783054917 [label="/\\ status = \"o1\"\n/\\ approval = \"none\""];
+1101972546330510830 -> -8723008624154562291 [label="Create",color="black",fontcolor="black"];
+-8723008624154562291 [label="/\\ status = \"g1\"\n/\\ approval = \"pending\""];
+134312775783054917 -> -8085391085174266444 [label="Close",color="black",fontcolor="black"];
+-8085391085174266444 [label="/\\ status = \"done\"\n/\\ approval = \"none\""];
+134312775783054917 -> 134312775783054917 [label="Touch",color="black",fontcolor="black"];
+-8723008624154562291 -> 368759032770856638 [label="Decide",color="black",fontcolor="black"];
+368759032770856638 [label="/\\ status = \"g1\"\n/\\ approval = \"ok\""];
+-8085391085174266444 -> -8085391085174266444 [label="Touch",color="black",fontcolor="black"];
+368759032770856638 -> 134312775783054917 [label="Release",color="black",fontcolor="black"];
+{rank = same; 1101972546330510830;}
+{rank = same; 134312775783054917;-8723008624154562291;}
+{rank = same; 368759032770856638;-8085391085174266444;}
+}
+}

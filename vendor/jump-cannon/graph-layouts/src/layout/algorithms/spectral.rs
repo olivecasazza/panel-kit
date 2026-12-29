@@ -76,8 +76,11 @@ impl StaticLayout for SpectralLayout {
             return Ok(Vec::new());
         }
 
-        let index: std::collections::HashMap<&String, usize> =
-            node_order.iter().enumerate().map(|(i, &id)| (id, i)).collect();
+        let index: std::collections::HashMap<&String, usize> = node_order
+            .iter()
+            .enumerate()
+            .map(|(i, &id)| (id, i))
+            .collect();
 
         // Undirected adjacency (dedup parallel edges + self-loops) as CSR-ish
         // neighbour lists; degrees for the Laplacian diagonal.
@@ -243,9 +246,11 @@ mod tests {
 
     #[test]
     fn empty_and_singleton_do_not_panic() {
-        assert!(SpectralLayout::solve(&SpectralSettings::default(), &Graph::new())
-            .unwrap()
-            .is_empty());
+        assert!(
+            SpectralLayout::solve(&SpectralSettings::default(), &Graph::new())
+                .unwrap()
+                .is_empty()
+        );
         let mut g = Graph::new();
         g.add_node(Node::new("solo"));
         let out = SpectralLayout::solve(&SpectralSettings::default(), &g).unwrap();

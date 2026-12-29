@@ -33,7 +33,7 @@ use panel_kit_tui::input::{
 };
 use panel_kit_tui::store::JsonFileLayoutStore;
 use panel_kit_tui::widgets::{self, TuiHitBuffer};
-use panel_kit_tui::{rect_from_region, TerminalCharset, ResolvedTuiTheme};
+use panel_kit_tui::{rect_from_region, ResolvedTuiTheme, TerminalCharset};
 use ratatui::layout::{Position, Rect};
 use workspace_canary::content::{render_content, ContentRenderContext, DemoData};
 
@@ -242,7 +242,11 @@ impl NativeCanary {
             return Ok(false);
         }
         if matches!(event.code, KeyCode::PageUp | KeyCode::PageDown) {
-            let rows = if matches!(event.code, KeyCode::PageUp) { -4.0 } else { 4.0 };
+            let rows = if matches!(event.code, KeyCode::PageUp) {
+                -4.0
+            } else {
+                4.0
+            };
             self.page_scroll(rows)?;
             return Ok(false);
         }
@@ -296,9 +300,10 @@ impl NativeCanary {
                 .iter()
                 .find(|(rect, _)| rect.contains(at))
             {
-                self.demo
-                    .actions
-                    .push(format!("{:?}", self.demo.badges[*index].primary_action()));
+                // A static badge is a label: the click lands on nothing.
+                if let Some(action) = self.demo.badges[*index].primary_action() {
+                    self.demo.actions.push(format!("{action:?}"));
+                }
                 return Ok(());
             }
             if self.demo.theme_zone.contains(at) {

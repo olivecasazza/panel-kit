@@ -171,7 +171,10 @@ pub fn edge_length_cv(positions: &[f32], edges: &[(u32, u32)]) -> f32 {
 /// non-crossing (strict proper-intersection test).
 pub fn edge_crossings(positions: &[f32], edges: &[(u32, u32)]) -> u32 {
     fn pt(positions: &[f32], i: u32) -> (f64, f64) {
-        (positions[3 * i as usize] as f64, positions[3 * i as usize + 1] as f64)
+        (
+            positions[3 * i as usize] as f64,
+            positions[3 * i as usize + 1] as f64,
+        )
     }
     // Signed area of triangle (a, b, c); sign = orientation.
     fn ccw(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> f64 {
@@ -225,7 +228,10 @@ mod tests {
         // Scale every coordinate by 10× — normalized stress must not change.
         let scaled: Vec<f32> = pos.iter().map(|v| v * 10.0).collect();
         let big = scale_normalized_stress(&scaled, &terms);
-        assert!((base - big).abs() < 1e-5, "not scale invariant: {base} vs {big}");
+        assert!(
+            (base - big).abs() < 1e-5,
+            "not scale invariant: {base} vs {big}"
+        );
         // Raw stress, by contrast, IS scale-sensitive (sanity on the distinction).
         assert!((stress(&pos, &terms) - stress(&scaled, &terms)).abs() > 1e-3);
     }

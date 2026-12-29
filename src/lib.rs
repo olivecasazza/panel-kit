@@ -87,7 +87,7 @@
 //!         clamp: &Clamp::WEB,
 //!         chrome: &chrome,
 //!         tile_grid: None,
-//!         tiled_origin: None,
+//!         tiled_placement: None,
 //!     }).expect("graph is visible");
 //!
 //!     widgets::panel::panel_surface(projected, Some("graph"), rsx! { "graph body" })
@@ -173,6 +173,8 @@ pub mod canary;
 #[cfg(feature = "web-runtime")]
 pub mod editor;
 #[cfg(feature = "web-runtime")]
+pub mod export;
+#[cfg(feature = "web-runtime")]
 pub mod grafana;
 #[cfg(feature = "web-runtime")]
 pub mod ide;
@@ -182,10 +184,10 @@ pub mod input;
 pub mod keepalive;
 #[cfg(feature = "web-runtime")]
 pub mod loading;
-#[cfg(feature = "spec-plan")]
-pub mod spec_plan;
 #[cfg(feature = "web-runtime")]
 pub mod section_view;
+#[cfg(feature = "spec-plan")]
+pub mod spec_plan;
 #[cfg(feature = "web-runtime")]
 pub mod spec_workspace;
 #[cfg(feature = "web-runtime")]

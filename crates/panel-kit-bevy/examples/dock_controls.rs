@@ -68,7 +68,13 @@ pub fn paint_dock_controls(
             })
             .with_children(|group| {
                 dock_button(group, theme, DockControl::MoveSnap, Some(state.0), "move");
-                dock_button(group, theme, DockControl::ResizeSnap, Some(state.1), "resize");
+                dock_button(
+                    group,
+                    theme,
+                    DockControl::ResizeSnap,
+                    Some(state.1),
+                    "resize",
+                );
                 dock_button(group, theme, DockControl::ResetLayout, None, "reset layout");
             });
         });
@@ -112,7 +118,11 @@ fn dock_button(
         .with_children(|button| {
             if let Some(on) = on {
                 let glyph = if on { "●" } else { "○" };
-                let tint = if on { theme.highlight } else { theme.text_muted };
+                let tint = if on {
+                    theme.highlight
+                } else {
+                    theme.text_muted
+                };
                 styled_text(button, glyph, style.color(tint));
             }
             styled_text(button, label, style.color(ink));

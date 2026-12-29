@@ -107,14 +107,24 @@ mod tests {
         assert_eq!(px.layout.units, Units::CssPx);
         assert_eq!(px.layout.viewport, [1440.0, 800.0]);
         assert_eq!(
-            (px.initial.viewport.width, px.initial.viewport.height, px.initial.viewport.units),
+            (
+                px.initial.viewport.width,
+                px.initial.viewport.height,
+                px.initial.viewport.units
+            ),
             (1440.0, 800.0, Units::CssPx)
         );
         // Notes window: x 2, y 2, w 36, h 12 cells.
         let notes = px.initial.panels[0];
-        assert_eq!((notes.x, notes.y, notes.w, notes.h), (24.0, 40.0, 432.0, 240.0));
+        assert_eq!(
+            (notes.x, notes.y, notes.w, notes.h),
+            (24.0, 40.0, 432.0, 240.0)
+        );
         let window = &px.panels[0].window;
-        assert_eq!((window.x, window.y, window.w, window.h), (24.0, 40.0, 432.0, 240.0));
+        assert_eq!(
+            (window.x, window.y, window.w, window.h),
+            (24.0, 40.0, 432.0, 240.0)
+        );
 
         // Clamp::CELLS: floor 24×8, min 20×5, inner 2, edge 0.
         let clamp = px.layout.clamp;
@@ -127,10 +137,16 @@ mod tests {
         assert_eq!((tile.resize.row, tile.resize.col_floor), (80.0, 144.0));
         assert_eq!((tile.row_min, tile.gap, tile.padding), (20.0, 12.0, 0.0));
 
-        assert_eq!((px.surface.compact_max, px.surface.tablet_max), (720.0, 1320.0));
+        assert_eq!(
+            (px.surface.compact_max, px.surface.tablet_max),
+            (720.0, 1320.0)
+        );
         // CommandStep::CELLS 2 / 1; keymaps carry no lengths and pass through.
         assert_eq!((px.input.steps.coarse, px.input.steps.fine), (24.0, 12.0));
-        assert_eq!(px.input.keymaps, resolved_from(valid_spec_json()).input.keymaps);
+        assert_eq!(
+            px.input.keymaps,
+            resolved_from(valid_spec_json()).input.keymaps
+        );
 
         let pixel = ChromeProjectionInput::full(ChromeMetrics::WEB);
         assert_eq!(px.chrome.metrics, ChromeMetrics::WEB);

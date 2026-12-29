@@ -17,11 +17,11 @@ use std::sync::LazyLock;
 
 use dioxus::events::{Key, KeyboardEvent, PointerEvent as DioxusPointerEvent};
 use dioxus::prelude::*;
+use graph_view::render;
 use panel_kit::CSS;
 use panel_kit_core::reducer::{Viewport, WorkspaceEvent};
 use panel_kit_core::widgets::ContentSpec;
 use panel_kit_core::Units;
-use graph_view::render;
 use panel_kit_grammar::Topos;
 use wasm_bindgen::{JsCast, JsValue};
 
@@ -65,8 +65,11 @@ static SPECS: Specs<'static> = Specs {
 
 /// The trace regime's workspace spec, for the spec resolver hook, which
 /// requires `&'static str`.
-static INITIAL_WORKSPACE: LazyLock<String> =
-    LazyLock::new(|| Topos::from_json_str(TRACE_TOPOS).expect("the trace topos is embedded").workspace_json());
+static INITIAL_WORKSPACE: LazyLock<String> = LazyLock::new(|| {
+    Topos::from_json_str(TRACE_TOPOS)
+        .expect("the trace topos is embedded")
+        .workspace_json()
+});
 
 type Host = Signal<Result<AutoloopHost, String>>;
 /// `(is_error, message)` for the top bar.
@@ -78,7 +81,11 @@ fn main() {
 
 fn browser_viewport() -> Viewport {
     let (width, height) = panel_kit::surface::viewport_size();
-    Viewport { width, height, units: Units::CssPx }
+    Viewport {
+        width,
+        height,
+        units: Units::CssPx,
+    }
 }
 
 fn js_error(value: JsValue) -> String {
@@ -92,17 +99,20 @@ async fn request(url: &str, body: Option<Vec<u8>>) -> Result<(u16, String), Stri
     if let Some(body) = body {
         let text = String::from_utf8(body).map_err(|e| e.to_string())?;
         let headers = web_sys::Headers::new().map_err(js_error)?;
-        headers.set("content-type", "application/json").map_err(js_error)?;
+        headers
+            .set("content-type", "application/json")
+            .map_err(js_error)?;
         init.set_method("POST");
         init.set_headers(&headers);
         init.set_body(&JsValue::from_str(&text));
     }
     let window = web_sys::window().ok_or("no window")?;
-    let response: web_sys::Response = wasm_bindgen_futures::JsFuture::from(window.fetch_with_str_and_init(url, &init))
-        .await
-        .map_err(js_error)?
-        .dyn_into()
-        .map_err(js_error)?;
+    let response: web_sys::Response =
+        wasm_bindgen_futures::JsFuture::from(window.fetch_with_str_and_init(url, &init))
+            .await
+            .map_err(js_error)?
+            .dyn_into()
+            .map_err(js_error)?;
     let text = wasm_bindgen_futures::JsFuture::from(response.text().map_err(js_error)?)
         .await
         .map_err(js_error)?
@@ -124,7 +134,11 @@ async fn reload(mut host: Host, mut status: Status) {
     }
     .await;
     let loaded = fetched.and_then(|(trace, site)| {
-        host.with_mut(|host| host.as_mut().map_err(|e| e.clone()).and_then(|host| host.load(&trace, &site)))
+        host.with_mut(|host| {
+            host.as_mut()
+                .map_err(|e| e.clone())
+                .and_then(|host| host.load(&trace, &site))
+        })
     });
     match loaded {
         Ok(()) => status.set((false, "loaded".to_owned())),
@@ -136,7 +150,12 @@ async fn reload(mut host: Host, mut status: Status) {
 fn open_draft(host: Host, binding: &str, object: &str, edit: &str) -> Option<EditDraft> {
     let host = host.read();
     let host = host.as_ref().ok()?;
-    Some(EditDraft::open(binding, host.object(object)?, edit, host.edit(edit)?))
+    Some(EditDraft::open(
+        binding,
+        host.object(object)?,
+        edit,
+        host.edit(edit)?,
+    ))
 }
 
 /// The workspace binding the graph panel is declared under.
@@ -147,9 +166,18 @@ const GRAPH: &str = "autoloop.graph";
 /// has an editable row opens that row's first edit.
 #[component]
 fn AutoloopGraph(host: Host, draft: Signal<Option<EditDraft>>) -> Element {
-    let ids = use_memo(move || host.read().as_ref().ok().and_then(AutoloopHost::graph).map(|g| g.ids).unwrap_or_default());
+    let ids = use_memo(move || {
+        host.read()
+            .as_ref()
+            .ok()
+            .and_then(AutoloopHost::graph)
+            .map(|g| g.ids)
+            .unwrap_or_default()
+    });
     use_effect(move || {
-        let Some(graph) = host.read().as_ref().ok().and_then(AutoloopHost::graph) else { return };
+        let Some(graph) = host.read().as_ref().ok().and_then(AutoloopHost::graph) else {
+            return;
+        };
         let n = graph.ids.len();
         let colors = graph
             .sort_index
@@ -162,7 +190,11 @@ fn AutoloopGraph(host: Host, draft: Signal<Option<EditDraft>>) -> Element {
         // Mass sets relative size within the regime: its heaviest sort draws
         // at jump-cannon's uniform node size (2.0).
         let heaviest = graph.mass.iter().copied().fold(f32::MIN_POSITIVE, f32::max);
-        let sizes = graph.mass.iter().map(|mass| 2.0 * mass / heaviest).collect();
+        let sizes = graph
+            .mass
+            .iter()
+            .map(|mass| 2.0 * mass / heaviest)
+            .collect();
         render::mount_canvas(render::Scene {
             positions: render::data::spawn_on_unit_sphere(n, 800.0),
             edges: graph.edges,
@@ -172,7 +204,8 @@ fn AutoloopGraph(host: Host, draft: Signal<Option<EditDraft>>) -> Element {
             edge_physics: None,
         });
     });
-    let pick = move |x: f32, y: f32| render::pick(x, y).and_then(|i| ids.read().get(i as usize).cloned());
+    let pick =
+        move |x: f32, y: f32| render::pick(x, y).and_then(|i| ids.read().get(i as usize).cloned());
 
     rsx! {
         graph_view::GraphView {
@@ -194,7 +227,12 @@ fn AutoloopGraph(host: Host, draft: Signal<Option<EditDraft>>) -> Element {
 
 /// Paint one binding from the active regime; rows of a table that offers
 /// edits open a draft on their object.
-fn host_content(host: Host, mut draft: Signal<Option<EditDraft>>, id: &str, content: &ContentSpec) -> Element {
+fn host_content(
+    host: Host,
+    mut draft: Signal<Option<EditDraft>>,
+    id: &str,
+    content: &ContentSpec,
+) -> Element {
     if id == GRAPH {
         return rsx! { AutoloopGraph { host, draft } };
     }
@@ -203,7 +241,11 @@ fn host_content(host: Host, mut draft: Signal<Option<EditDraft>>, id: &str, cont
         return rsx! { div { class: "pk-content pk-content-unbound", "host failed to start" } };
     };
     let Some(section) = state.resolve(id) else {
-        let what = if state.is_loaded() { "unbound" } else { "loading" };
+        let what = if state.is_loaded() {
+            "unbound"
+        } else {
+            "loading"
+        };
         return rsx! {
             div { class: "pk-content pk-content-unbound", role: "group", aria_label: "{what} binding {id}", "{what}: {id}" }
         };
@@ -226,26 +268,44 @@ fn host_content(host: Host, mut draft: Signal<Option<EditDraft>>, id: &str, cont
 
 /// The open draft's form; writing POSTs the emitted bytes and reloads.
 fn draft_form(host: Host, mut draft: Signal<Option<EditDraft>>, mut status: Status) -> Element {
-    let Some(open) = draft.read().clone() else { return rsx! {} };
+    let Some(open) = draft.read().clone() else {
+        return rsx! {};
+    };
     let state = host.read();
-    let Ok(state) = state.as_ref() else { return rsx! {} };
-    let Some(edit) = state.edit(&open.edit) else { return rsx! {} };
+    let Ok(state) = state.as_ref() else {
+        return rsx! {};
+    };
+    let Some(edit) = state.edit(&open.edit) else {
+        return rsx! {};
+    };
     let offered: Vec<(String, String)> = state
         .row_edits(&open.binding)
         .and_then(|rows| rows.iter().find(|row| row.object == open.object))
         .map(|row| {
-            row.edits.iter().map(|id| (id.clone(), state.edit(id).map_or(id.clone(), |e| e.label.clone()))).collect()
+            row.edits
+                .iter()
+                .map(|id| {
+                    (
+                        id.clone(),
+                        state.edit(id).map_or(id.clone(), |e| e.label.clone()),
+                    )
+                })
+                .collect()
         })
         .unwrap_or_default();
-    let title = state.object(&open.object).map(|o| o.title.clone()).unwrap_or_default();
+    let title = state
+        .object(&open.object)
+        .map(|o| o.title.clone())
+        .unwrap_or_default();
     let (binding, object) = (open.binding.clone(), open.object.clone());
-    let on_choose = EventHandler::new(move |edit: String| draft.set(open_draft(host, &binding, &object, &edit)));
+    let on_choose = EventHandler::new(move |edit: String| {
+        draft.set(open_draft(host, &binding, &object, &edit))
+    });
     let on_submit = EventHandler::new(move |submitted: EditDraft| {
-        let written = host
-            .read()
-            .as_ref()
-            .map_err(Clone::clone)
-            .and_then(|h| h.write(&submitted.edit, &submitted.object, submitted.values.clone()));
+        let written =
+            host.read().as_ref().map_err(Clone::clone).and_then(|h| {
+                h.write(&submitted.edit, &submitted.object, submitted.values.clone())
+            });
         let bytes = match written {
             Ok(bytes) => bytes,
             Err(error) => return status.set((true, error)),
@@ -281,16 +341,21 @@ fn App() -> Element {
     // The viewport observer captures the workspace it mounted with; a regime
     // switch installs a new one, so the signal is read per event instead.
     let observed = workspace;
-    let _viewport = panel_kit::surface::observe_viewport(EventHandler::new(move |size: Viewport| {
-        let current = observed.read();
-        spec_workspace::workspace_event_handler(&current).call(WorkspaceEvent::ViewportChanged {
-            size,
-            policy: current.resolved.surface.resize_policy,
-        });
-    }));
+    let _viewport =
+        panel_kit::surface::observe_viewport(EventHandler::new(move |size: Viewport| {
+            let current = observed.read();
+            spec_workspace::workspace_event_handler(&current).call(
+                WorkspaceEvent::ViewportChanged {
+                    size,
+                    policy: current.resolved.surface.resize_policy,
+                },
+            );
+        }));
 
     let mut switch_topos = move |id: &str| {
-        let Some(json) = host.read().as_ref().ok().and_then(|h| h.workspace_json(id)) else { return };
+        let Some(json) = host.read().as_ref().ok().and_then(|h| h.workspace_json(id)) else {
+            return;
+        };
         if !host.with_mut(|h| h.as_mut().is_ok_and(|h| h.set_active(id))) {
             return;
         }
@@ -316,7 +381,13 @@ fn App() -> Element {
             if let Key::Character(character) = event.key() {
                 match character.as_str() {
                     "t" => {
-                        let next = host.read().as_ref().ok().map(|h| if h.active_id() == TRACE { CONTROL } else { TRACE });
+                        let next = host.read().as_ref().ok().map(|h| {
+                            if h.active_id() == TRACE {
+                                CONTROL
+                            } else {
+                                TRACE
+                            }
+                        });
                         if let Some(next) = next {
                             switch_topos(next);
                         }
@@ -349,7 +420,10 @@ fn App() -> Element {
     let frame = spec_workspace::project_workspace(&current, &snapshot, &mut scratch);
     let root_class = panel_kit::widgets::root::root_class(&frame);
     let workspace_class = spec_workspace::workspace_area_class(&frame);
-    let workspace_style = frame.tile_grid.map(panel_kit::widgets::root::tile_grid_style).unwrap_or_default();
+    let workspace_style = frame
+        .tile_grid
+        .map(panel_kit::widgets::root::tile_grid_style)
+        .unwrap_or_default();
 
     let (active, startup_error) = match host.read().as_ref() {
         Ok(h) => (h.active_id().to_owned(), None),
@@ -375,7 +449,8 @@ fn App() -> Element {
         })
         .collect();
 
-    let binding_content = move |id: &str, content: &ContentSpec| host_content(host, draft, id, content);
+    let binding_content =
+        move |id: &str, content: &ContentSpec| host_content(host, draft, id, content);
 
     rsx! {
         style { {CSS} }

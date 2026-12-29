@@ -78,7 +78,9 @@ pub enum RepulsionMode {
 }
 
 impl Default for RepulsionMode {
-    fn default() -> Self { RepulsionMode::BarnesHut }
+    fn default() -> Self {
+        RepulsionMode::BarnesHut
+    }
 }
 
 /// Pairwise force law shared by the spring and repulsion kernels.
@@ -100,7 +102,9 @@ pub enum ForceModel {
 }
 
 impl Default for ForceModel {
-    fn default() -> Self { ForceModel::SpringElectrical }
+    fn default() -> Self {
+        ForceModel::SpringElectrical
+    }
 }
 
 impl ForceModel {
@@ -366,26 +370,26 @@ impl GpuForceOptions {
             theta: o_theta,
             repulsion_samples: o_repulsion_samples,
         } = other;
-        repulsion.to_bits()           == o_repulsion.to_bits()
-            && spring_k.to_bits()         == o_spring_k.to_bits()
-            && spring_len.to_bits()       == o_spring_len.to_bits()
-            && gravity.to_bits()          == o_gravity.to_bits()
-            && damping.to_bits()          == o_damping.to_bits()
-            && dt.to_bits()               == o_dt.to_bits()
-            && steps_per_call             == o_steps_per_call
+        repulsion.to_bits() == o_repulsion.to_bits()
+            && spring_k.to_bits() == o_spring_k.to_bits()
+            && spring_len.to_bits() == o_spring_len.to_bits()
+            && gravity.to_bits() == o_gravity.to_bits()
+            && damping.to_bits() == o_damping.to_bits()
+            && dt.to_bits() == o_dt.to_bits()
+            && steps_per_call == o_steps_per_call
             && repulsion_radius.to_bits() == o_repulsion_radius.to_bits()
-            && cooling_alpha.to_bits()    == o_cooling_alpha.to_bits()
-            && cooling_floor.to_bits()    == o_cooling_floor.to_bits()
+            && cooling_alpha.to_bits() == o_cooling_alpha.to_bits()
+            && cooling_floor.to_bits() == o_cooling_floor.to_bits()
             && energy_threshold.to_bits() == o_energy_threshold.to_bits()
-            && force_model                == o_force_model
-            && tfdp_alpha.to_bits()       == o_tfdp_alpha.to_bits()
-            && tfdp_beta.to_bits()        == o_tfdp_beta.to_bits()
-            && tfdp_gamma.to_bits()       == o_tfdp_gamma.to_bits()
-            && tfdp_k.to_bits()           == o_tfdp_k.to_bits()
-            && repulsion_mode             == o_repulsion_mode
-            && seed_mode                  == o_seed_mode
-            && theta.to_bits()            == o_theta.to_bits()
-            && repulsion_samples          == o_repulsion_samples
+            && force_model == o_force_model
+            && tfdp_alpha.to_bits() == o_tfdp_alpha.to_bits()
+            && tfdp_beta.to_bits() == o_tfdp_beta.to_bits()
+            && tfdp_gamma.to_bits() == o_tfdp_gamma.to_bits()
+            && tfdp_k.to_bits() == o_tfdp_k.to_bits()
+            && repulsion_mode == o_repulsion_mode
+            && seed_mode == o_seed_mode
+            && theta.to_bits() == o_theta.to_bits()
+            && repulsion_samples == o_repulsion_samples
     }
 
     /// N-aware defaults. The hand-tuned `Default` block (repulsion 4000,
@@ -406,10 +410,10 @@ impl GpuForceOptions {
         let cbrt = (n.max(1) as f32).powf(1.0 / 3.0);
         // Coefficient picked so cbrt(10000) * coeff ≈ 400 (the user's
         // approved spring_len for ~10k nodes).
-        let len  = (18.57 * cbrt).clamp(40.0, 1500.0);
+        let len = (18.57 * cbrt).clamp(40.0, 1500.0);
         let repl = (185.7 * cbrt).clamp(200.0, 50_000.0);
         o.spring_len = len;
-        o.repulsion  = repl;
+        o.repulsion = repl;
         o.repulsion_radius = (4.0 * len).max(160.0);
         // Scale the auto-halt energy threshold with the layout's
         // natural length. The fixed default (0.05) was tuned for the
@@ -428,7 +432,11 @@ impl GpuForceOptions {
         // Below ~10k nodes the CPU topo-fisheye / warmup seed is cheaper than
         // 16 levels of GPU dispatch overhead; above it, the fully-device
         // multilevel seed keeps large graphs off the host entirely.
-        o.seed_mode = if n > 10_000 { SeedMode::GpuMultilevel } else { SeedMode::Random };
+        o.seed_mode = if n > 10_000 {
+            SeedMode::GpuMultilevel
+        } else {
+            SeedMode::Random
+        };
         o
     }
 }
@@ -467,7 +475,6 @@ impl Default for GpuForceOptions {
         }
     }
 }
-
 
 // Hand-rolled serde so callers can pass JSON through the WASM bridge
 // without dragging serde derives onto wgpu types.
@@ -570,17 +577,20 @@ impl<'de> serde::Deserialize<'de> for GpuForceOptions {
             cooling_alpha: r.cooling_alpha.unwrap_or(def.cooling_alpha),
             cooling_floor: r.cooling_floor.unwrap_or(def.cooling_floor),
             energy_threshold: r.energy_threshold.unwrap_or(def.energy_threshold),
-            repulsion_mode: r.repulsion_mode
+            repulsion_mode: r
+                .repulsion_mode
                 .as_deref()
                 .map(RepulsionMode::from_str)
                 .unwrap_or(def.repulsion_mode),
-            seed_mode: r.seed_mode
+            seed_mode: r
+                .seed_mode
                 .as_deref()
                 .map(SeedMode::from_str)
                 .unwrap_or(def.seed_mode),
             theta: r.theta.unwrap_or(def.theta),
             repulsion_samples: r.repulsion_samples.unwrap_or(def.repulsion_samples),
-            force_model: r.force_model
+            force_model: r
+                .force_model
                 .as_deref()
                 .map(ForceModel::from_str)
                 .unwrap_or(def.force_model),
@@ -658,7 +668,6 @@ const DEFAULT_EDGE_PHYSICS: EdgePhysics = EdgePhysics {
     weight: 1.0,
     rest_length: 1.0,
 };
-
 
 /// Owns the wgpu device + queue when the layout is constructed via the
 /// legacy `run()` path. The shared/borrowed path leaves this `None` since
@@ -811,10 +820,11 @@ impl GpuForceLayout {
             let pc = precompute(graph, &self.options.seed_mode, self.options.spring_len);
             self.state = Some(GpuState::new_owned(&od.device, pc)?);
             if matches!(self.options.seed_mode, SeedMode::GpuMultilevel) {
-                self.state
-                    .as_mut()
-                    .unwrap()
-                    .run_multilevel_seed_owned(&od.device, &od.queue, &self.options);
+                self.state.as_mut().unwrap().run_multilevel_seed_owned(
+                    &od.device,
+                    &od.queue,
+                    &self.options,
+                );
             }
         }
 
@@ -970,10 +980,11 @@ impl GpuForceLayout {
             );
             self.state = Some(GpuState::new_owned(&od.device, pc)?);
             if matches!(self.options.seed_mode, SeedMode::GpuMultilevel) {
-                self.state
-                    .as_mut()
-                    .unwrap()
-                    .run_multilevel_seed_owned(&od.device, &od.queue, &self.options);
+                self.state.as_mut().unwrap().run_multilevel_seed_owned(
+                    &od.device,
+                    &od.queue,
+                    &self.options,
+                );
             }
         }
 
@@ -1054,7 +1065,9 @@ impl GpuForceLayout {
                         // as well as native (env_logger / pretty_env_logger).
                         log::info!(
                             "gpu_force: halted (max_ke={:.4} < threshold={:.4} after {} steps)",
-                            max_ke, self.options.energy_threshold, self.steps_since_wake
+                            max_ke,
+                            self.options.energy_threshold,
+                            self.steps_since_wake
                         );
                     }
                     self.halted = true;
@@ -1078,7 +1091,8 @@ impl GpuForceLayout {
         // Cool per call. Formula documented on `GpuForceOptions::cooling_alpha`.
         let alpha = self.options.cooling_alpha.clamp(0.5, 1.0);
         let floor = self.options.cooling_floor.clamp(0.0, 1.0);
-        state.effective_damping = (state.effective_damping * alpha).max(floor.min(self.options.damping));
+        state.effective_damping =
+            (state.effective_damping * alpha).max(floor.min(self.options.damping));
 
         // Barnes-Hut builds its octree on the GPU once per call, recorded
         // into the caller's encoder before the first force step. Zero host
@@ -1192,8 +1206,14 @@ impl GpuForceLayout {
                 state.n_nodes
             ));
         }
-        if let Some(m) = physics.iter().map(|p| p.mass).find(|m| !m.is_finite() || *m <= 0.0) {
-            return Err(format!("set_node_physics: mass must be finite and > 0, got {m}"));
+        if let Some(m) = physics
+            .iter()
+            .map(|p| p.mass)
+            .find(|m| !m.is_finite() || *m <= 0.0)
+        {
+            return Err(format!(
+                "set_node_physics: mass must be finite and > 0, got {m}"
+            ));
         }
         // Inertia is `velocities[i].w`; one 4-byte strided write per node so
         // the live xyz velocity is left alone.
@@ -1269,7 +1289,11 @@ impl GpuForceLayout {
     /// after [`GpuForceLayout::set_node_physics`] so the Barnes-Hut octree
     /// (which reads `positions_in[i].w`) sees the same charges the force
     /// kernel does.
-    pub fn sync_charges_to(&self, queue: &wgpu::Queue, shared_buffer: &wgpu::Buffer) -> Result<(), String> {
+    pub fn sync_charges_to(
+        &self,
+        queue: &wgpu::Queue,
+        shared_buffer: &wgpu::Buffer,
+    ) -> Result<(), String> {
         let Some(state) = self.state.as_ref() else {
             return Err("layout not initialised".to_string());
         };
@@ -1282,11 +1306,7 @@ impl GpuForceLayout {
         let Some(state) = self.state.as_ref() else {
             return Err("layout not initialised".to_string());
         };
-        Ok(state
-            .node_physics_cpu
-            .iter()
-            .map(|p| p.repulsion)
-            .collect())
+        Ok(state.node_physics_cpu.iter().map(|p| p.repulsion).collect())
     }
 }
 
@@ -1329,9 +1349,11 @@ fn encode_owned_steps(
     // reading the current positions. No host readback, no CPU tree.
     if matches!(options.repulsion_mode, RepulsionMode::BarnesHut) {
         let (pos_in, _) = state.owned_in_out();
-        let mut enc = od.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("octree_build"),
-        });
+        let mut enc = od
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("octree_build"),
+            });
         state
             .octree
             .encode_build(&od.device, &mut enc, pos_in, &state.oct_nodes_buf);
@@ -1375,9 +1397,9 @@ struct SimParamsRaw {
     bh_theta: f32,
 
     n_octree: u32,
-    repulsion_samples: u32,   // K — only consulted when repulsion_mode == 2.
-    step_index: u32,          // PRNG seed component for negative sampling.
-    force_model: u32,         // 0 = spring-electrical, 1 = t-FDP.
+    repulsion_samples: u32, // K — only consulted when repulsion_mode == 2.
+    step_index: u32,        // PRNG seed component for negative sampling.
+    force_model: u32,       // 0 = spring-electrical, 1 = t-FDP.
 
     tfdp_alpha: f32,
     tfdp_beta: f32,
@@ -1436,11 +1458,19 @@ const VEC3_STRIDE: u64 = 16;
 /// dummy element. Shaders never read the dummy: dispatch counts derive from
 /// n_nodes / n_edges.
 fn nonempty_f32(v: &[f32]) -> &[f32] {
-    if v.is_empty() { &[0.0; 4] } else { v }
+    if v.is_empty() {
+        &[0.0; 4]
+    } else {
+        v
+    }
 }
 
 fn nonempty_u32(v: &[u32]) -> &[u32] {
-    if v.is_empty() { &[0] } else { v }
+    if v.is_empty() {
+        &[0]
+    } else {
+        v
+    }
 }
 
 /// IEEE-754 binary32 → binary16 bit pattern, round-to-nearest-even — the
@@ -1506,9 +1536,7 @@ enum PositionsStorage {
     },
     /// Marker variant — the actual shared `pos_a` is passed in to each
     /// method that needs it. We still own the internal `pos_b` ping-pong.
-    Borrowed {
-        pos_b: wgpu::Buffer,
-    },
+    Borrowed { pos_b: wgpu::Buffer },
 }
 
 impl PositionsStorage {
@@ -1588,7 +1616,6 @@ struct GpuState {
     /// Initial (CPU-built) positions, kept around so the borrowed-mode path
     /// can seed the shared buffer via `queue.write_buffer` after init.
     initial_positions: Vec<f32>,
-
 
     /// Stable node-id ordering used to interpret the position buffer.
     node_order: Option<Vec<String>>,
@@ -1967,7 +1994,6 @@ fn precompute(graph: &Graph, seed_mode: &SeedMode, spring_len: f32) -> PreComput
     pc
 }
 
-
 struct ForcePipelines {
     force_step: wgpu::ComputePipeline,
     force_bgl: wgpu::BindGroupLayout,
@@ -2051,17 +2077,13 @@ fn compute_stage_storage_buffers() -> u32 {
 fn build_pipeline(device: &wgpu::Device) -> ForcePipelines {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("force.wgsl"),
-        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(include_str!(
-            "shaders/force.wgsl"
-        ))),
+        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(include_str!("shaders/force.wgsl"))),
     });
     let bgl_entries = force_group0_entries();
-    let bind_group_layout = device.create_bind_group_layout(
-        &wgpu::BindGroupLayoutDescriptor {
-            label: Some("gpu_force_bgl"),
-            entries: &bgl_entries,
-        },
-    );
+    let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("gpu_force_bgl"),
+        entries: &bgl_entries,
+    });
 
     // Group 1: octree storage. Single read-only storage buffer at @binding(1)
     // matching `oct_nodes` in force.wgsl. We omit the params/bbox bindings
@@ -2083,13 +2105,11 @@ fn build_pipeline(device: &wgpu::Device) -> ForcePipelines {
 
     // Both kernels share one layout: group 0 = main, group 1 = octree,
     // group 2 = hub-aware spring partials.
-    let pipeline_layout = device.create_pipeline_layout(
-        &wgpu::PipelineLayoutDescriptor {
-            label: Some("gpu_force_pl"),
-            bind_group_layouts: &[&bind_group_layout, &oct_bgl, &spring_bgl],
-            push_constant_ranges: &[],
-        },
-    );
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("gpu_force_pl"),
+        bind_group_layouts: &[&bind_group_layout, &oct_bgl, &spring_bgl],
+        push_constant_ranges: &[],
+    });
     let mk = |name: &'static str| {
         device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some(name),
@@ -2252,7 +2272,11 @@ impl GpuState {
         fine_pos: &wgpu::Buffer,
         options: &GpuForceOptions,
     ) {
-        let ml = super::gpu_multilevel::GpuMultilevel::new(device, self.n_nodes, self.fine_directed_slots);
+        let ml = super::gpu_multilevel::GpuMultilevel::new(
+            device,
+            self.n_nodes,
+            self.fine_directed_slots,
+        );
         ml.seed(
             device,
             queue,
@@ -2283,7 +2307,11 @@ impl GpuState {
         queue: &wgpu::Queue,
         options: &GpuForceOptions,
     ) {
-        let ml = super::gpu_multilevel::GpuMultilevel::new(device, self.n_nodes, self.fine_directed_slots);
+        let ml = super::gpu_multilevel::GpuMultilevel::new(
+            device,
+            self.n_nodes,
+            self.fine_directed_slots,
+        );
         let PositionsStorage::Owned { pos_a, .. } = &self.positions else {
             return;
         };
@@ -2548,21 +2576,12 @@ impl GpuState {
     /// non-blocking map_async. Safe to call only when state is Idle —
     /// remapping a buffer that's still mapped panics in wgpu. Caller is
     /// responsible for that check.
-    fn schedule_energy_copy(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-    ) {
+    fn schedule_energy_copy(&self, encoder: &mut wgpu::CommandEncoder) {
         let n_bytes = (self.n_nodes as u64) * 4;
         if n_bytes == 0 {
             return;
         }
-        encoder.copy_buffer_to_buffer(
-            &self.energy_buf,
-            0,
-            &self.energy_staging,
-            0,
-            n_bytes,
-        );
+        encoder.copy_buffer_to_buffer(&self.energy_buf, 0, &self.energy_staging, 0, n_bytes);
         // Park in CopyScheduled. We can't issue `map_async` here because
         // the encoder hasn't been submitted yet — on WASM the resulting
         // map happens immediately and that races the not-yet-submitted
@@ -2646,7 +2665,10 @@ impl GpuState {
         Self::map_and_read(&staging, device).await
     }
 
-    async fn map_and_read(staging: &wgpu::Buffer, device: &wgpu::Device) -> Result<Vec<f32>, String> {
+    async fn map_and_read(
+        staging: &wgpu::Buffer,
+        device: &wgpu::Device,
+    ) -> Result<Vec<f32>, String> {
         let slice = staging.slice(..);
         let (tx, rx) = futures_channel();
         slice.map_async(wgpu::MapMode::Read, move |res| {
@@ -3150,7 +3172,11 @@ impl Octree {
         let com_prefix = mk("oct_com_prefix", p1 as u64 * v16, store);
         let flags = mk("oct_flags", nn as u64 * u4, store);
         let node_base = mk("oct_node_base", p1 as u64 * u4, store);
-        let oct_aux = mk("oct_aux", p1 as u64 * u4, store | wgpu::BufferUsages::COPY_SRC);
+        let oct_aux = mk(
+            "oct_aux",
+            p1 as u64 * u4,
+            store | wgpu::BufferUsages::COPY_SRC,
+        );
         let block_sums_u32 = mk("oct_block_sums_u32", bs_u32_len as u64 * u4, store);
         let block_sums_v4 = mk("oct_block_sums_v4", p1_blocks as u64 * v16, store);
 
@@ -3201,7 +3227,11 @@ impl Octree {
         let bgl_bbox_clear = oct_bgl(device, "oct_bbox_clear", &[s(1)]);
         let bgl_bbox_reduce = oct_bgl(device, "oct_bbox_reduce", &[sr, s(1)]);
         let bgl_bbox_finalize = oct_bgl(device, "oct_bbox_finalize", &[s(1), s(2)]);
-        let bgl_morton = oct_bgl(device, "oct_morton", &[storage_entry(0, true), s(2), s(3), s(5)]);
+        let bgl_morton = oct_bgl(
+            device,
+            "oct_morton",
+            &[storage_entry(0, true), s(2), s(3), s(5)],
+        );
         let bgl_histogram = oct_bgl(device, "oct_histogram", &[s(3), s(7)]);
         let bgl_scatter = oct_bgl(device, "oct_scatter", &[s(3), s(4), s(5), s(6), s(7)]);
         let bgl_scan_u32 = oct_bgl(device, "oct_scan_u32", &[s(13), s(14)]);
@@ -3211,10 +3241,17 @@ impl Octree {
         let bgl_com = oct_bgl(device, "oct_com", &[storage_entry(0, true), s(5), s(8)]);
         let bgl_flags = oct_bgl(device, "oct_flags", &[s(3), s(9)]);
         let bgl_ncount = oct_bgl(device, "oct_ncount", &[s(9), s(10)]);
-        let bgl_emit = oct_bgl(device, "oct_emit", &[s(2), s(3), s(5), s(8), s(9), s(10), s(11)]);
+        let bgl_emit = oct_bgl(
+            device,
+            "oct_emit",
+            &[s(2), s(3), s(5), s(8), s(9), s(10), s(11)],
+        );
         let bgl_aux = oct_bgl(device, "oct_aux_bgl", &[s(5), s(10), s(12)]);
 
-        let mk_pipe = |name: &str, g0: &wgpu::BindGroupLayout, g1: &wgpu::BindGroupLayout, shift: Option<u32>| {
+        let mk_pipe = |name: &str,
+                       g0: &wgpu::BindGroupLayout,
+                       g1: &wgpu::BindGroupLayout,
+                       shift: Option<u32>| {
             let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some(name),
                 bind_group_layouts: &[g0, g1],
@@ -3245,8 +3282,18 @@ impl Octree {
         let mut p_scatter = Vec::with_capacity(8);
         for pass in 0u32..8u32 {
             let shift = pass * 4;
-            p_histogram.push(mk_pipe("radix_histogram", &bgl_histogram, &bgl_params, Some(shift)));
-            p_scatter.push(mk_pipe("radix_scatter", &bgl_scatter, &bgl_params, Some(shift)));
+            p_histogram.push(mk_pipe(
+                "radix_histogram",
+                &bgl_histogram,
+                &bgl_params,
+                Some(shift),
+            ));
+            p_scatter.push(mk_pipe(
+                "radix_scatter",
+                &bgl_scatter,
+                &bgl_params,
+                Some(shift),
+            ));
         }
         let p_scan_local_u32 = mk_pipe("scan_local_u32", &bgl_scan_u32, &bgl_dims, None);
         let p_scan_serial_u32 = mk_pipe("scan_serial_u32", &bgl_scan_serial_u32, &bgl_dims, None);
@@ -3396,22 +3443,37 @@ impl Octree {
         let bg_scan_hist = oct_bg(
             device,
             &self.bgl_scan_u32,
-            &[buf_entry(13, &self.histogram), buf_entry(14, &self.block_sums_u32)],
+            &[
+                buf_entry(13, &self.histogram),
+                buf_entry(14, &self.block_sums_u32),
+            ],
         );
         let bg_scan_nb = oct_bg(
             device,
             &self.bgl_scan_u32,
-            &[buf_entry(13, &self.node_base), buf_entry(14, &self.block_sums_u32)],
+            &[
+                buf_entry(13, &self.node_base),
+                buf_entry(14, &self.block_sums_u32),
+            ],
         );
-        let bg_scan_serial_u32 =
-            oct_bg(device, &self.bgl_scan_serial_u32, &[buf_entry(14, &self.block_sums_u32)]);
+        let bg_scan_serial_u32 = oct_bg(
+            device,
+            &self.bgl_scan_serial_u32,
+            &[buf_entry(14, &self.block_sums_u32)],
+        );
         let bg_scan_com = oct_bg(
             device,
             &self.bgl_scan_v4,
-            &[buf_entry(15, &self.com_prefix), buf_entry(16, &self.block_sums_v4)],
+            &[
+                buf_entry(15, &self.com_prefix),
+                buf_entry(16, &self.block_sums_v4),
+            ],
         );
-        let bg_scan_serial_v4 =
-            oct_bg(device, &self.bgl_scan_serial_v4, &[buf_entry(16, &self.block_sums_v4)]);
+        let bg_scan_serial_v4 = oct_bg(
+            device,
+            &self.bgl_scan_serial_v4,
+            &[buf_entry(16, &self.block_sums_v4)],
+        );
         let bg_com = oct_bg(
             device,
             &self.bgl_com,
@@ -3459,9 +3521,30 @@ impl Octree {
         let (px, py) = dispatch_grid(p1);
 
         // 1. Bounding box.
-        oct_pass(encoder, &self.p_bbox_clear, &bg_bbox_clear, &bg_params, 1, 1);
-        oct_pass(encoder, &self.p_bbox_reduce, &bg_bbox_reduce, &bg_params, nx, ny);
-        oct_pass(encoder, &self.p_bbox_finalize, &bg_bbox_finalize, &bg_params, 1, 1);
+        oct_pass(
+            encoder,
+            &self.p_bbox_clear,
+            &bg_bbox_clear,
+            &bg_params,
+            1,
+            1,
+        );
+        oct_pass(
+            encoder,
+            &self.p_bbox_reduce,
+            &bg_bbox_reduce,
+            &bg_params,
+            nx,
+            ny,
+        );
+        oct_pass(
+            encoder,
+            &self.p_bbox_finalize,
+            &bg_bbox_finalize,
+            &bg_params,
+            1,
+            1,
+        );
         // 2. Morton keys into the a-buffers.
         oct_pass(encoder, &self.p_morton, &bg_morton, &bg_params, nx, ny);
         // 3. Radix sort, ping-ponging a<->b. 8 even passes end back in a.
@@ -3469,23 +3552,100 @@ impl Octree {
             let even = pass % 2 == 0;
             let bg_hist = if even { &bg_hist_a } else { &bg_hist_b };
             let bg_scatter = if even { &bg_scatter_ab } else { &bg_scatter_ba };
-            oct_pass(encoder, &self.p_histogram[pass], bg_hist, &bg_params, nx, ny);
-            oct_pass(encoder, &self.p_scan_local_u32, &bg_scan_hist, &bg_dims_hist, hx, hy);
-            oct_pass(encoder, &self.p_scan_serial_u32, &bg_scan_serial_u32, &bg_dims_hist, 1, 1);
-            oct_pass(encoder, &self.p_scan_fixup_u32, &bg_scan_hist, &bg_dims_hist, hx, hy);
-            oct_pass(encoder, &self.p_scatter[pass], bg_scatter, &bg_params, nx, ny);
+            oct_pass(
+                encoder,
+                &self.p_histogram[pass],
+                bg_hist,
+                &bg_params,
+                nx,
+                ny,
+            );
+            oct_pass(
+                encoder,
+                &self.p_scan_local_u32,
+                &bg_scan_hist,
+                &bg_dims_hist,
+                hx,
+                hy,
+            );
+            oct_pass(
+                encoder,
+                &self.p_scan_serial_u32,
+                &bg_scan_serial_u32,
+                &bg_dims_hist,
+                1,
+                1,
+            );
+            oct_pass(
+                encoder,
+                &self.p_scan_fixup_u32,
+                &bg_scan_hist,
+                &bg_dims_hist,
+                hx,
+                hy,
+            );
+            oct_pass(
+                encoder,
+                &self.p_scatter[pass],
+                bg_scatter,
+                &bg_params,
+                nx,
+                ny,
+            );
         }
         // 5. COM prefix sums over sorted bodies.
         oct_pass(encoder, &self.p_com, &bg_com, &bg_params, px, py);
-        oct_pass(encoder, &self.p_scan_local_v4, &bg_scan_com, &bg_dims_p1, px, py);
-        oct_pass(encoder, &self.p_scan_serial_v4, &bg_scan_serial_v4, &bg_dims_p1, 1, 1);
-        oct_pass(encoder, &self.p_scan_fixup_v4, &bg_scan_com, &bg_dims_p1, px, py);
+        oct_pass(
+            encoder,
+            &self.p_scan_local_v4,
+            &bg_scan_com,
+            &bg_dims_p1,
+            px,
+            py,
+        );
+        oct_pass(
+            encoder,
+            &self.p_scan_serial_v4,
+            &bg_scan_serial_v4,
+            &bg_dims_p1,
+            1,
+            1,
+        );
+        oct_pass(
+            encoder,
+            &self.p_scan_fixup_v4,
+            &bg_scan_com,
+            &bg_dims_p1,
+            px,
+            py,
+        );
         // 4/6. Level boundary flags, per-body node counts, DFS base scan.
         oct_pass(encoder, &self.p_flags, &bg_flags, &bg_params, nx, ny);
         oct_pass(encoder, &self.p_ncount, &bg_ncount, &bg_params, px, py);
-        oct_pass(encoder, &self.p_scan_local_u32, &bg_scan_nb, &bg_dims_p1, px, py);
-        oct_pass(encoder, &self.p_scan_serial_u32, &bg_scan_serial_u32, &bg_dims_p1, 1, 1);
-        oct_pass(encoder, &self.p_scan_fixup_u32, &bg_scan_nb, &bg_dims_p1, px, py);
+        oct_pass(
+            encoder,
+            &self.p_scan_local_u32,
+            &bg_scan_nb,
+            &bg_dims_p1,
+            px,
+            py,
+        );
+        oct_pass(
+            encoder,
+            &self.p_scan_serial_u32,
+            &bg_scan_serial_u32,
+            &bg_dims_p1,
+            1,
+            1,
+        );
+        oct_pass(
+            encoder,
+            &self.p_scan_fixup_u32,
+            &bg_scan_nb,
+            &bg_dims_p1,
+            px,
+            py,
+        );
         // 7/8. Emit nodes and the aux (body_rank + node count) buffer.
         oct_pass(encoder, &self.p_emit, &bg_emit, &bg_params, nx, ny);
         oct_pass(encoder, &self.p_aux, &bg_aux, &bg_params, nx, ny);
@@ -3592,8 +3752,14 @@ mod tests {
         for k in 0..m {
             let a = (rng() as usize) % n;
             let b = (rng() as usize) % n;
-            if a == b { continue; }
-            g.add_edge(Edge::new(format!("e{}", k), format!("{:06}", a), format!("{:06}", b)));
+            if a == b {
+                continue;
+            }
+            g.add_edge(Edge::new(
+                format!("e{}", k),
+                format!("{:06}", a),
+                format!("{:06}", b),
+            ));
         }
         g
     }
@@ -3624,9 +3790,15 @@ mod tests {
         for node in g.nodes.values() {
             let p = node.position3.expect("position3 set");
             for k in 0..3 {
-                if !p[k].is_finite() { all_finite = false; }
-                if p[k] < mn[k] { mn[k] = p[k]; }
-                if p[k] > mx[k] { mx[k] = p[k]; }
+                if !p[k].is_finite() {
+                    all_finite = false;
+                }
+                if p[k] < mn[k] {
+                    mn[k] = p[k];
+                }
+                if p[k] > mx[k] {
+                    mx[k] = p[k];
+                }
             }
         }
         assert!(all_finite, "all positions must be finite");
@@ -3678,10 +3850,16 @@ mod tests {
         });
         match layout.run(&mut g).await {
             Ok(()) => {}
-            Err(e) => { eprintln!("skipping (no gpu adapter): {e}"); return; }
+            Err(e) => {
+                eprintln!("skipping (no gpu adapter): {e}");
+                return;
+            }
         }
         let hub_pos = g.nodes["hub"].position3.expect("position3 set");
-        assert!(hub_pos.iter().all(|v| v.is_finite()), "hub position non-finite");
+        assert!(
+            hub_pos.iter().all(|v| v.is_finite()),
+            "hub position non-finite"
+        );
         // Every leaf is spring-bound to the hub through a *virtual* vertex,
         // so after 50 steps no leaf may have escaped past a couple of rest
         // lengths, and the cloud must not have collapsed onto the hub.
@@ -3690,7 +3868,9 @@ mod tests {
         let mut max_leaf_dist = 0.0f32;
         let mut min_leaf_dist = f32::INFINITY;
         for (id, node) in g.nodes.iter() {
-            if id == "hub" { continue; }
+            if id == "hub" {
+                continue;
+            }
             let p = node.position3.expect("position3 set");
             assert!(p.iter().all(|v| v.is_finite()), "leaf {id} non-finite");
             let d = ((p[0] - hub_pos[0]).powi(2)
@@ -3700,8 +3880,14 @@ mod tests {
             max_leaf_dist = max_leaf_dist.max(d);
             min_leaf_dist = min_leaf_dist.min(d);
         }
-        assert!(max_leaf_dist < 60.0, "leaf escaped its hub spring: {max_leaf_dist}");
-        assert!(max_leaf_dist > 1.0, "leaves collapsed onto the hub: {max_leaf_dist}");
+        assert!(
+            max_leaf_dist < 60.0,
+            "leaf escaped its hub spring: {max_leaf_dist}"
+        );
+        assert!(
+            max_leaf_dist > 1.0,
+            "leaves collapsed onto the hub: {max_leaf_dist}"
+        );
         assert!(min_leaf_dist.is_finite());
     }
 
@@ -3728,12 +3914,19 @@ mod tests {
         });
         match layout.run(&mut g).await {
             Ok(()) => {}
-            Err(e) => { eprintln!("skipping (no gpu adapter): {e}"); return; }
+            Err(e) => {
+                eprintln!("skipping (no gpu adapter): {e}");
+                return;
+            }
         }
         let mut all_finite = true;
         for node in g.nodes.values() {
             let p = node.position3.expect("position3 set");
-            for k in 0..3 { if !p[k].is_finite() { all_finite = false; } }
+            for k in 0..3 {
+                if !p[k].is_finite() {
+                    all_finite = false;
+                }
+            }
         }
         assert!(all_finite, "BH path produced non-finite positions");
     }
@@ -3828,7 +4021,10 @@ mod tests {
         let opts = GpuForceOptions::default();
         let pc_rand = precompute(&g, &SeedMode::Random, opts.spring_len);
         let pc_tf = precompute(&g, &SeedMode::TopoFisheye, opts.spring_len);
-        assert_eq!(pc_rand.initial_positions.len(), pc_tf.initial_positions.len());
+        assert_eq!(
+            pc_rand.initial_positions.len(),
+            pc_tf.initial_positions.len()
+        );
         // L2 between the two buffers must be substantial — otherwise the
         // seeder dispatch is a no-op and `SeedMode` does nothing.
         let l2_sq: f32 = pc_rand
@@ -3866,7 +4062,10 @@ mod tests {
         // must cover the request and never exceed the cap per dimension.
         for n in [cap + 1, cap * 3 + 7, 50_000_000, u32::MAX / 64] {
             let (x, y) = dispatch_grid(n);
-            assert!(x <= MAX_WORKGROUPS_PER_DIM && y <= MAX_WORKGROUPS_PER_DIM, "n={n}");
+            assert!(
+                x <= MAX_WORKGROUPS_PER_DIM && y <= MAX_WORKGROUPS_PER_DIM,
+                "n={n}"
+            );
             let covered = (x as u64) * (y as u64) * (WORKGROUP_SIZE as u64);
             assert!(covered >= n as u64, "n={n} covered={covered}");
         }
@@ -3959,16 +4158,31 @@ mod tests {
         let mut n_inter = 0;
         for a in 0..per * 2 {
             let pa = pos(a);
-            assert!(pa.iter().all(|v| v.is_finite()), "non-finite position for n{a:03}");
+            assert!(
+                pa.iter().all(|v| v.is_finite()),
+                "non-finite position for n{a:03}"
+            );
             for b in (a + 1)..per * 2 {
                 let d = dist(pa, pos(b));
-                if (a < per) == (b < per) { intra += d; n_intra += 1; } else { inter += d; n_inter += 1; }
+                if (a < per) == (b < per) {
+                    intra += d;
+                    n_intra += 1;
+                } else {
+                    inter += d;
+                    n_inter += 1;
+                }
             }
         }
         let intra = intra / n_intra as f32;
         let inter = inter / n_inter as f32;
-        assert!(intra > 1.0, "clique collapsed to a point: mean intra={intra}");
-        assert!(inter > intra * 1.5, "cliques not separated: intra={intra} inter={inter}");
+        assert!(
+            intra > 1.0,
+            "clique collapsed to a point: mean intra={intra}"
+        );
+        assert!(
+            inter > intra * 1.5,
+            "cliques not separated: intra={intra} inter={inter}"
+        );
     }
 
     /// Above 65535 × 64 lanes a 1-D dispatch is rejected by WebGPU
@@ -3986,7 +4200,11 @@ mod tests {
         }
         // Sparse ring so the CSR is tiny relative to the position buffers.
         for i in 0..n {
-            g.add_edge(Edge::new(format!("e{i}"), i.to_string(), ((i + 1) % n).to_string()));
+            g.add_edge(Edge::new(
+                format!("e{i}"),
+                i.to_string(),
+                ((i + 1) % n).to_string(),
+            ));
         }
         let mut layout = GpuForceLayout::new(GpuForceOptions {
             steps_per_call: 1,
@@ -4122,15 +4340,12 @@ mod tests {
         let pc_csr = precompute_csr(n as u32, &edges, None, None, None, &seed, len);
         let pc_graph = precompute(&g, &seed, len);
         assert_eq!(pc_csr.edge_offsets, pc_graph.edge_offsets, "edge_offsets");
-        assert_eq!(pc_csr.edge_neighbors, pc_graph.edge_neighbors, "edge_neighbors");
         assert_eq!(
-            pc_csr.node_physics, pc_graph.node_physics,
-            "node_physics"
+            pc_csr.edge_neighbors, pc_graph.edge_neighbors,
+            "edge_neighbors"
         );
-        assert_eq!(
-            pc_csr.edge_physics, pc_graph.edge_physics,
-            "edge_physics"
-        );
+        assert_eq!(pc_csr.node_physics, pc_graph.node_physics, "node_physics");
+        assert_eq!(pc_csr.edge_physics, pc_graph.edge_physics, "edge_physics");
     }
 
     // ---- Per-node / per-edge physics --------------------------------------
@@ -4185,7 +4400,11 @@ mod tests {
         if exp == 0 {
             sign * mant * 2f32.powi(-24)
         } else if exp == 0x1f {
-            if mant == 0.0 { sign * f32::INFINITY } else { f32::NAN }
+            if mant == 0.0 {
+                sign * f32::INFINITY
+            } else {
+                f32::NAN
+            }
         } else {
             sign * (1.0 + mant / 1024.0) * 2f32.powi(exp - 15)
         }
@@ -4318,7 +4537,8 @@ mod tests {
                 edges,
                 positions: Some(seed),
                 node_physics: None,
-                edge_physics: Some(ep), species: None,
+                edge_physics: Some(ep),
+                species: None,
             };
             relax_to_positions(&input, base.clone()).await
         }
@@ -4362,19 +4582,17 @@ mod tests {
             ..Default::default()
         };
         async fn run(seed: &[f32], base: &GpuForceOptions, charge: f32) -> Option<Vec<f32>> {
-            let np = [
-                NodePhysics {
-                    mass: 1.0,
-                    repulsion: charge,
-                };
-                4
-            ];
+            let np = [NodePhysics {
+                mass: 1.0,
+                repulsion: charge,
+            }; 4];
             let input = CsrInput {
                 n_nodes: 4,
                 edges: &[],
                 positions: Some(seed),
                 node_physics: Some(&np),
-                edge_physics: None, species: None,
+                edge_physics: None,
+                species: None,
             };
             relax_to_positions(&input, base.clone()).await
         }
@@ -4412,23 +4630,22 @@ mod tests {
             ..Default::default()
         };
         async fn run(seed: &[f32], base: &GpuForceOptions, mass: f32) -> Option<Vec<f32>> {
-            let np = [
-                NodePhysics {
-                    mass,
-                    repulsion: 1.0,
-                };
-                2
-            ];
+            let np = [NodePhysics {
+                mass,
+                repulsion: 1.0,
+            }; 2];
             let input = CsrInput {
                 n_nodes: 2,
                 edges: &[],
                 positions: Some(seed),
                 node_physics: Some(&np),
-                edge_physics: None, species: None,
+                edge_physics: None,
+                species: None,
             };
             relax_to_positions(&input, base.clone()).await
         }
-        let (Some(light), Some(heavy)) = (run(&seed, &base, 1.0).await, run(&seed, &base, 64.0).await)
+        let (Some(light), Some(heavy)) =
+            (run(&seed, &base, 1.0).await, run(&seed, &base, 64.0).await)
         else {
             eprintln!("skipping (no gpu adapter)");
             return;
@@ -4466,19 +4683,17 @@ mod tests {
         /// the halfway point when `retune` is set.
         async fn run(seed: &[f32], opts: GpuForceOptions, retune: bool) -> Option<(f32, f32)> {
             let (device, queue) = physics_device().await?;
-            let np0 = [
-                NodePhysics {
-                    mass: 1.0,
-                    repulsion: 1.0,
-                };
-                2
-            ];
+            let np0 = [NodePhysics {
+                mass: 1.0,
+                repulsion: 1.0,
+            }; 2];
             let input = CsrInput {
                 n_nodes: 2,
                 edges: &[],
                 positions: Some(seed),
                 node_physics: Some(&np0),
-                edge_physics: None, species: None,
+                edge_physics: None,
+                species: None,
             };
             let positions = seeded_positions_buffer(&device, &input);
             let mut layout = GpuForceLayout::new(opts);
@@ -4535,9 +4750,10 @@ mod tests {
                 .expect("readback")[0];
             Some((at_halftime, end))
         }
-        let (Some((ctrl_at, ctrl_end)), Some((ret_at, ret_end))) =
-            (run(&seed, opts(), false).await, run(&seed, opts(), true).await)
-        else {
+        let (Some((ctrl_at, ctrl_end)), Some((ret_at, ret_end))) = (
+            run(&seed, opts(), false).await,
+            run(&seed, opts(), true).await,
+        ) else {
             eprintln!("skipping (no gpu adapter)");
             return;
         };
@@ -4566,7 +4782,8 @@ mod tests {
             edges: &edges,
             positions: None,
             node_physics: None,
-            edge_physics: None, species: None,
+            edge_physics: None,
+            species: None,
         };
         let mut layout = GpuForceLayout::new(GpuForceOptions {
             steps_per_call: 10,
@@ -4659,7 +4876,8 @@ mod tests {
             edges: &edges,
             positions: None,
             node_physics: None,
-            edge_physics: None, species: None,
+            edge_physics: None,
+            species: None,
         };
         let mut layout = GpuForceLayout::new(GpuForceOptions {
             steps_per_call: 1,
@@ -4803,10 +5021,7 @@ mod tests {
             all_finite,
             "coincident seed produced NaN/Inf — dist² floor / velocity clamp insufficient"
         );
-        assert!(
-            max_mag < 1e4,
-            "coincident seed exploded: max|p|={max_mag}"
-        );
+        assert!(max_mag < 1e4, "coincident seed exploded: max|p|={max_mag}");
     }
 
     /// Copy a GPU buffer back to the CPU as raw bytes (native tests only).
@@ -4863,13 +5078,20 @@ mod tests {
         let n = state.n_nodes;
 
         // oct_aux[0] = node count; [1 + i] = sorted rank of real body i.
-        let aux_bytes =
-            read_back_bytes(&od.device, &od.queue, &state.octree.oct_aux, state.octree.p1 as u64 * 4)
-                .await;
+        let aux_bytes = read_back_bytes(
+            &od.device,
+            &od.queue,
+            &state.octree.oct_aux,
+            state.octree.p1 as u64 * 4,
+        )
+        .await;
         let aux: &[u32] = bytemuck::cast_slice(&aux_bytes);
         let count = aux[0];
         assert!(count > 0, "GPU octree produced no nodes");
-        assert!(count <= 2 * n + 16, "node count {count} exceeds 2N+16 (N={n})");
+        assert!(
+            count <= 2 * n + 16,
+            "node count {count} exceeds 2N+16 (N={n})"
+        );
 
         let node_bytes = read_back_bytes(
             &od.device,
@@ -4891,14 +5113,23 @@ mod tests {
         }
         let root_mass = nodes[0].com_mass[3] as f64;
         let rel = (root_mass - total_mass).abs() / total_mass.max(1e-6);
-        assert!(rel < 1e-2, "root mass {root_mass} vs total {total_mass} (rel {rel})");
+        assert!(
+            rel < 1e-2,
+            "root mass {root_mass} vs total {total_mass} (rel {rel})"
+        );
 
         // Every rope index is in range or the sentinel.
         for (k, node) in nodes.iter().enumerate() {
             let next = node.meta[1];
             let skip = node.meta[2];
-            assert!(next == OCT_END || next < count, "node {k} next {next} >= count {count}");
-            assert!(skip == OCT_END || skip < count, "node {k} skip {skip} >= count {count}");
+            assert!(
+                next == OCT_END || next < count,
+                "node {k} next {next} >= count {count}"
+            );
+            assert!(
+                skip == OCT_END || skip < count,
+                "node {k} skip {skip} >= count {count}"
+            );
         }
 
         let single_leaves = nodes
@@ -4977,10 +5208,16 @@ mod tests {
     /// `SeedMode` string round trip for the device-multilevel variant.
     #[test]
     fn unit_seed_mode_gpu_multilevel_round_trip() {
-        assert_eq!(SeedMode::from_str("gpu_multilevel"), SeedMode::GpuMultilevel);
+        assert_eq!(
+            SeedMode::from_str("gpu_multilevel"),
+            SeedMode::GpuMultilevel
+        );
         assert_eq!(SeedMode::from_str("multilevel"), SeedMode::GpuMultilevel);
         assert_eq!(SeedMode::from_str("ml"), SeedMode::GpuMultilevel);
-        assert_eq!(SeedMode::from_str("GPU_Multilevel"), SeedMode::GpuMultilevel);
+        assert_eq!(
+            SeedMode::from_str("GPU_Multilevel"),
+            SeedMode::GpuMultilevel
+        );
         assert_eq!(SeedMode::GpuMultilevel.to_str(), "gpu_multilevel");
         assert_eq!(
             SeedMode::from_str(SeedMode::GpuMultilevel.to_str()),
@@ -5057,7 +5294,8 @@ mod tests {
             edges: &edges,
             positions: None,
             node_physics: None,
-            edge_physics: None, species: None,
+            edge_physics: None,
+            species: None,
         };
         layout
             .init_with_device_csr(&device, &queue, &input, &positions_buffer)
@@ -5155,7 +5393,8 @@ mod tests {
             edges: &edges,
             positions: None,
             node_physics: None,
-            edge_physics: None, species: None,
+            edge_physics: None,
+            species: None,
         };
         layout
             .init_with_device_csr(&device, &queue, &input, &positions_buffer)
@@ -5174,7 +5413,10 @@ mod tests {
             "cascade must have >= 2 levels (fine + coarse), got {counts:?}"
         );
         let coarsest = *counts.last().unwrap();
-        assert!(coarsest <= 1000, "coarsest level {coarsest} must be <= 1000 ({counts:?})");
+        assert!(
+            coarsest <= 1000,
+            "coarsest level {coarsest} must be <= 1000 ({counts:?})"
+        );
         assert!(
             coarsest < counts[0],
             "coarsest {coarsest} should reduce below fine {} ({counts:?})",
@@ -5195,8 +5437,7 @@ impl crate::layout::layout_trait::PhysicsLayout for GpuForceLayout {
             id: "gpu-force",
             kind: crate::layout::layout_trait::LayoutKind::Physics,
             display_name: "GPU force-directed",
-            description:
-                "wgpu compute repulsion + spring + gravity (Grid / BH / NS backends)",
+            description: "wgpu compute repulsion + spring + gravity (Grid / BH / NS backends)",
             requirements: crate::layout::layout_trait::LayoutRequirements {
                 needs_edges: true,
                 needs_cpu_positions: false,

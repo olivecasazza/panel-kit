@@ -3,9 +3,7 @@
 
 use dioxus::prelude::*;
 use panel_kit::widgets::graph::{graph_notice, graph_svg};
-use panel_kit_core::widgets::graph::{
-    GraphEdge, GraphModel, GraphNode, GraphView,
-};
+use panel_kit_core::widgets::graph::{GraphEdge, GraphModel, GraphNode, GraphView};
 
 fn node(id: &str, color: (u8, u8, u8)) -> GraphNode {
     GraphNode {
@@ -59,7 +57,10 @@ fn the_svg_painter_draws_edges_nodes_and_labels() {
     assert!(html.contains("data-node=\"a\""), "{html}");
     assert!(html.contains("A — metric"), "node tooltip: {html}");
     assert!(html.contains("graph of 2 nodes and 1 morphisms"), "{html}");
-    assert!(!html.contains("pk-graph-ring"), "no ring without a selection");
+    assert!(
+        !html.contains("pk-graph-ring"),
+        "no ring without a selection"
+    );
 }
 
 #[test]
@@ -90,7 +91,10 @@ fn a_node_without_a_position_is_not_drawn_at_the_origin() {
     let html = dioxus_ssr::render_element(rsx! { Short {} });
 
     assert_eq!(html.matches("pk-graph-node").count(), 1, "{html}");
-    assert!(!html.contains("pk-graph-edge"), "an edge needs both ends: {html}");
+    assert!(
+        !html.contains("pk-graph-edge"),
+        "an edge needs both ends: {html}"
+    );
 }
 
 #[test]

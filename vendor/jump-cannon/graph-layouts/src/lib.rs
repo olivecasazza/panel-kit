@@ -1,41 +1,45 @@
 use wasm_bindgen::prelude::*;
 
-mod types;
-mod layout;
 mod benchmark;
 mod file_parsers;
+mod layout;
+mod types;
 mod utils;
 
+pub mod convergence;
 /// Representation-agnostic layout-quality metrics (scale-normalized stress,
 /// edge-length CV). Usable from the native solver tests and the WASM renderer.
 pub mod metrics;
-pub mod convergence;
 
-pub use types::{Graph, Node, Edge, Id, MetadataValue, LayoutOptions};
-pub use layout::algorithms::fcose::{FcoseLayout, FcoseQuality, FcoseSettings};
-pub use layout::algorithms::cose_bilkent::{CoseBilkentLayout, CoseBilkentSettings};
-pub use layout::algorithms::cise::{CiseLayout, CiseSettings};
-pub use layout::algorithms::dagre::{DagreLayout, DagreRanker, DagreSettings, RankDirection};
-pub use layout::algorithms::klay::{KlayLayout, KlaySettings};
 pub use layout::algorithms::amphiphile::{AmphiphileLayout, AmphiphileOptions, Species};
+pub use layout::algorithms::circle::{CircleAxis, CircleLayout, CircleSettings};
+pub use layout::algorithms::cise::{CiseLayout, CiseSettings};
+pub use layout::algorithms::concentric_static::{
+    ConcentricLayout, ConcentricMetric, ConcentricSettings,
+};
+pub use layout::algorithms::cose_bilkent::{CoseBilkentLayout, CoseBilkentSettings};
+pub use layout::algorithms::dagre::{DagreLayout, DagreRanker, DagreSettings, RankDirection};
+pub use layout::algorithms::energy_decomposition::{
+    compute_per_node_energy, NodeEnergy, OctreeApprox,
+};
+pub use layout::algorithms::fcose::{FcoseLayout, FcoseQuality, FcoseSettings};
 pub use layout::algorithms::gpu_force::{
     gpu_force_device_limits, CsrInput, EdgePhysics, ForceModel, GpuForceLayout, GpuForceOptions,
     NodePhysics, RepulsionMode, SeedMode,
 };
-pub use layout::algorithms::random::{RandomLayout, RandomSettings};
-pub use layout::algorithms::circle::{CircleAxis, CircleLayout, CircleSettings};
 pub use layout::algorithms::grid::{GridLayout, GridSettings};
-pub use layout::algorithms::sphere::{SphereLayout, SphereSettings};
-pub use layout::algorithms::concentric_static::{ConcentricLayout, ConcentricMetric, ConcentricSettings};
 pub use layout::algorithms::hilbert::{HilbertLayout, HilbertSettings};
+pub use layout::algorithms::klay::{KlayLayout, KlaySettings};
+pub use layout::algorithms::random::{RandomLayout, RandomSettings};
 pub use layout::algorithms::spectral::{SpectralLayout, SpectralSettings};
+pub use layout::algorithms::sphere::{SphereLayout, SphereSettings};
 pub use layout::algorithms::stability::{compute_stability, StabilityProfile};
-pub use layout::algorithms::energy_decomposition::{compute_per_node_energy, NodeEnergy, OctreeApprox};
+pub use layout::coarsen::{coarsen, prolong, warmup_positions, CoarseLevel, Coarsening};
 pub use layout::layout_trait::{
     BoxedPhysics, BoxedStatic, DynPhysicsLayout, DynStaticLayout, LayoutDescriptor, LayoutId,
     LayoutKind, LayoutRequirements, LayoutSettings, PhysicsLayout, StaticLayout,
 };
-pub use layout::coarsen::{coarsen, prolong, warmup_positions, CoarseLevel, Coarsening};
+pub use types::{Edge, Graph, Id, LayoutOptions, MetadataValue, Node};
 
 // Topological-fisheye coarsening (Gansner-Koren-North §4) — canonical home
 // for the algorithm. Used both as the `SeedMode::TopoFisheye` seeder for
@@ -45,7 +49,7 @@ pub mod topo_fisheye {
     pub use crate::layout::topo_fisheye::*;
 }
 
-pub use benchmark::{run_benchmark, run_all_benchmarks};
+pub use benchmark::{run_all_benchmarks, run_benchmark};
 use file_parsers::parse_graph_file;
 
 // When the `wee_alloc` feature is enabled, use `wee_alloc` as the global allocator.
@@ -118,7 +122,11 @@ impl LayoutManager {
     }
 
     /// Parse and load a graph from various file formats
-    pub fn parse_and_load_graph(&mut self, content: String, file_type: String) -> Result<(), JsValue> {
+    pub fn parse_and_load_graph(
+        &mut self,
+        content: String,
+        file_type: String,
+    ) -> Result<(), JsValue> {
         self.graph = parse_graph_file(&content, &file_type)
             .map_err(|e| JsValue::from_str(&format!("Failed to parse file: {}", e)))?;
         Ok(())
@@ -212,15 +220,13 @@ pub fn main() {
     let output_path = &args[2];
 
     match command.as_str() {
-        "benchmark" => {
-            match run_all_benchmarks(output_path) {
-                Ok(_) => println!("Benchmarks completed successfully"),
-                Err(e) => {
-                    eprintln!("Error running benchmarks: {}", e);
-                    std::process::exit(1);
-                }
+        "benchmark" => match run_all_benchmarks(output_path) {
+            Ok(_) => println!("Benchmarks completed successfully"),
+            Err(e) => {
+                eprintln!("Error running benchmarks: {}", e);
+                std::process::exit(1);
             }
-        }
+        },
         _ => {
             eprintln!("Unknown command: {}", command);
             std::process::exit(1);

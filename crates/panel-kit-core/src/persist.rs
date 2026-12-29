@@ -6,6 +6,11 @@
 
 #[cfg(feature = "spec-json")]
 mod codec;
+#[cfg(feature = "spec-json")]
+mod settings;
+
+#[cfg(feature = "spec-json")]
+pub use settings::{restore_settings, settings_key, PersistedSettings, Settings};
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -17,7 +22,8 @@ use crate::reducer::{ChangePhase, Reduction};
 use crate::PanelCatalog;
 use crate::{CatalogError, PanelKey, Units};
 
-/// Persistence transport for one logical layout record.
+/// Persistence transport for one logical record: the layout, or the settings
+/// record beside it (`settings_key`).
 ///
 /// Implementations store and retrieve raw JSON from a backend-specific record:
 /// a browser `localStorage` key, a JSON file path, or another host-owned slot.
@@ -68,11 +74,18 @@ pub enum SaveDecision {
 impl SavePolicy {
     /// Decide the persistence action after a reducer output.
     pub fn decide<K: PanelKey>(self, reduction: &Reduction<K>) -> SaveDecision {
-        if !reduction.changed {
+        self.decide_change(reduction.changed, reduction.phase)
+    }
+
+    /// Decide the persistence action for state that is not a reducer output:
+    /// `changed` in `phase`. [`decide`](Self::decide) is this table applied to
+    /// a reduction, so every record shares one write-timing policy.
+    pub fn decide_change(self, changed: bool, phase: Option<ChangePhase>) -> SaveDecision {
+        if !changed {
             return SaveDecision::NoSave;
         }
 
-        match (self, reduction.phase) {
+        match (self, phase) {
             (Self::OnSettle, Some(ChangePhase::Settled)) => SaveDecision::Save,
             (Self::OnChange, Some(ChangePhase::Continuous | ChangePhase::Settled)) => {
                 SaveDecision::Save

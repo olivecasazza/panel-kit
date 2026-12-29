@@ -19,7 +19,10 @@ fn rule(selector: &str) -> String {
     let body = &CSS[start..];
     let open = body.find('{').expect("rule opens") + 1;
     let close = body.find('}').expect("rule closes");
-    body[open..close].split_whitespace().collect::<Vec<_>>().join(" ")
+    body[open..close]
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The value of `property` in `declarations`.
@@ -55,8 +58,14 @@ fn css_chrome_literals_are_core_panel_paint() {
 #[test]
 fn css_chrome_spacing_is_the_panel_paint_expression() {
     let head = rule(".panel-head");
-    assert_eq!(decl(&head, "left"), "calc(var(--space-md) - var(--space-xs))");
-    assert_eq!(decl(&head, "right"), "calc(var(--space-md) - var(--space-xs))");
+    assert_eq!(
+        decl(&head, "left"),
+        "calc(var(--space-md) - var(--space-xs))"
+    );
+    assert_eq!(
+        decl(&head, "right"),
+        "calc(var(--space-md) - var(--space-xs))"
+    );
     assert_eq!(decl(&head, "top"), format!("-{}", px(PANEL_BORDER_PX)));
     assert_eq!(decl(&head, "height"), "var(--panel-head-h)");
     assert_eq!(decl(&head, "padding"), "0 var(--space-xs)");

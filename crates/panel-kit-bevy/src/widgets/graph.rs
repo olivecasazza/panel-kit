@@ -114,7 +114,12 @@ pub fn spawn(
     selected: Option<&str>,
 ) -> Option<Entity> {
     if view.nodes.is_empty() {
-        notice(parent, theme, "Empty graph", "The graph has no nodes to draw.");
+        notice(
+            parent,
+            theme,
+            "Empty graph",
+            "The graph has no nodes to draw.",
+        );
         return None;
     }
     let placed = placed_nodes(view.nodes, positions);
@@ -184,7 +189,9 @@ pub fn spawn(
                 BorderColor(theme.highlight),
                 BorderRadius::MAX,
             ));
-            let style = TextStyle::rem(theme, 0.62).color(theme.text).line_height(1.0);
+            let style = TextStyle::rem(theme, 0.62)
+                .color(theme.text)
+                .line_height(1.0);
             let line_box = style.line_box();
             plot.spawn((
                 GraphNodeLabel,
@@ -208,7 +215,9 @@ pub fn spawn(
 /// The honest body when a graph cannot be drawn: `.pk-graph-notice`, a muted
 /// `.78rem` block holding a bold title over its detail.
 pub fn notice(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, title: &str, detail: &str) {
-    let style = TextStyle::rem(theme, 0.78).color(theme.text_muted).wrapping();
+    let style = TextStyle::rem(theme, 0.78)
+        .color(theme.text_muted)
+        .wrapping();
     parent
         .spawn(Node {
             flex_direction: FlexDirection::Column,
@@ -321,7 +330,9 @@ fn paint_edges(
         let pixels = rasterize(&plot.edges, plot.color, size);
         let handle = images.add(raster::rgba_image(size, pixels));
         for layer in children.iter().filter(|child| layers.contains(*child)) {
-            commands.entity(layer).insert(ImageNode::new(handle.clone()));
+            commands
+                .entity(layer)
+                .insert(ImageNode::new(handle.clone()));
         }
     }
 }
@@ -447,14 +458,24 @@ mod tests {
         let (_, a, a_fill) = &dots[0];
         assert_eq!(*a_fill, Color::srgb_u8(10, 20, 30));
         assert_eq!(
-            [percent(a.width), percent(a.height), percent(a.left), percent(a.top)],
+            [
+                percent(a.width),
+                percent(a.height),
+                percent(a.left),
+                percent(a.top)
+            ],
             [5.0, 5.0, 22.5, 47.5]
         );
         // `b`: size 40 clamps down to the 9 maximum, an 18-unit box centred on x = 75.
         let (_, b, b_fill) = &dots[1];
         assert_eq!(*b_fill, Color::srgb_u8(40, 50, 60));
         assert_eq!(
-            [percent(b.width), percent(b.height), percent(b.left), percent(b.top)],
+            [
+                percent(b.width),
+                percent(b.height),
+                percent(b.left),
+                percent(b.top)
+            ],
             [18.0, 18.0, 66.0, 41.0]
         );
     }
@@ -464,7 +485,10 @@ mod tests {
         let mut world = paint(model(), &POSITIONS, None);
         let mut hosts = world.query_filtered::<&Node, With<GraphHost>>();
 
-        assert_eq!(hosts.single(&world).expect("one host").overflow, Overflow::clip());
+        assert_eq!(
+            hosts.single(&world).expect("one host").overflow,
+            Overflow::clip()
+        );
     }
 
     #[test]
@@ -545,7 +569,11 @@ mod tests {
 
         assert_eq!(world.query::<&GraphPlot>().iter(&world).count(), 0);
         let mut texts = world.query::<&Text>();
-        let shown: String = texts.iter(&world).map(|text| text.0.as_str()).collect::<Vec<_>>().join("|");
+        let shown: String = texts
+            .iter(&world)
+            .map(|text| text.0.as_str())
+            .collect::<Vec<_>>()
+            .join("|");
         assert!(shown.contains("Empty graph"), "{shown}");
     }
 
@@ -586,7 +614,10 @@ mod tests {
         let plot = plots.single(&world).expect("one plot");
         assert_eq!((plot.width, plot.height), (Val::Px(200.0), Val::Px(200.0)));
         let mut rings = world.query_filtered::<&Node, With<GraphSelectionRing>>();
-        assert_eq!(rings.single(&world).expect("one ring").border, UiRect::all(Val::Px(3.0)));
+        assert_eq!(
+            rings.single(&world).expect("one ring").border,
+            UiRect::all(Val::Px(3.0))
+        );
     }
 
     /// An app with [`GraphPlugin`] and a spawned graph; returns the graph entity.
@@ -629,12 +660,17 @@ mod tests {
     }
 
     fn set_interaction(app: &mut App, entity: Entity, state: Interaction) {
-        *app.world_mut().get_mut::<Interaction>(entity).expect("a dot carries Interaction") = state;
+        *app.world_mut()
+            .get_mut::<Interaction>(entity)
+            .expect("a dot carries Interaction") = state;
         app.update();
     }
 
     fn selections(app: &mut App) -> Vec<GraphSelectEvent> {
-        app.world_mut().resource_mut::<Events<GraphSelectEvent>>().drain().collect()
+        app.world_mut()
+            .resource_mut::<Events<GraphSelectEvent>>()
+            .drain()
+            .collect()
     }
 
     #[test]
@@ -643,11 +679,23 @@ mod tests {
         let b = dot_entity(&mut app, 1);
 
         set_interaction(&mut app, b, Interaction::Pressed);
-        assert_eq!(selections(&mut app), vec![GraphSelectEvent { graph, node: "b".into() }]);
+        assert_eq!(
+            selections(&mut app),
+            vec![GraphSelectEvent {
+                graph,
+                node: "b".into()
+            }]
+        );
 
         let a = dot_entity(&mut app, 0);
         set_interaction(&mut app, a, Interaction::Pressed);
-        assert_eq!(selections(&mut app), vec![GraphSelectEvent { graph, node: "a".into() }]);
+        assert_eq!(
+            selections(&mut app),
+            vec![GraphSelectEvent {
+                graph,
+                node: "a".into()
+            }]
+        );
     }
 
     #[test]
@@ -677,7 +725,16 @@ mod tests {
             .run_system_once(move |mut commands: Commands| {
                 let mut graph = Some(root);
                 commands.entity(root).with_children(|parent| {
-                    graph = spawn(parent, &theme, GraphView { nodes: &[], edges: &[] }, &[], None);
+                    graph = spawn(
+                        parent,
+                        &theme,
+                        GraphView {
+                            nodes: &[],
+                            edges: &[],
+                        },
+                        &[],
+                        None,
+                    );
                 });
                 graph
             })

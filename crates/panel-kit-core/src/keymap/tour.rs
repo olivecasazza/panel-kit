@@ -207,11 +207,15 @@ mod tests {
         struct Only;
         impl IntentVocabulary for Only {
             fn parse_intent(s: &str) -> Result<Self, String> {
-                (s == "only").then_some(Only).ok_or_else(|| format!("unknown `{s}`"))
+                (s == "only")
+                    .then_some(Only)
+                    .ok_or_else(|| format!("unknown `{s}`"))
             }
         }
         let mut s = spec();
         s.steps[0].expect = "only".into();
-        assert!(matches!(Tour::<Only>::compile(&s), Err(KeymapError::Intent { keys, .. }) if keys == "b"));
+        assert!(
+            matches!(Tour::<Only>::compile(&s), Err(KeymapError::Intent { keys, .. }) if keys == "b")
+        );
     }
 }

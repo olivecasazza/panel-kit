@@ -53,12 +53,18 @@ impl<K: PanelKey> PanelScroll<K> {
 
     /// Current `(x, y)` offsets in cells for `key`, `(0, 0)` when unmeasured.
     pub fn offset(&self, key: &K) -> (u16, u16) {
-        self.panels.get(key).map(ContentScroll::offset).unwrap_or((0, 0))
+        self.panels
+            .get(key)
+            .map(ContentScroll::offset)
+            .unwrap_or((0, 0))
     }
 
     /// Current `(x, y)` scrollable maxima in cells for `key`.
     pub fn max(&self, key: &K) -> (u16, u16) {
-        self.panels.get(key).map(ContentScroll::max).unwrap_or((0, 0))
+        self.panels
+            .get(key)
+            .map(ContentScroll::max)
+            .unwrap_or((0, 0))
     }
 
     /// Whether `key`'s measured content overflows its viewport on either axis.
@@ -210,10 +216,19 @@ mod tests {
         assert!(panels.is_scrollable(&Panel::One));
         assert!(!panels.is_scrollable(&Panel::Two));
 
-        assert_eq!(panels.absorb(&Panel::One, 0.0, 3.0), WheelDisposition::ContentConsumed);
+        assert_eq!(
+            panels.absorb(&Panel::One, 0.0, 3.0),
+            WheelDisposition::ContentConsumed
+        );
         assert_eq!(panels.offset(&Panel::One), (0, 3));
-        assert_eq!(panels.absorb(&Panel::Two, 0.0, 3.0), WheelDisposition::BubbleToWorkspace);
-        assert_eq!(panels.absorb(&Panel::Two, 3.0, 0.0), WheelDisposition::BubbleToWorkspace);
+        assert_eq!(
+            panels.absorb(&Panel::Two, 0.0, 3.0),
+            WheelDisposition::BubbleToWorkspace
+        );
+        assert_eq!(
+            panels.absorb(&Panel::Two, 3.0, 0.0),
+            WheelDisposition::BubbleToWorkspace
+        );
     }
 
     #[test]

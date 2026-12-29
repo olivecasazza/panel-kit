@@ -19,8 +19,8 @@
 use std::collections::BTreeSet;
 
 use panel_kit_grammar::{
-    BadgeGroup, BaseTopos, CompiledGrammar, GeometricMorphism, GlobalSections, GrammarPackage,
-    Limits, status_table, MorphismSide, Physics, PhysicsSection, Section, Sheaf, Site, Topos,
+    status_table, BadgeGroup, BaseTopos, CompiledGrammar, GeometricMorphism, GlobalSections,
+    GrammarPackage, Limits, MorphismSide, Physics, PhysicsSection, Section, Sheaf, Site, Topos,
 };
 
 /// Agentic-trace regime topos id (slot A).
@@ -74,7 +74,13 @@ struct GrammarEntry {
 }
 
 impl GrammarEntry {
-    fn compile(id: &'static str, package: &str, data: &'static str, syntax: Syntax, limits: Option<Limits>) -> Self {
+    fn compile(
+        id: &'static str,
+        package: &str,
+        data: &'static str,
+        syntax: Syntax,
+        limits: Option<Limits>,
+    ) -> Self {
         let mut package = GrammarPackage::from_json_str(package).expect("grammar package decodes");
         if let Some(limits) = limits {
             package.limits = limits;
@@ -182,13 +188,25 @@ impl ToposDemo {
 
     fn build(limits: Option<Limits>) -> Self {
         let grammars = vec![
-            GrammarEntry::compile(GRAMMAR_LINES, GRAMMAR_LINES_PACKAGE, DATA_LINES, Syntax::Lines, limits),
-            GrammarEntry::compile(GRAMMAR_JSON, GRAMMAR_JSON_PACKAGE, DATA_JSON, Syntax::Json, limits),
+            GrammarEntry::compile(
+                GRAMMAR_LINES,
+                GRAMMAR_LINES_PACKAGE,
+                DATA_LINES,
+                Syntax::Lines,
+                limits,
+            ),
+            GrammarEntry::compile(
+                GRAMMAR_JSON,
+                GRAMMAR_JSON_PACKAGE,
+                DATA_JSON,
+                Syntax::Json,
+                limits,
+            ),
         ];
 
         let base = BaseTopos::from_json_str(TOPOS_PHYSICS_JSON).expect("physics base decodes");
-        let morphism =
-            GeometricMorphism::from_json_str(MORPHISM_JSON).expect("agentic→membrane morphism decodes");
+        let morphism = GeometricMorphism::from_json_str(MORPHISM_JSON)
+            .expect("agentic→membrane morphism decodes");
         let p_agentic =
             GeometricMorphism::from_json_str(MORPHISM_A_PHYSICS_JSON).expect("p_agentic decodes");
         let p_membrane =
@@ -380,7 +398,10 @@ impl ToposDemo {
     /// Replace the active subobject, keeping only sorts of the current topos.
     pub fn set_active<I: IntoIterator<Item = String>>(&mut self, sorts: I) {
         let allowed = self.current_sort_set();
-        self.active = sorts.into_iter().filter(|sort| allowed.contains(sort)).collect();
+        self.active = sorts
+            .into_iter()
+            .filter(|sort| allowed.contains(sort))
+            .collect();
         self.morphism_note = None;
         self.reproject_subobject();
     }
@@ -400,7 +421,11 @@ impl ToposDemo {
     /// Advance the terminal sort-focus cursor over the per-sort badges.
     pub fn cycle_sort_focus(&mut self) {
         let count = self.active_sorts().len();
-        self.focus = if count == 0 { 0 } else { (self.focus + 1) % count };
+        self.focus = if count == 0 {
+            0
+        } else {
+            (self.focus + 1) % count
+        };
     }
 
     /// Toggle the sort under the terminal focus cursor.
@@ -489,7 +514,8 @@ impl ToposDemo {
     /// and the morphisms between them.
     fn restricted_site(&self) -> Site {
         let entry = &self.topoi[self.topos];
-        self.site.restrict_objects(&entry.spec.object_sorting, &self.active)
+        self.site
+            .restrict_objects(&entry.spec.object_sorting, &self.active)
     }
 
     /// Γ(U, F): re-take global sections over the restricted subsite, keeping
@@ -567,8 +593,16 @@ impl ToposDemo {
     /// against the active subobject, taken from the current regime's side.
     fn build_morphism_section(&self) -> Option<Section> {
         self.topoi[self.topos].morphism_binding.as_ref()?;
-        let e = &self.topoi.iter().find(|entry| entry.id == TOPOS_AGENTIC)?.spec;
-        let f = &self.topoi.iter().find(|entry| entry.id == TOPOS_MEMBRANE)?.spec;
+        let e = &self
+            .topoi
+            .iter()
+            .find(|entry| entry.id == TOPOS_AGENTIC)?
+            .spec;
+        let f = &self
+            .topoi
+            .iter()
+            .find(|entry| entry.id == TOPOS_MEMBRANE)?
+            .spec;
         let side = if self.topos_id() == TOPOS_AGENTIC {
             MorphismSide::Domain
         } else {
@@ -603,7 +637,11 @@ impl ToposDemo {
         let subsite = self.restricted_site();
         let restricted = entry.spec.physics_section(&subsite, &entry.physics);
         let full = entry.spec.physics_section(&self.site, &entry.physics);
-        let kept: BTreeSet<&str> = subsite.objects.iter().map(|object| object.id.as_str()).collect();
+        let kept: BTreeSet<&str> = subsite
+            .objects
+            .iter()
+            .map(|object| object.id.as_str())
+            .collect();
         let base_objects: Vec<_> = full
             .objects
             .iter()
@@ -623,7 +661,10 @@ impl ToposDemo {
 
         vec![
             ("trace-lines = trace-json (same site)".to_owned(), same_site),
-            ("physics: agentic = membrane".to_owned(), physics_regime_invariant),
+            (
+                "physics: agentic = membrane".to_owned(),
+                physics_regime_invariant,
+            ),
             ("physics over U = base over U".to_owned(), physics_restricts),
         ]
     }
@@ -734,4 +775,3 @@ fn engine_tuning(mut section: PhysicsSection) -> PhysicsSection {
     }
     section
 }
-

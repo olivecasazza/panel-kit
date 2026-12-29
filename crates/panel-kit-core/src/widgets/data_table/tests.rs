@@ -2,7 +2,7 @@
 //! `data_table_tags_test.exs`, `tags_test.exs`), migrated. Sequences are data:
 //! each step is an event and the state it must leave, run by one harness.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
 use rstest::rstest;
@@ -107,11 +107,7 @@ fn item(n: usize) -> Row {
             V::T(&format!("item {n}")),
             V::T(STATUSES[n % STATUSES.len()]),
             V::N((n % 5) as f64),
-            if n % 3 == 0 {
-                V::Nil
-            } else {
-                V::T(&agent)
-            },
+            if n % 3 == 0 { V::Nil } else { V::T(&agent) },
             V::N(BASE_MS + n as f64 * 1_000.0),
         ],
     )
@@ -1744,4 +1740,46 @@ fn the_persisted_payload_carries_no_tag_state_so_a_shared_link_wins() {
 #[case::density(TableEvent::ToggleDensity, true)]
 fn only_layout_and_query_events_persist(#[case] event: TableEvent, #[case] want: bool) {
     assert_eq!(event.persists(), want);
+}
+
+/// A declared width shorter than its header used to clip the title
+/// ("PRIO…"): the fixture's `priority` column is declared 4ch under an
+/// 8-character title. The painted width is never less than the header needs.
+#[test]
+fn declared_width_never_clips_its_header() {
+    let cols = columns();
+    let priority = cols.iter().find(|c| c.id == "priority").unwrap();
+    let header = "calc(8 * var(--dt-head-char) + var(--dt-head-chrome))";
+    assert_eq!(priority.header_min_css(), header);
+    assert_eq!(
+        priority.declared_width_css().as_deref(),
+        Some(format!("max(4ch, {header})").as_str())
+    );
+    // A flexible column declares nothing but still claims its header's room.
+    let title = cols.iter().find(|c| c.id == "title").unwrap();
+    assert_eq!(title.declared_width_css(), None);
+    assert_eq!(
+        title.min_width_css(),
+        "calc(5 * var(--dt-head-char) + var(--dt-head-chrome))"
+    );
+    // Characters, not bytes: a multi-byte title is measured as glyphs.
+    let accented = DataColumnSpec::new("e", "état");
+    assert!(accented.header_min_css().starts_with("calc(4 *"));
+}
+
+/// The table's minimum is the sum of its leading tracks and every column's
+/// minimum, so a narrow table scrolls instead of crushing flexible columns.
+#[test]
+fn table_min_width_sums_tracks_and_columns() {
+    let a = DataColumnSpec::new("a", "ab").width("10ch");
+    let b = DataColumnSpec::new("b", "c");
+    let none = BTreeMap::new();
+    assert_eq!(
+        table_min_width_css([&a, &b], &none, &["var(--dt-select)"]),
+        "calc(var(--dt-select) + max(10ch, calc(2 * var(--dt-head-char) + var(--dt-head-chrome))) + calc(1 * var(--dt-head-char) + var(--dt-head-chrome)))"
+    );
+    // A dragged column counts at the width the user gave it.
+    let dragged = BTreeMap::from([("b".to_string(), 120)]);
+    assert!(table_min_width_css([&a, &b], &dragged, &[]).ends_with(" + 120px)"));
+    assert_eq!(table_min_width_css([], &none, &[]), "0px");
 }

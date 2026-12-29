@@ -7,10 +7,12 @@ use bevy::input::ButtonState;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use panel_kit_core::widgets::data_table::ColumnKind;
-use panel_kit_core::widgets::table::{ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TextAlign};
+use panel_kit_core::widgets::table::{
+    ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TextAlign,
+};
 
-use super::{Action, DataTable, DataTablePlugin, Instance, RowMark, TableControl, Tables};
 pub(super) use super::{shown_columns, shown_rows};
+use super::{Action, DataTable, DataTablePlugin, Instance, RowMark, TableControl, Tables};
 use crate::theme::BevyTheme;
 
 fn columns() -> Vec<TableColumn> {
@@ -36,7 +38,11 @@ fn row(id: &str, detail: &str, tags: &[&str]) -> TableRow {
 pub(super) fn model() -> TableModel {
     TableModel {
         columns: columns(),
-        rows: vec![row("pdx-01", "leader", &[]), row("pdx-02", "ready", &[]), row("gfr-01", "stale", &[])],
+        rows: vec![
+            row("pdx-01", "leader", &[]),
+            row("pdx-02", "ready", &[]),
+            row("gfr-01", "stale", &[]),
+        ],
     }
 }
 
@@ -52,7 +58,9 @@ pub(super) fn tagged(rows: &[(&str, &[&str])]) -> TableModel {
 pub(super) fn long(count: usize) -> TableModel {
     TableModel {
         columns: columns(),
-        rows: (0..count).map(|at| row(&format!("r{at:03}"), "x", &[])).collect(),
+        rows: (0..count)
+            .map(|at| row(&format!("r{at:03}"), "x", &[]))
+            .collect(),
     }
 }
 
@@ -88,19 +96,25 @@ pub(super) fn control(app: &mut App, table: Entity, matches: impl Fn(&Action) ->
 /// Press the first control under `table` whose action matches, and update.
 pub(super) fn press(app: &mut App, table: Entity, matches: impl Fn(&Action) -> bool) {
     let target = control(app, table, matches);
-    app.world_mut().entity_mut(target).insert(Interaction::Pressed);
+    app.world_mut()
+        .entity_mut(target)
+        .insert(Interaction::Pressed);
     app.update();
 }
 
 /// Hover the first control under `table` whose action matches.
 pub(super) fn hover(app: &mut App, table: Entity, matches: impl Fn(&Action) -> bool) {
     let target = control(app, table, matches);
-    app.world_mut().entity_mut(target).insert(Interaction::Hovered);
+    app.world_mut()
+        .entity_mut(target)
+        .insert(Interaction::Hovered);
 }
 
 /// Hold the left mouse button.
 pub(super) fn mouse_down(app: &mut App) {
-    app.world_mut().resource_mut::<ButtonInput<MouseButton>>().press(MouseButton::Left);
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Left);
 }
 
 /// Release the left mouse button, update, and clear the frame's edges.
@@ -109,7 +123,9 @@ pub(super) fn mouse_up(app: &mut App) {
     input.clear();
     input.release(MouseButton::Left);
     app.update();
-    app.world_mut().resource_mut::<ButtonInput<MouseButton>>().clear();
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .clear();
 }
 
 /// Put the pointer at logical `x`, and update.
@@ -151,11 +167,15 @@ pub(super) fn type_text(app: &mut App, text: &str) {
 
 /// Hold a keyboard key until [`release_key`].
 pub(super) fn hold_key(app: &mut App, code: KeyCode) {
-    app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(code);
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(code);
 }
 
 pub(super) fn release_key(app: &mut App, code: KeyCode) {
-    app.world_mut().resource_mut::<ButtonInput<KeyCode>>().release(code);
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .release(code);
 }
 
 /// Read `table`'s instance.

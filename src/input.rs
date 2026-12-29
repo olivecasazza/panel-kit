@@ -335,11 +335,42 @@ pub fn is_editing() -> bool {
         web_sys::window()
             .and_then(|window| window.document())
             .and_then(|document| document.active_element())
-            .map(|element| {
-                let tag = element.tag_name();
-                tag.eq_ignore_ascii_case("input") || tag.eq_ignore_ascii_case("textarea")
-            })
-            .unwrap_or(false)
+            .is_some_and(|element| is_editing_element(&element))
+    }
+}
+
+/// Whether the focused element is a text-editing control (core's
+/// [`panel_kit_core::is_editing_control`] decides which kinds own bare keys).
+#[cfg(target_arch = "wasm32")]
+fn is_editing_element(element: &web_sys::Element) -> bool {
+    let content_editable = element
+        .dyn_ref::<web_sys::HtmlElement>()
+        .is_some_and(|html| html.is_content_editable());
+    panel_kit_core::is_editing_control(&element.tag_name(), content_editable)
+}
+
+/// Whether a key press originated inside a text-editing control: the event
+/// target or any element on its composed path — shadow roots included, since
+/// host elements are retargeted — is an `input`, `textarea`, `select` or
+/// `contenteditable` element. Such presses must never reach the shell keymap:
+/// a query field's Enter belongs to the field, not to the workspace.
+pub fn key_originates_in_editor(event: &dioxus::events::KeyboardEvent) -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = event;
+        false
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    {
+        let Some(web_event) = event.data.downcast::<web_sys::KeyboardEvent>() else {
+            return false;
+        };
+        web_event
+            .composed_path()
+            .iter()
+            .filter_map(|node| node.dyn_into::<web_sys::Element>().ok())
+            .any(|element| is_editing_element(&element))
     }
 }
 

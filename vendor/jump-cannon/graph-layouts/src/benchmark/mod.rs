@@ -1,13 +1,13 @@
-use std::fs::{self, File};
-use std::io::Write;
-use std::path::Path;
 #[cfg(feature = "cli")]
 use chrono::Utc;
 use serde_json;
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::Path;
 
-use crate::types::{Graph, GraphFile};
 use crate::layout::algorithms::fcose::{FcoseLayout, FcoseSettings};
 use crate::layout::layout_trait::StaticLayout;
+use crate::types::{Graph, GraphFile};
 
 pub struct BenchmarkResult {
     pub graph_name: String,
@@ -65,7 +65,7 @@ pub fn calculate_metrics(graph: &Graph) -> (f64, f64) {
     for edge in graph.edges.values() {
         if let (Some(source_pos), Some(target_pos)) = (
             graph.nodes.get(&edge.source).and_then(|n| n.position),
-            graph.nodes.get(&edge.target).and_then(|n| n.position)
+            graph.nodes.get(&edge.target).and_then(|n| n.position),
         ) {
             let dx = target_pos.0 - source_pos.0;
             let dy = target_pos.1 - source_pos.1;
@@ -108,9 +108,9 @@ pub fn calculate_metrics(graph: &Graph) -> (f64, f64) {
 
 pub fn run_benchmark(graph_path: &str) -> Result<BenchmarkResult, String> {
     // Load graph from JSON file
-    let graph_content = fs::read_to_string(graph_path)
-        .map_err(|e| format!("Failed to read graph file: {}", e))?;
-    
+    let graph_content =
+        fs::read_to_string(graph_path).map_err(|e| format!("Failed to read graph file: {}", e))?;
+
     // Parse as GraphFile first, then convert to Graph
     let graph_file: GraphFile = serde_json::from_str(&graph_content)
         .map_err(|e| format!("Failed to parse graph JSON: {}", e))?;
@@ -157,13 +157,13 @@ pub fn run_all_benchmarks(output_path: &str) -> Result<(), String> {
     let mut results = Vec::new();
 
     // Collect all JSON files from sample directory
-    let entries = fs::read_dir(sample_dir)
-        .map_err(|e| format!("Failed to read sample directory: {}", e))?;
+    let entries =
+        fs::read_dir(sample_dir).map_err(|e| format!("Failed to read sample directory: {}", e))?;
 
     for entry in entries {
         let entry = entry.map_err(|e| format!("Failed to read directory entry: {}", e))?;
         let path = entry.path();
-        
+
         if path.extension().and_then(|s| s.to_str()) == Some("json") {
             match run_benchmark(path.to_str().unwrap()) {
                 Ok(result) => results.push(result),
@@ -173,8 +173,8 @@ pub fn run_all_benchmarks(output_path: &str) -> Result<(), String> {
     }
 
     // Write results to CSV
-    let mut file = File::create(output_path)
-        .map_err(|e| format!("Failed to create output file: {}", e))?;
+    let mut file =
+        File::create(output_path).map_err(|e| format!("Failed to create output file: {}", e))?;
 
     // Write header
     file.write_all(BenchmarkResult::to_csv_header().as_bytes())
@@ -192,7 +192,7 @@ pub fn run_all_benchmarks(output_path: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{Node, Edge};
+    use crate::types::{Edge, Node};
     use std::collections::HashMap;
 
     #[test]

@@ -10,12 +10,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::{Deserialize, Serialize};
 use panel_kit_core::widgets::TextModel;
+use serde::{Deserialize, Serialize};
 
 use crate::error::MorphismError;
-use crate::topos::Topos;
 use crate::sheaf::Section;
+use crate::topos::Topos;
 
 /// The regime-neutral physics base topos: engine particle/bond sorts and the
 /// only authored physics parameters.
@@ -153,7 +153,6 @@ impl GeometricMorphism {
 }
 
 impl GeometricMorphism {
-
     /// `(f* G)(s) = G(φ s)` over object sorts.
     pub fn inverse_image<T: Clone>(&self, g: &BTreeMap<String, T>) -> BTreeMap<String, T> {
         let mut out = BTreeMap::new();
@@ -235,7 +234,13 @@ impl GeometricMorphism {
     /// A text [`Section`] rendering this morphism against the active subobject
     /// `u`, taken in `side`'s topos: a per-sort row table plus the adjoint-triple
     /// summary. `e`/`f` supply the sort labels; `u` holds sorts of `side`'s topos.
-    pub fn section(&self, e: &Topos, f: &Topos, u: &BTreeSet<String>, side: MorphismSide) -> Section {
+    pub fn section(
+        &self,
+        e: &Topos,
+        f: &Topos,
+        u: &BTreeSet<String>,
+        side: MorphismSide,
+    ) -> Section {
         let mut lines = vec![format!("f: {} → {}", self.domain, self.codomain)];
         match side {
             MorphismSide::Domain => {
@@ -284,7 +289,9 @@ impl GeometricMorphism {
                 lines.push(format!("∀f∘f*(U) = {}", names(&closure)));
             }
         }
-        Section::Text(TextModel { text: lines.join("\n") })
+        Section::Text(TextModel {
+            text: lines.join("\n"),
+        })
     }
 
     /// The preimage of codomain sort `t` under φ, as domain-sort labels joined
@@ -333,7 +340,12 @@ impl GeometricMorphism {
         let attributes = self
             .attributes
             .keys()
-            .map(|field| (field.clone(), other.attribute(self.attribute(field)).to_owned()))
+            .map(|field| {
+                (
+                    field.clone(),
+                    other.attribute(self.attribute(field)).to_owned(),
+                )
+            })
             .collect();
         Ok(GeometricMorphism {
             id: format!("{}∘{}", other.id, self.id),
@@ -346,7 +358,11 @@ impl GeometricMorphism {
     }
 
     /// Whether `p_target ∘ self == p_source` on every mapped sort.
-    pub fn commutes_over(&self, p_source: &GeometricMorphism, p_target: &GeometricMorphism) -> bool {
+    pub fn commutes_over(
+        &self,
+        p_source: &GeometricMorphism,
+        p_target: &GeometricMorphism,
+    ) -> bool {
         self.validate_over(p_source, p_target).is_ok()
     }
 
@@ -418,9 +434,10 @@ fn validate_sort_map(
     sorting_f: &BTreeMap<String, String>,
 ) -> Result<(), MorphismError> {
     for s in e_sorts {
-        let image = phi
-            .get(s)
-            .ok_or_else(|| MorphismError::NotTotal { part, sort: s.clone() })?;
+        let image = phi.get(s).ok_or_else(|| MorphismError::NotTotal {
+            part,
+            sort: s.clone(),
+        })?;
         if !f_sorts.contains(image) {
             return Err(MorphismError::OutsideCodomain {
                 part,
@@ -430,12 +447,18 @@ fn validate_sort_map(
         }
     }
     for (kind, e_sort) in sorting_e.iter().filter(|(kind, _)| native.contains(*kind)) {
-        let via = phi
-            .get(e_sort)
-            .ok_or_else(|| MorphismError::NotTotal { part, sort: e_sort.clone() })?;
+        let via = phi.get(e_sort).ok_or_else(|| MorphismError::NotTotal {
+            part,
+            sort: e_sort.clone(),
+        })?;
         match sorting_f.get(kind) {
             Some(f_sort) if f_sort == via => {}
-            _ => return Err(MorphismError::NotCommuting { part, at: kind.clone() }),
+            _ => {
+                return Err(MorphismError::NotCommuting {
+                    part,
+                    at: kind.clone(),
+                })
+            }
         }
     }
     Ok(())
@@ -450,7 +473,10 @@ fn compose_map(
     for (s, mid) in first {
         let t = second
             .get(mid)
-            .ok_or_else(|| MorphismError::ComposeUndefined { part, sort: mid.clone() })?;
+            .ok_or_else(|| MorphismError::ComposeUndefined {
+                part,
+                sort: mid.clone(),
+            })?;
         out.insert(s.clone(), t.clone());
     }
     Ok(out)
@@ -465,7 +491,12 @@ fn commute_over_map(
     for (s, image) in f {
         match (p_source.get(s), p_target.get(image)) {
             (Some(direct), Some(via)) if direct == via => {}
-            _ => return Err(MorphismError::NotCommuting { part, at: s.clone() }),
+            _ => {
+                return Err(MorphismError::NotCommuting {
+                    part,
+                    at: s.clone(),
+                })
+            }
         }
     }
     Ok(())
@@ -506,7 +537,11 @@ impl Physics {
     /// Build a regime's tuning as `p_R*` of the base stalks. Validates that the
     /// physics morphism goes `regime → base` and is total over the regime's
     /// declared sorts, each landing on a base engine sort.
-    pub fn new(base: &BaseTopos, p: &GeometricMorphism, regime: &Topos) -> Result<Self, MorphismError> {
+    pub fn new(
+        base: &BaseTopos,
+        p: &GeometricMorphism,
+        regime: &Topos,
+    ) -> Result<Self, MorphismError> {
         if p.domain != regime.id {
             return Err(MorphismError::DomainMismatch {
                 expected: regime.id.clone(),
@@ -525,10 +560,18 @@ impl Physics {
             let engine = p
                 .object_sorts
                 .get(sort)
-                .ok_or_else(|| MorphismError::NotTotal { part: "object", sort: sort.clone() })?;
-            let base_stalk = base.stalks.objects.get(engine).ok_or_else(|| {
-                MorphismError::UnknownBaseSort { part: "object", sort: engine.clone() }
-            })?;
+                .ok_or_else(|| MorphismError::NotTotal {
+                    part: "object",
+                    sort: sort.clone(),
+                })?;
+            let base_stalk =
+                base.stalks
+                    .objects
+                    .get(engine)
+                    .ok_or_else(|| MorphismError::UnknownBaseSort {
+                        part: "object",
+                        sort: engine.clone(),
+                    })?;
             objects.insert(
                 sort.clone(),
                 ObjectTuning {
@@ -544,9 +587,15 @@ impl Physics {
             let engine = p
                 .morphism_sorts
                 .get(sort)
-                .ok_or_else(|| MorphismError::NotTotal { part: "morphism", sort: sort.clone() })?;
+                .ok_or_else(|| MorphismError::NotTotal {
+                    part: "morphism",
+                    sort: sort.clone(),
+                })?;
             let base_stalk = base.stalks.morphisms.get(engine).ok_or_else(|| {
-                MorphismError::UnknownBaseSort { part: "morphism", sort: engine.clone() }
+                MorphismError::UnknownBaseSort {
+                    part: "morphism",
+                    sort: engine.clone(),
+                }
             })?;
             morphisms.insert(
                 sort.clone(),
@@ -574,6 +623,9 @@ impl Physics {
     /// Empty tuning, for sheaves that resolve no physics expressions.
     #[cfg(test)]
     pub(crate) fn empty() -> Self {
-        Physics { objects: BTreeMap::new(), morphisms: BTreeMap::new() }
+        Physics {
+            objects: BTreeMap::new(),
+            morphisms: BTreeMap::new(),
+        }
     }
 }

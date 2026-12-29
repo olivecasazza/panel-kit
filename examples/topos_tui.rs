@@ -112,8 +112,8 @@ fn check_offscreen() -> Result<(), String> {
             ));
             continue;
         }
-        let mut terminal = Terminal::new(TestBackend::new(CHECK_WIDTH, CHECK_HEIGHT))
-            .map_err(infallible)?;
+        let mut terminal =
+            Terminal::new(TestBackend::new(CHECK_WIDTH, CHECK_HEIGHT)).map_err(infallible)?;
         let mut draw_result = Ok(());
         terminal
             .draw(|frame| {
@@ -125,13 +125,17 @@ fn check_offscreen() -> Result<(), String> {
         let buffer = terminal.backend().buffer();
         let text = buffer_text(buffer);
         if text.contains("unbound:") {
-            diff.push(format!("{spec_id}: a panel body painted an unbound binding"));
+            diff.push(format!(
+                "{spec_id}: a panel body painted an unbound binding"
+            ));
         }
         // The header clips the status line to its width; assert its stable head
         // (the regime name) renders. Counts and transport are checked elsewhere.
         let status_head = format!("topos {}", spec_id.trim_start_matches("topos-"));
         if !text.contains(&status_head) {
-            diff.push(format!("{spec_id}: header strip is missing the status line"));
+            diff.push(format!(
+                "{spec_id}: header strip is missing the status line"
+            ));
         }
         for control in ["[+ line]", "[+ bad]", "[reset]"] {
             if !text.contains(control) {
@@ -158,7 +162,9 @@ fn check_offscreen() -> Result<(), String> {
 
         let current = host.panel_titles();
         if titles.as_ref() == Some(&current) {
-            diff.push(format!("{spec_id}: switching topos kept the same panel set"));
+            diff.push(format!(
+                "{spec_id}: switching topos kept the same panel set"
+            ));
         }
         titles = Some(current);
 
@@ -167,14 +173,20 @@ fn check_offscreen() -> Result<(), String> {
         host.handle_key(DemoKey::Switch('x')).map_err(host_error)?;
         host.handle_key(DemoKey::Switch('n')).map_err(host_error)?;
         if host.demo().record_count() != records + 1 {
-            diff.push(format!("{spec_id}: appending a valid line changed no record"));
+            diff.push(format!(
+                "{spec_id}: appending a valid line changed no record"
+            ));
         }
         if host.demo().diagnostic_count() != diagnostics + 1 {
-            diff.push(format!("{spec_id}: appending a bad line changed no diagnostic"));
+            diff.push(format!(
+                "{spec_id}: appending a bad line changed no diagnostic"
+            ));
         }
         host.handle_key(DemoKey::Switch('r')).map_err(host_error)?;
         if host.demo().record_count() != records {
-            diff.push(format!("{spec_id}: resetting the source kept the appended lines"));
+            diff.push(format!(
+                "{spec_id}: resetting the source kept the appended lines"
+            ));
         }
     }
 

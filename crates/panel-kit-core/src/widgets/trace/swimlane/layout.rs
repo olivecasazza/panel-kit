@@ -671,17 +671,19 @@ fn build<'e>(
                 .total_cmp(&b.left)
                 .then_with(|| a.item.id.cmp(&b.item.id))
         });
-        slots.extend(placed.iter().enumerate().map(|(p, one)| Slot {
-            left: one.left,
-            right: one.right,
-            last: one.item.last,
-            lane: 0,
-            forks: one
-                .derived
-                .as_ref()
-                .map_or_else(|| lanes_of(&one.item.id).len(), |(lanes, _)| lanes.len())
-                as u32,
-            pick: p as u32,
+        slots.extend(placed.iter().enumerate().map(|(p, one)| {
+            Slot {
+                left: one.left,
+                right: one.right,
+                last: one.item.last,
+                lane: 0,
+                forks: one
+                    .derived
+                    .as_ref()
+                    .map_or_else(|| lanes_of(&one.item.id).len(), |(lanes, _)| lanes.len())
+                    as u32,
+                pick: p as u32,
+            }
         }));
     } else {
         let mut pixels: Vec<(f64, Micros)> = Vec::new();

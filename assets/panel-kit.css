@@ -40,7 +40,7 @@
   --panel-head-h:22px;
   /* Tiling grid: TILE_W_MAX columns, and the shortest a tile row may get
      before the workspace scrolls instead of crushing content. */
-  --tile-cols:4;
+  --tile-cols:8;
   --tile-row-min:90px;
   /* Tag ribbon: eight slot colours and their label ink, plus the segment geometry. */
   --tag-0: #336e09;
@@ -328,10 +328,13 @@ button { font-family:var(--mono); }
 .pk-chart-svg { grid-area:1 / 2; display:block; width:100%; height:100%;
   min-height:0; overflow:visible; }
 .pk-chart-line { stroke-linecap:round; stroke-linejoin:round; }
+/* The max and min labels are two spans sharing the scale cell: max reads at
+   the top of it, min at the bottom. */
 .pk-chart-scale { grid-area:1 / 1; display:flex; flex-direction:column;
-  justify-content:space-between; align-items:flex-end; color:var(--color-text-muted);
+  justify-content:flex-start; align-items:flex-end; color:var(--color-text-muted);
   font-size:.6rem; line-height:1; font-variant-numeric:tabular-nums;
   white-space:nowrap; }
+.pk-chart-scale-min { justify-content:flex-end; }
 .pk-chart-xaxis { display:flex; justify-content:space-between; color:var(--color-text-muted);
   font-size:.6rem; line-height:1; font-variant-numeric:tabular-nums; }
 .pk-chart-legend { display:flex; flex-wrap:wrap; gap:.15rem .6rem; margin:0;
@@ -703,9 +706,21 @@ button { font-family:var(--mono); }
      and a little slack — see .pk-dt-col-tags, which budgets the same arithmetic.
      Grown from 36px with the segments, or the column clips what it contains. */
   --dt-tag-gutter: 51px;
+  /* Header text metrics, for DataColumnSpec::header_min_css: a column is
+     never narrower than its title. One header character is the mono advance
+     (0.6em) plus the letter-spacing (0.06em) at the header's 11px = 7.26px;
+     the chrome is the cell's 2 x 8px padding, the sort mark and its gap
+     (9px + 4px) and 3px of slack. A theme that restyles .pk-dt-th resets
+     these with it. */
+  --dt-head-char: 7.3px;
+  --dt-head-chrome: 32px;
+  /* The table never collapses below a toolbar, its header and a few rows: in
+     a short container it keeps this height and the container scrolls, rather
+     than shrinking to 0 and letting the toolbar spill over what follows. */
+  --dt-min-height: 10rem;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  min-height: var(--dt-min-height);
   min-width: 0;
   height: 100%;
   font-family: var(--mono);
@@ -757,9 +772,12 @@ button { font-family:var(--mono); }
   margin: 0;
 }
 
+/* The quick filter is a control like the dock chips: a theme that raises
+   --hit-min (44px touch targets) raises it too. */
 .pk-dt-quick input {
   width: 100%;
   min-width: 0;
+  min-height: var(--hit-min);
 }
 
 .pk-dt input,
@@ -802,8 +820,14 @@ button { font-family:var(--mono); }
 
 /* === button component (src/widgets/button.rs) === */
 /* Square, 1px object edge, caps with tracking; inverts on hover; a latched
-   toggle (aria-pressed) takes the highlight edge, which is selection state. */
+   toggle (aria-pressed) takes the highlight edge, which is selection state.
+   Flex centres the label in the --hit-min floor on links and summaries too. */
 .pk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--hit-min);
   margin: 0;
   padding: 1px 6px;
   border: 1px solid var(--color-border);
@@ -819,8 +843,19 @@ button { font-family:var(--mono); }
   transition: none;
 }
 
+/* Sits inside table rows as short as 20px, so it takes no --hit-min floor. */
 .pk-btn.compact {
+  min-height: 0;
   padding: 1px 4px;
+}
+
+.pk-btn[hidden] {
+  display: none;
+}
+
+/* The button's gap already spaces the count. */
+.pk-btn > .pk-dt-n {
+  margin-left: 0;
 }
 
 .pk-btn:hover {
@@ -943,7 +978,7 @@ button { font-family:var(--mono); }
 }
 
 .pk-dt-menu > summary {
-  display: inline-block;
+  display: inline-flex;
   list-style: none;
 }
 
@@ -1365,7 +1400,9 @@ button { font-family:var(--mono); }
 }
 
 .pk-dt-enum > summary {
+  /* Block, for the ellipsis; the line box centres the label instead. */
   display: block;
+  line-height: calc(var(--hit-min) - 4px);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1596,7 +1633,10 @@ button { font-family:var(--mono); }
 }
 
 /* === data table: filter, sort, column visibility === */
-.pk-dt { display:flex; flex-direction:column; gap:.3rem; min-height:0; }
+/* display, direction and min-height are set once, in the .pk-dt block above;
+   restating `min-height:0` here overrode --dt-min-height and let the table
+   collapse in a short container. */
+.pk-dt { gap:.3rem; }
 .pk-dt-bar { display:flex; align-items:center; gap:.5rem; }
 .pk-dt-filter { flex:1; min-width:0; background:var(--color-background); color:var(--color-text);
   border:1px solid var(--color-border); font-family:var(--mono); font-size:12px; padding:.15rem .35rem; }
@@ -1740,6 +1780,12 @@ button.pk-tr-rail-hit:focus-visible .pk-tr-rail-caret,
   text-transform: uppercase;
 }
 
+/* A tinted chip: a host colouring its lanes; text and frame in the tone. */
+.pk-tr-rail-chip.blue { color: var(--color-primary); border-color: currentColor; }
+.pk-tr-rail-chip.green { color: var(--color-success); border-color: currentColor; }
+.pk-tr-rail-chip.yellow { color: var(--color-warning); border-color: currentColor; }
+.pk-tr-rail-chip.red { color: var(--color-error); border-color: currentColor; }
+
 /* Ellipsis needs nowrap: a label that wraps measures its longest line and
    reports overflow while the row has already clipped it. */
 .pk-tr-rail-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1773,6 +1819,18 @@ button.pk-tr-rail-hit:focus-visible .pk-tr-rail-caret,
 .pk-tr-rail-dot.red { fill: var(--color-error); }
 .pk-tr-rail-dot.dead { opacity: 0.35; }
 .pk-tr-rail-dot.on { stroke: var(--color-text); stroke-width: 2; }
+
+/* A dot standing for several events: a 12px bubble with its count; a neutral
+   one is a solid light-grey bubble so the count reads. */
+.pk-tr-rail-bubble .pk-tr-rail-dot.hollow {
+  fill: color-mix(in srgb, var(--color-text) 65%, var(--color-background));
+  stroke-width: 0;
+}
+.pk-tr-rail-count {
+  fill: var(--color-background);
+  font: 9px/1 var(--mono);
+  pointer-events: none;
+}
 
 /* Heading actions reuse the table's quiet text buttons. */
 .pk-tr-rail-head .pk-btn { flex: none; }
@@ -2557,6 +2615,135 @@ circle.pk-tr-glyph:hover,
   white-space: nowrap;
 }
 
+/* LANES as a dense timeline: a lane is a line of text separated from the
+   next by a 1px rule, its label beside the first of its events; the dot is
+   the only thing that carries colour. */
+.pk-tl {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px;
+}
+
+.pk-tl-empty {
+  margin: 8px 0;
+  color: var(--color-text-muted);
+  font: var(--text-label) var(--mono);
+}
+
+.pk-tl-lanes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-tl-lane {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 28px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.pk-tl-label {
+  flex: 0 0 160px;
+  width: 160px;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font: var(--text-label) var(--mono);
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* `min-width: 0` lets the row shrink so the nodes wrap instead of pushing
+   the last one off the panel. */
+.pk-tl-nodes {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  row-gap: 4px;
+  min-width: 0;
+}
+
+.pk-tl-node {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--panel-radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: var(--text-label) var(--mono);
+  cursor: pointer;
+}
+
+/* The connector: a 1px rule between dots. */
+.pk-tl-node + .pk-tl-node::before {
+  content: "";
+  align-self: center;
+  width: 12px;
+  height: 1px;
+  margin: 0 4px;
+  background: var(--color-divider);
+}
+
+.pk-tl-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--panel-radius);
+  background: var(--color-text-muted);
+}
+
+.pk-tl-node[data-inferred="true"] .pk-tl-dot {
+  border: 1px solid var(--color-text-muted);
+  background: transparent;
+}
+
+.pk-tl-node[data-tone="ok"] .pk-tl-dot { background: var(--color-success); }
+.pk-tl-node[data-tone="err"] .pk-tl-dot { background: var(--color-error); }
+.pk-tl-node[data-tone="warn"] .pk-tl-dot { background: var(--color-warning); }
+.pk-tl-node[data-tone="info"] .pk-tl-dot { background: var(--color-primary); }
+.pk-tl-node[data-tone="err"] .pk-tl-caption { color: var(--color-error); }
+
+.pk-tl-caption {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pk-tl-node:hover .pk-tl-dot,
+.pk-tl-node:focus-visible .pk-tl-dot,
+.pk-tl-current .pk-tl-dot {
+  outline: 1px solid var(--color-primary);
+}
+
+.pk-tl-node:hover .pk-tl-caption,
+.pk-tl-node:focus-visible .pk-tl-caption,
+.pk-tl-current .pk-tl-caption {
+  color: var(--color-text);
+}
+
+/* The folded tail a limited lane does not draw. */
+.pk-tl-earlier {
+  color: var(--color-text-muted);
+  font: var(--text-label) var(--mono);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
 /* The folded `+N` lane is a plain label, not a button. */
 .pk-tr .pk-tr-seq-fold,
 .pk-tr .pk-tr-seq-fold:hover {
@@ -3051,7 +3238,7 @@ span.pk-tr-warn {
    element takes the same class. The Bevy painter mirrors these metrics
    (crates/panel-kit-bevy/src/widgets/forms.rs). */
 .pk-input, .pk-select {
-  margin:0; padding:1px 6px; min-width:0;
+  margin:0; padding:1px 6px; min-width:0; min-height:var(--hit-min);
   border:1px solid var(--color-border); border-radius:0;
   background-color:var(--color-background); color:var(--color-text);
   font:inherit; line-height:1.4; caret-color:var(--color-highlight); }
@@ -3241,3 +3428,221 @@ div.pk-build-progress-bar::before { content:""; position:absolute; inset:0 auto 
      sliver still says "working, extent unknown". */
   div.pk-build-progress-bar::before { animation:none; transform:none; }
 }
+
+/* Statechart (Linear Statechart Notation): one SVG in 7.8px cells x 22px
+   rows; labels are stretched to their cell width (textLength). */
+/* The chart scales to its body's width (never beyond it) and keeps its
+   aspect ratio, so a wide panel reads as a wide diagram and the body's own
+   overflow scrolls the rows instead of clipping them. */
+.pk-sc-svg { display:block; width:100%; height:auto; font:13px/1 var(--mono); user-select:none; }
+.pk-sc-hit { fill:transparent; cursor:pointer; outline:none; }
+.pk-sc-hit:hover { fill:var(--color-surface); }
+.pk-sc-hit.sel { fill:color-mix(in srgb, var(--color-primary) 14%, transparent); }
+.pk-sc-hit:focus-visible { stroke:var(--color-focus-ring); stroke-width:1; }
+.pk-sc-label { fill:var(--color-text); pointer-events:none; }
+.pk-sc-name { font-weight:700; }
+.pk-sc-trig { fill:var(--color-info); }
+.pk-sc-kw { fill:var(--color-text-muted); }
+.pk-sc-action { fill:var(--color-text-muted); pointer-events:none; }
+.pk-sc-action.brief { font-style:italic; }
+.pk-sc-rail { stroke:var(--color-border); stroke-width:1.5; }
+.pk-sc-guide { fill:none; stroke:var(--color-divider); stroke-width:1; }
+/* Regions of a parallel state: dashed guides, names set apart from states. */
+.pk-sc-guide.region { stroke-dasharray:3 3; }
+.pk-sc-label.region .pk-sc-name { font-style:italic; font-weight:400; letter-spacing:.04em; }
+.pk-sc-line { fill:none; stroke:var(--color-text-muted); stroke-width:1.25; }
+.pk-sc-halo { stroke:var(--color-background); stroke-width:4; }
+.pk-sc-head, .pk-sc-dot { fill:var(--color-text-muted); }
+.pk-sc-diamond, .pk-sc-hmark { fill:var(--color-background); stroke:var(--color-text-muted); stroke-width:1.25; }
+.pk-sc-htext { fill:var(--color-text-muted); font-size:9px; font-weight:700; text-anchor:middle; pointer-events:none; }
+.pk-sc-fold { fill:var(--color-text-muted); cursor:pointer; }
+.pk-sc-fold:hover { fill:var(--color-text); }
+.pk-sc-lanehit { stroke:transparent; stroke-width:9; cursor:pointer; }
+.pk-sc-bad { fill:var(--color-error); }
+/* Only row hits, lane hits and fold markers take the pointer. */
+.pk-sc-rail, .pk-sc-guide, .pk-sc-line, .pk-sc-halo, .pk-sc-head,
+.pk-sc-dot, .pk-sc-diamond, .pk-sc-hmark, .pk-sc-bad { pointer-events:none; }
+
+/* Run overlay: the active configuration and the last transition taken. */
+.pk-sc-rail.active { stroke:var(--color-success); stroke-width:2.5; }
+.pk-sc-label.active .pk-sc-name { fill:var(--color-success); }
+.pk-sc-line.fired, .pk-sc-diamond.fired, .pk-sc-hmark.fired { stroke:var(--color-tertiary); stroke-width:1.75; }
+.pk-sc-head.fired, .pk-sc-dot.fired, .pk-sc-htext.fired { fill:var(--color-tertiary); }
+.pk-sc-label.fired .pk-sc-trig { fill:var(--color-tertiary); }
+
+/* Focus (hover, else selection): its path hot, its states lit, the rest dim. */
+.pk-sc-line.hot, .pk-sc-diamond.hot, .pk-sc-hmark.hot { stroke:var(--color-primary); stroke-width:1.75; }
+.pk-sc-head.hot, .pk-sc-dot.hot, .pk-sc-htext.hot { fill:var(--color-primary); }
+.pk-sc-label.hot .pk-sc-trig { fill:var(--color-primary); }
+.pk-sc-rail.lit { stroke:var(--color-primary); }
+.pk-sc-guide.lit { stroke:var(--color-border); }
+.pk-sc-svg.focus .pk-sc-t:not(.hot):not(.fired),
+.pk-sc-svg.focus .pk-sc-ee:not(.lit),
+.pk-sc-svg.focus .pk-sc-s:not(.lit):not(.active) { opacity:.3; }
+/* === toast component (src/widgets/toast.rs) === */
+/* A stack of panel-chrome cards: surface fill, 1px edge, square corners, caps
+   title. The tone is the left edge and the mark; errors stay until dismissed.
+   The region takes no space and no pointer while it is empty. */
+.pk-toaster {
+  position: fixed;
+  right: var(--space-md);
+  bottom: var(--space-md);
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: min(26rem, calc(100vw - 2 * var(--space-md)));
+  pointer-events: none;
+}
+
+/* Against the nearest positioned ancestor (an embedded workspace) rather than
+   the viewport. */
+.pk-toaster.anchored {
+  position: absolute;
+  width: min(26rem, calc(100% - 2 * var(--space-md)));
+}
+
+.pk-toaster :focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.pk-toast {
+  --tone: var(--color-primary);
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--tone);
+  border-radius: var(--panel-radius);
+  color: var(--color-text);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--shadow-ink) 46.67%, transparent);
+}
+
+.pk-toast-info {
+  --tone: var(--color-primary);
+}
+
+.pk-toast-ok {
+  --tone: var(--color-success);
+}
+
+.pk-toast-warn {
+  --tone: var(--color-warning);
+}
+
+.pk-toast-err {
+  --tone: var(--color-error);
+}
+
+.pk-toast:focus-within {
+  border-color: var(--color-text);
+  border-left-color: var(--tone);
+}
+
+.pk-toast-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  border: 1px solid var(--tone);
+  color: var(--tone);
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  line-height: 1;
+}
+
+.pk-toast-main {
+  min-width: 0;
+}
+
+.pk-toast-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+}
+
+.pk-toast-title {
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.pk-toast-err .pk-toast-title {
+  color: var(--color-error);
+}
+
+.pk-toast-count {
+  color: var(--color-text-muted);
+  font-size: var(--label-size);
+}
+
+.pk-toast-body {
+  max-height: 8rem;
+  margin: 2px 0 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.pk-toast-detail {
+  margin-top: var(--space-xs);
+}
+
+.pk-toast-detail summary {
+  color: var(--color-text-muted);
+  font-size: 0.68rem;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.pk-toast-detail pre {
+  max-height: 10rem;
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-xs) var(--space-sm);
+  overflow: auto;
+  background: var(--color-background);
+  border: 1px solid var(--color-divider);
+  color: var(--color-text-muted);
+  font-size: 0.68rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pk-toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: var(--space-sm);
+}
+
+.pk-toast-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pk-toast-tools .pk-btn[data-copied="true"] {
+  border-color: var(--color-highlight);
+  color: var(--color-highlight);
+}
+
+/* === host slots (crates/panel-kit-bb mount) ===
+   The mount publishes `data-pk-slot` elements the plugin portals into; the
+   plugin owns their content and look. The shell owns the two things the
+   plugin cannot arrange from inside: the positioning context (`.pk-slot-host`)
+   and the activity-body overlay — it covers its panel's swimlane, scrolls on
+   its own, and lets the trace breathe while the plugin has not shown it. */
+.pk-slot-host { position:relative; min-height:0; }
+[data-pk-slot="activity-body"] {
+  position:absolute; inset:0; z-index:2; overflow:auto; background:transparent;
+}
+[data-pk-slot="activity-body"]:empty { pointer-events:none; }

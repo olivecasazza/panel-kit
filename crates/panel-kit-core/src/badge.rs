@@ -123,6 +123,12 @@ pub enum BadgeClickKind {
     /// Body clicks emit [`BadgeAction::Clicked`] — raw click semantics for
     /// hosts that want to decide themselves.
     Clicked,
+    /// The body is a label, not a control: it emits nothing, and a badge with
+    /// no other affordance (`+`, `×`, hover) is painted non-interactive — no
+    /// button, no focus stop. For read-only state ("draft", "21×21"); a
+    /// focusable badge that does nothing is a dead tab stop. Link kinds still
+    /// navigate.
+    Static,
 }
 
 /// Semantic tone of a chip-style badge — the state vocabulary a status

@@ -49,12 +49,7 @@ pub struct Coarsening {
 /// Stops when |V_l| ≤ `target_size` OR coarsening ratio < 1.6 (i.e. no
 /// meaningful progress on a sparse / matching-resistant graph) OR we hit
 /// `max_levels`.
-pub fn coarsen(
-    n_nodes: usize,
-    edges: &[u32],
-    max_levels: usize,
-    target_size: usize,
-) -> Coarsening {
+pub fn coarsen(n_nodes: usize, edges: &[u32], max_levels: usize, target_size: usize) -> Coarsening {
     // Level 0 is the input, no parent_map.
     let mut levels = Vec::with_capacity(max_levels.max(1));
     levels.push(CoarseLevel {
@@ -200,13 +195,7 @@ pub fn prolong(
 ///
 /// `area_radius` is the rough world-space radius the sim should fill;
 /// drives the FR `k` constant. `steps` is iteration count.
-pub fn cpu_fr_layout(
-    positions: &mut [f32],
-    n: usize,
-    edges: &[u32],
-    area_radius: f32,
-    steps: u32,
-) {
+pub fn cpu_fr_layout(positions: &mut [f32], n: usize, edges: &[u32], area_radius: f32, steps: u32) {
     if n <= 1 || steps == 0 {
         return;
     }
@@ -286,12 +275,7 @@ pub fn cpu_fr_layout(
 /// `spring_len` should match the live GPU sim's `spring_len` so the seed
 /// scale lands in a regime the GPU sim is happy to refine instead of
 /// re-explode.
-pub fn warmup_positions(
-    n_nodes: usize,
-    edges: &[u32],
-    spring_len: f32,
-    seed: u32,
-) -> Vec<f32> {
+pub fn warmup_positions(n_nodes: usize, edges: &[u32], spring_len: f32, seed: u32) -> Vec<f32> {
     // No-op for tiny graphs (e.g. the 4-node browser test). Coarsening
     // a 4-node graph is pointless and would just inject jitter into a
     // perfectly fine random init.
@@ -309,7 +293,13 @@ pub fn warmup_positions(
     let coarsest = cascade.levels.last().unwrap();
     let radius = (coarsest.n_nodes as f32).sqrt() * spring_len;
     let mut positions = seeded_random_positions(coarsest.n_nodes, spring_len, seed);
-    cpu_fr_layout(&mut positions, coarsest.n_nodes, &coarsest.edges, radius, 200);
+    cpu_fr_layout(
+        &mut positions,
+        coarsest.n_nodes,
+        &coarsest.edges,
+        radius,
+        200,
+    );
 
     // Walk back down, prolonging + relaxing at each step.
     for l in (0..cascade.levels.len() - 1).rev() {

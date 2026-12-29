@@ -595,7 +595,6 @@ impl GraphPipelines {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
         });
 
-
         // Per-node cluster id. Default: a single level of all-zero ids (one
         // region) so the region-map underlay reads as a single region until
         // a clustering pass pushes real ids through `update_cluster_levels`.
@@ -643,12 +642,12 @@ impl GraphPipelines {
         // topology; anything else falls back to the engine defaults rather
         // than silently truncating.
         let n_nodes_u = n_nodes as usize;
-        let node_physics: Option<Vec<NodePhysics>> = graph.node_physics.clone().filter(|p| {
-            p.len() == n_nodes_u
-        });
-        let edge_physics: Option<Vec<EdgePhysics>> = graph.edge_physics.clone().filter(|e| {
-            e.len() == (n_edges as usize).max(1) || e.is_empty()
-        });
+        let node_physics: Option<Vec<NodePhysics>> =
+            graph.node_physics.clone().filter(|p| p.len() == n_nodes_u);
+        let edge_physics: Option<Vec<EdgePhysics>> = graph
+            .edge_physics
+            .clone()
+            .filter(|e| e.len() == (n_edges as usize).max(1) || e.is_empty());
         let layout: Option<Box<dyn DynPhysicsLayout>> = {
             let mut boxed: Box<dyn DynPhysicsLayout> = Box::new(BoxedPhysics::new(
                 GpuForceLayout::new(GpuForceOptions::for_n_nodes(n_nodes as usize)),
@@ -1652,7 +1651,7 @@ impl GraphPipelines {
     /// the reference (`linkVisibilityDistanceRange`). `min_transparency`
     /// is the floor at long distances (`linkVisibilityMinTransparency`).
     pub fn set_edge_style(
-    &mut self,
+        &mut self,
         color: [f32; 4],
         alpha_mul: f32,
         dist_range: (f32, f32),
@@ -1672,7 +1671,6 @@ impl GraphPipelines {
         // the smoothstep would invert. Clamp into a safe range.
         self.effects.edge_fade_floor = fade_floor.clamp(0.0, 0.5);
     }
-
 
     /// Per-node degree (endpoint counts) from the CPU edge mirror —
     /// attribute source for the defocus-as-data channel.
@@ -1701,7 +1699,6 @@ impl GraphPipelines {
         }
         queue.write_buffer(&b.focus_attr, 0, bytemuck::cast_slice(&values));
     }
-
 
     /// Post-process visual-intensity multiplier (alpha scalar in node +
     /// edge fragment shaders). Clamps to [0, 8] to avoid runaway values.
@@ -1856,11 +1853,7 @@ impl GraphPipelines {
         b.node_physics_cpu = Some(physics.clone());
         let charges: Vec<f32> = physics.iter().map(|p| p.repulsion).collect();
         for (i, c) in charges.iter().enumerate() {
-            queue.write_buffer(
-                &b.positions,
-                i as u64 * 16 + 12,
-                bytemuck::bytes_of(c),
-            );
+            queue.write_buffer(&b.positions, i as u64 * 16 + 12, bytemuck::bytes_of(c));
         }
         match b.layout.as_mut() {
             Some(layout) => layout.set_node_physics(queue, &physics),
@@ -1919,7 +1912,7 @@ impl GraphPipelines {
             &b.edges_cpu,
             b.node_physics_cpu.as_deref(),
             b.edge_physics_cpu.as_deref(),
-                b.species_cpu.as_deref(),
+            b.species_cpu.as_deref(),
         ) {
             Ok(()) => {
                 b.layout = Some(layout);
@@ -1942,18 +1935,33 @@ impl GraphPipelines {
         if let Some(b) = self.buffers.as_mut() {
             b.species_cpu = Some(species);
         }
-        let layout: Box<dyn DynPhysicsLayout> = Box::new(BoxedPhysics::new(AmphiphileLayout::new(options)));
+        let layout: Box<dyn DynPhysicsLayout> =
+            Box::new(BoxedPhysics::new(AmphiphileLayout::new(options)));
         self.swap_physics_layout(device, queue, layout);
     }
 
     /// Push a new species set into the live sim; `Err` when the active
     /// layout has no species (e.g. the spring-electrical engine).
-    pub fn update_species(&mut self, queue: &wgpu::Queue, species: Vec<Species>) -> Result<(), String> {
-        let b = self.buffers.as_mut().ok_or_else(|| "update_species: no buffers loaded".to_string())?;
+    pub fn update_species(
+        &mut self,
+        queue: &wgpu::Queue,
+        species: Vec<Species>,
+    ) -> Result<(), String> {
+        let b = self
+            .buffers
+            .as_mut()
+            .ok_or_else(|| "update_species: no buffers loaded".to_string())?;
         if species.len() != b.n_nodes as usize {
-            return Err(format!("update_species: got {} entries, expected {}", species.len(), b.n_nodes));
+            return Err(format!(
+                "update_species: got {} entries, expected {}",
+                species.len(),
+                b.n_nodes
+            ));
         }
-        let layout = b.layout.as_mut().ok_or_else(|| "update_species: no layout".to_string())?;
+        let layout = b
+            .layout
+            .as_mut()
+            .ok_or_else(|| "update_species: no layout".to_string())?;
         layout.set_species(queue, &species)?;
         b.species_cpu = Some(species);
         Ok(())
@@ -2236,10 +2244,7 @@ impl RenderHost {
     /// WebGPU only — no WebGL fallback — matching the egui app (eframe
     /// was configured with the WebGPU backend; the renderer's compute
     /// layout requires real storage buffers anyway).
-    pub async fn new(
-        canvas: web_sys::HtmlCanvasElement,
-        graph: GraphData,
-    ) -> Result<Self, String> {
+    pub async fn new(canvas: web_sys::HtmlCanvasElement, graph: GraphData) -> Result<Self, String> {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = (canvas, graph);
@@ -2357,9 +2362,7 @@ impl RenderHost {
 
     /// Split borrow for callers that also need the device (e.g. the Style
     /// panel's `set_region_map`, which may recreate the palette buffer).
-    pub fn pipes_queue_device(
-        &mut self,
-    ) -> (&mut GraphPipelines, &wgpu::Queue, &wgpu::Device) {
+    pub fn pipes_queue_device(&mut self) -> (&mut GraphPipelines, &wgpu::Queue, &wgpu::Device) {
         (&mut self.pipes, &self.queue, &self.device)
     }
 
@@ -2386,7 +2389,8 @@ impl RenderHost {
 
     /// Swap to the amphiphile backend (see [`GraphPipelines::swap_to_amphiphile`]).
     pub fn swap_to_amphiphile(&mut self, options: AmphiphileOptions, species: Vec<Species>) {
-        self.pipes.swap_to_amphiphile(&self.device, &self.queue, options, species);
+        self.pipes
+            .swap_to_amphiphile(&self.device, &self.queue, options, species);
     }
 
     /// Species update (see [`GraphPipelines::update_species`]).
@@ -2478,7 +2482,8 @@ impl RenderHost {
             });
 
         // prepare(): compute dispatch + readback driving + uniforms.
-        self.pipes.compute_step(&self.device, &self.queue, &mut encoder);
+        self.pipes
+            .compute_step(&self.device, &self.queue, &mut encoder);
         self.pipes.write_uniforms(&self.queue, screen);
 
         // paint(): edges before nodes (no depth attachment — see module docs).

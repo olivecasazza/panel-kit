@@ -284,8 +284,13 @@ struct LevelRef<'a> {
 
 /// The seed / prolong operation that opens a level's layout encoder.
 enum Prelude<'a> {
-    SeedBall { radius: f32 },
-    Prolong { src_pos: &'a wgpu::Buffer, parent: &'a wgpu::Buffer },
+    SeedBall {
+        radius: f32,
+    },
+    Prolong {
+        src_pos: &'a wgpu::Buffer,
+        parent: &'a wgpu::Buffer,
+    },
 }
 
 pub(crate) struct GpuMultilevel {
@@ -323,7 +328,9 @@ fn storage_copy(device: &wgpu::Device, label: &str, bytes: u64) -> wgpu::Buffer 
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
         size: bytes.max(4),
-        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
+        usage: wgpu::BufferUsages::STORAGE
+            | wgpu::BufferUsages::COPY_DST
+            | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     })
 }
@@ -375,8 +382,10 @@ impl GpuMultilevel {
         });
 
         let kbgl = |storages: &[(u32, bool)]| -> wgpu::BindGroupLayout {
-            let e: Vec<wgpu::BindGroupLayoutEntry> =
-                storages.iter().map(|(b, ro)| storage_entry(*b, *ro)).collect();
+            let e: Vec<wgpu::BindGroupLayoutEntry> = storages
+                .iter()
+                .map(|(b, ro)| storage_entry(*b, *ro))
+                .collect();
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("ml_g0"),
                 entries: &e,
@@ -409,12 +418,31 @@ impl GpuMultilevel {
         let fill_ones = mk("fill_ones", &[(11, false)], &g1_params);
         let hem_propose = mk(
             "hem_propose",
-            &[(0, true), (1, true), (2, true), (4, false), (5, false), (7, true)],
+            &[
+                (0, true),
+                (1, true),
+                (2, true),
+                (4, false),
+                (5, false),
+                (7, true),
+            ],
             &g1_params,
         );
-        let hem_match = mk("hem_match", &[(4, false), (5, false), (7, true)], &g1_params);
-        let rep_flag = mk("rep_flag", &[(4, false), (7, true), (19, false)], &g1_params);
-        let write_nc = mk("write_nc", &[(7, true), (15, false), (19, false)], &g1_params);
+        let hem_match = mk(
+            "hem_match",
+            &[(4, false), (5, false), (7, true)],
+            &g1_params,
+        );
+        let rep_flag = mk(
+            "rep_flag",
+            &[(4, false), (7, true), (19, false)],
+            &g1_params,
+        );
+        let write_nc = mk(
+            "write_nc",
+            &[(7, true), (15, false), (19, false)],
+            &g1_params,
+        );
         let assign_parent = mk(
             "assign_parent",
             &[(4, false), (6, false), (7, true), (19, false)],
@@ -430,15 +458,32 @@ impl GpuMultilevel {
             &[(12, false), (14, false), (15, false)],
             &g1_params,
         );
-        let row_of_slot = mk("row_of_slot", &[(0, true), (7, true), (8, false)], &g1_params);
+        let row_of_slot = mk(
+            "row_of_slot",
+            &[(0, true), (7, true), (8, false)],
+            &g1_params,
+        );
         let expand_pairs = mk(
             "expand_pairs",
-            &[(1, true), (6, false), (7, true), (8, false), (22, false), (24, false)],
+            &[
+                (1, true),
+                (6, false),
+                (7, true),
+                (8, false),
+                (22, false),
+                (24, false),
+            ],
             &g1_params,
         );
 
         let histogram_g0 = kbgl(&[(22, false), (26, false)]);
-        let scatter_g0 = kbgl(&[(22, false), (23, false), (24, false), (25, false), (26, false)]);
+        let scatter_g0 = kbgl(&[
+            (22, false),
+            (23, false),
+            (24, false),
+            (25, false),
+            (26, false),
+        ]);
         let mut histogram = Vec::with_capacity(8);
         let mut scatter = Vec::with_capacity(8);
         for pass in 0u32..8u32 {
@@ -471,11 +516,22 @@ impl GpuMultilevel {
         let scan_local = mk("scan_local_u32", &[(20, false), (21, false)], &g1_scan);
         let scan_serial = mk("scan_serial_u32", &[(21, false)], &g1_scan);
         let scan_fixup = mk("scan_fixup_u32", &[(20, false), (21, false)], &g1_scan);
-        let edge_flag = mk("edge_flag", &[(19, false), (22, false), (24, false)], &g1_params);
+        let edge_flag = mk(
+            "edge_flag",
+            &[(19, false), (22, false), (24, false)],
+            &g1_params,
+        );
         let write_mc = mk("write_mc", &[(15, false), (19, false)], &g1_params);
         let edge_accumulate = mk(
             "edge_accumulate",
-            &[(16, false), (17, false), (18, false), (19, false), (22, false), (24, false)],
+            &[
+                (16, false),
+                (17, false),
+                (18, false),
+                (19, false),
+                (22, false),
+                (24, false),
+            ],
             &g1_params,
         );
         let coarse_deg = mk(
@@ -486,10 +542,22 @@ impl GpuMultilevel {
         let write_slots = mk("write_slots", &[(9, true), (15, false)], &g1_params);
         let coarse_fill = mk(
             "coarse_fill",
-            &[(10, false), (11, false), (13, false), (15, false), (16, false), (17, false), (18, false)],
+            &[
+                (10, false),
+                (11, false),
+                (13, false),
+                (15, false),
+                (16, false),
+                (17, false),
+                (18, false),
+            ],
             &g1_params,
         );
-        let coarse_nv = mk("coarse_nv", &[(9, true), (15, false), (27, false)], &g1_params);
+        let coarse_nv = mk(
+            "coarse_nv",
+            &[(9, true), (15, false), (27, false)],
+            &g1_params,
+        );
         let coarse_virt_fill = mk(
             "coarse_virt_fill",
             &[(9, true), (15, false), (27, false), (28, false)],
@@ -497,10 +565,21 @@ impl GpuMultilevel {
         );
         let seed_ball = mk("seed_ball", &[(12, false), (15, false)], &g1_params);
         let seed_vel_mass = mk("seed_vel_mass", &[(32, true), (33, false)], &g1_params);
-        let prolong = mk("prolong", &[(6, false), (7, true), (12, false), (30, true)], &g1_params);
+        let prolong = mk(
+            "prolong",
+            &[(6, false), (7, true), (12, false), (30, true)],
+            &g1_params,
+        );
         let spring_weighted = mk(
             "spring_step_weighted",
-            &[(3, true), (10, false), (11, false), (27, false), (28, false), (31, false)],
+            &[
+                (3, true),
+                (10, false),
+                (11, false),
+                (27, false),
+                (28, false),
+                (31, false),
+            ],
             &g1_sp,
         );
 
@@ -559,7 +638,11 @@ impl GpuMultilevel {
                     neigh: storage(device, "ml_neigh", 2 * slots_cap as u64 * u4),
                     ewt: storage(device, "ml_ewt", slots_cap as u64 * u4),
                     pos: storage_copy(device, "ml_pos", n_cap as u64 * v16),
-                    virt_csr: storage_cd(device, "ml_virt_csr", (n_cap as u64 + 1 + nv_cap as u64) * u4),
+                    virt_csr: storage_cd(
+                        device,
+                        "ml_virt_csr",
+                        (n_cap as u64 + 1 + nv_cap as u64) * u4,
+                    ),
                     virt_eoff: storage(device, "ml_virt_eoff", (nv_cap as u64 + 1) * u4),
                     parent: storage(device, "ml_parent", n_cap as u64 * u4),
                     meta: device.create_buffer(&wgpu::BufferDescriptor {
@@ -588,7 +671,11 @@ impl GpuMultilevel {
             sk_b: storage(device, "ml_sk_b", fine_slots.max(1) as u64 * u4),
             sv_a: storage(device, "ml_sv_a", fine_slots.max(1) as u64 * u4),
             sv_b: storage(device, "ml_sv_b", fine_slots.max(1) as u64 * u4),
-            histogram: storage(device, "ml_histogram", (16 * fine_slots.max(1).div_ceil(WG)) as u64 * u4),
+            histogram: storage(
+                device,
+                "ml_histogram",
+                (16 * fine_slots.max(1).div_ceil(WG)) as u64 * u4,
+            ),
             block_sums: storage(device, "ml_block_sums", (wmax.div_ceil(WG as u64) + 1) * u4),
             edge_min: storage(device, "ml_edge_min", m0 as u64 * u4),
             edge_max: storage(device, "ml_edge_max", m0 as u64 * u4),
@@ -687,15 +774,40 @@ impl GpuMultilevel {
         let nblocks = len.div_ceil(WG).max(1);
         let dims = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("ml_scan_dims"),
-            contents: bytemuck::bytes_of(&MlScanDims { len, nblocks, _p0: 0, _p1: 0 }),
+            contents: bytemuck::bytes_of(&MlScanDims {
+                len,
+                nblocks,
+                _p0: 0,
+                _p1: 0,
+            }),
             usage: wgpu::BufferUsages::UNIFORM,
         });
         let g1 = kbg(device, &self.pipes.g1_scan, &[(1, &dims)]);
-        let bg_lf = kbg(device, &self.pipes.scan_local.g0, &[(20, data), (21, &self.scratch.block_sums)]);
-        let bg_serial = kbg(device, &self.pipes.scan_serial.g0, &[(21, &self.scratch.block_sums)]);
-        pass1(enc, &self.pipes.scan_local.pipe, &bg_lf, &g1, dispatch_grid(len));
+        let bg_lf = kbg(
+            device,
+            &self.pipes.scan_local.g0,
+            &[(20, data), (21, &self.scratch.block_sums)],
+        );
+        let bg_serial = kbg(
+            device,
+            &self.pipes.scan_serial.g0,
+            &[(21, &self.scratch.block_sums)],
+        );
+        pass1(
+            enc,
+            &self.pipes.scan_local.pipe,
+            &bg_lf,
+            &g1,
+            dispatch_grid(len),
+        );
         pass1(enc, &self.pipes.scan_serial.pipe, &bg_serial, &g1, (1, 1));
-        pass1(enc, &self.pipes.scan_fixup.pipe, &bg_lf, &g1, dispatch_grid(len));
+        pass1(
+            enc,
+            &self.pipes.scan_fixup.pipe,
+            &bg_lf,
+            &g1,
+            dispatch_grid(len),
+        );
         keep.push(dims);
     }
 
@@ -715,17 +827,37 @@ impl GpuMultilevel {
         for pass in 0usize..8usize {
             let even = pass % 2 == 0;
             let (src_k, dst_k, src_v, dst_v) = if even {
-                (&self.scratch.sk_a, &self.scratch.sk_b, &self.scratch.sv_a, &self.scratch.sv_b)
+                (
+                    &self.scratch.sk_a,
+                    &self.scratch.sk_b,
+                    &self.scratch.sv_a,
+                    &self.scratch.sv_b,
+                )
             } else {
-                (&self.scratch.sk_b, &self.scratch.sk_a, &self.scratch.sv_b, &self.scratch.sv_a)
+                (
+                    &self.scratch.sk_b,
+                    &self.scratch.sk_a,
+                    &self.scratch.sv_b,
+                    &self.scratch.sv_a,
+                )
             };
-            let bg_hist = kbg(device, &self.pipes.histogram_g0, &[(22, src_k), (26, &self.scratch.histogram)]);
+            let bg_hist = kbg(
+                device,
+                &self.pipes.histogram_g0,
+                &[(22, src_k), (26, &self.scratch.histogram)],
+            );
             pass1(enc, &self.pipes.histogram[pass], &bg_hist, params_bg, grid);
             self.scan(device, enc, &self.scratch.histogram, hist_len, keep);
             let bg_scatter = kbg(
                 device,
                 &self.pipes.scatter_g0,
-                &[(22, src_k), (23, dst_k), (24, src_v), (25, dst_v), (26, &self.scratch.histogram)],
+                &[
+                    (22, src_k),
+                    (23, dst_k),
+                    (24, src_v),
+                    (25, dst_v),
+                    (26, &self.scratch.histogram),
+                ],
             );
             pass1(enc, &self.pipes.scatter[pass], &bg_scatter, params_bg, grid);
         }
@@ -779,10 +911,18 @@ impl GpuMultilevel {
         {
             let p = self.base_params(self.n0, self.fine_slots, 0, 0, 0, spring_len, 0.0);
             self.write_params(queue, &p);
-            let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("ml_fill_ewt") });
+            let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("ml_fill_ewt"),
+            });
             let pbg = self.params_bg(device);
             let bg = kbg(device, &self.pipes.fill_ones.g0, &[(11, &self.fine_ewt)]);
-            pass1(&mut enc, &self.pipes.fill_ones.pipe, &bg, &pbg, dispatch_grid(self.fine_slots));
+            pass1(
+                &mut enc,
+                &self.pipes.fill_ones.pipe,
+                &bg,
+                &pbg,
+                dispatch_grid(self.fine_slots),
+            );
             queue.submit(Some(enc.finish()));
         }
 
@@ -811,7 +951,16 @@ impl GpuMultilevel {
                 n_cap: coarse.n_cap,
                 nv_cap: coarse.nv_cap,
             };
-            self.layout_level(device, queue, &ctx, &lv, Prelude::SeedBall { radius }, 200, step_index, spring_len);
+            self.layout_level(
+                device,
+                queue,
+                &ctx,
+                &lv,
+                Prelude::SeedBall { radius },
+                200,
+                step_index,
+                spring_len,
+            );
             step_index = step_index.wrapping_add(1);
         }
 
@@ -837,7 +986,10 @@ impl GpuMultilevel {
                 queue,
                 &ctx,
                 &lv,
-                Prelude::Prolong { src_pos, parent: &finer.parent },
+                Prelude::Prolong {
+                    src_pos,
+                    parent: &finer.parent,
+                },
                 steps,
                 step_index,
                 spring_len,
@@ -865,7 +1017,10 @@ impl GpuMultilevel {
                 queue,
                 &ctx,
                 &lv,
-                Prelude::Prolong { src_pos, parent: &self.parent0 },
+                Prelude::Prolong {
+                    src_pos,
+                    parent: &self.parent0,
+                },
                 120,
                 step_index,
                 spring_len,
@@ -883,7 +1038,8 @@ impl GpuMultilevel {
         spring_len: f32,
     ) {
         // Finer-level resource references.
-        let (f_off, f_neigh, f_pos, f_ewt, f_meta, f_parent, n_fine_cap, slots_fine_cap) = if c == 0 {
+        let (f_off, f_neigh, f_pos, f_ewt, f_meta, f_parent, n_fine_cap, slots_fine_cap) = if c == 0
+        {
             (
                 ctx.fine_off,
                 ctx.fine_neigh,
@@ -896,7 +1052,16 @@ impl GpuMultilevel {
             )
         } else {
             let f = &self.levels[c - 1];
-            (&f.off, &f.neigh, &f.pos, &f.ewt, &f.meta, &f.parent, f.n_cap, f.slots_cap)
+            (
+                &f.off,
+                &f.neigh,
+                &f.pos,
+                &f.ewt,
+                &f.meta,
+                &f.parent,
+                f.n_cap,
+                f.slots_cap,
+            )
         };
         let coarse = &self.levels[c];
         let mut params = self.base_params(
@@ -915,23 +1080,58 @@ impl GpuMultilevel {
             params.round = round;
             self.write_params(queue, &params);
             let pbg = self.params_bg(device);
-            let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("ml_match") });
+            let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("ml_match"),
+            });
             if round == 0 {
-                let bg = kbg(device, &self.pipes.init_matched.g0, &[(4, &self.scratch.matched)]);
-                pass1(&mut enc, &self.pipes.init_matched.pipe, &bg, &pbg, dispatch_grid(n_fine_cap));
+                let bg = kbg(
+                    device,
+                    &self.pipes.init_matched.g0,
+                    &[(4, &self.scratch.matched)],
+                );
+                pass1(
+                    &mut enc,
+                    &self.pipes.init_matched.pipe,
+                    &bg,
+                    &pbg,
+                    dispatch_grid(n_fine_cap),
+                );
             }
             let bg_prop = kbg(
                 device,
                 &self.pipes.hem_propose.g0,
-                &[(0, f_off), (1, f_neigh), (2, f_ewt), (4, &self.scratch.matched), (5, &self.scratch.propose), (7, f_meta)],
+                &[
+                    (0, f_off),
+                    (1, f_neigh),
+                    (2, f_ewt),
+                    (4, &self.scratch.matched),
+                    (5, &self.scratch.propose),
+                    (7, f_meta),
+                ],
             );
-            pass1(&mut enc, &self.pipes.hem_propose.pipe, &bg_prop, &pbg, dispatch_grid(n_fine_cap));
+            pass1(
+                &mut enc,
+                &self.pipes.hem_propose.pipe,
+                &bg_prop,
+                &pbg,
+                dispatch_grid(n_fine_cap),
+            );
             let bg_match = kbg(
                 device,
                 &self.pipes.hem_match.g0,
-                &[(4, &self.scratch.matched), (5, &self.scratch.propose), (7, f_meta)],
+                &[
+                    (4, &self.scratch.matched),
+                    (5, &self.scratch.propose),
+                    (7, f_meta),
+                ],
             );
-            pass1(&mut enc, &self.pipes.hem_match.pipe, &bg_match, &pbg, dispatch_grid(n_fine_cap));
+            pass1(
+                &mut enc,
+                &self.pipes.hem_match.pipe,
+                &bg_match,
+                &pbg,
+                dispatch_grid(n_fine_cap),
+            );
             queue.submit(Some(enc.finish()));
         }
 
@@ -940,17 +1140,35 @@ impl GpuMultilevel {
         self.write_params(queue, &params);
         let pbg = self.params_bg(device);
         let mut keep: Vec<wgpu::Buffer> = Vec::new();
-        let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("ml_build") });
+        let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("ml_build"),
+        });
 
         // Representatives -> exclusive scan -> parent + coarse node count.
         enc.clear_buffer(&self.scratch.wbuf, 0, Some((n_fine_cap as u64 + 1) * 4));
         let bg_rep = kbg(
             device,
             &self.pipes.rep_flag.g0,
-            &[(4, &self.scratch.matched), (7, f_meta), (19, &self.scratch.wbuf)],
+            &[
+                (4, &self.scratch.matched),
+                (7, f_meta),
+                (19, &self.scratch.wbuf),
+            ],
         );
-        pass1(&mut enc, &self.pipes.rep_flag.pipe, &bg_rep, &pbg, dispatch_grid(n_fine_cap));
-        self.scan(device, &mut enc, &self.scratch.wbuf, n_fine_cap + 1, &mut keep);
+        pass1(
+            &mut enc,
+            &self.pipes.rep_flag.pipe,
+            &bg_rep,
+            &pbg,
+            dispatch_grid(n_fine_cap),
+        );
+        self.scan(
+            device,
+            &mut enc,
+            &self.scratch.wbuf,
+            n_fine_cap + 1,
+            &mut keep,
+        );
         let bg_wnc = kbg(
             device,
             &self.pipes.write_nc.g0,
@@ -960,18 +1178,40 @@ impl GpuMultilevel {
         let bg_ap = kbg(
             device,
             &self.pipes.assign_parent.g0,
-            &[(4, &self.scratch.matched), (6, f_parent), (7, f_meta), (19, &self.scratch.wbuf)],
+            &[
+                (4, &self.scratch.matched),
+                (6, f_parent),
+                (7, f_meta),
+                (19, &self.scratch.wbuf),
+            ],
         );
-        pass1(&mut enc, &self.pipes.assign_parent.pipe, &bg_ap, &pbg, dispatch_grid(n_fine_cap));
+        pass1(
+            &mut enc,
+            &self.pipes.assign_parent.pipe,
+            &bg_ap,
+            &pbg,
+            dispatch_grid(n_fine_cap),
+        );
 
         // Coarse mass (fixed-point atomic accumulate) -> place into .w.
         enc.clear_buffer(&self.scratch.cmass, 0, Some(coarse.n_cap as u64 * 4));
         let bg_mass = kbg(
             device,
             &self.pipes.mass_accum.g0,
-            &[(3, f_pos), (6, f_parent), (7, f_meta), (14, &self.scratch.cmass)],
+            &[
+                (3, f_pos),
+                (6, f_parent),
+                (7, f_meta),
+                (14, &self.scratch.cmass),
+            ],
         );
-        pass1(&mut enc, &self.pipes.mass_accum.pipe, &bg_mass, &pbg, dispatch_grid(n_fine_cap));
+        pass1(
+            &mut enc,
+            &self.pipes.mass_accum.pipe,
+            &bg_mass,
+            &pbg,
+            dispatch_grid(n_fine_cap),
+        );
         let bg_place = kbg(
             device,
             &self.pipes.place_mass.g0,
@@ -981,7 +1221,13 @@ impl GpuMultilevel {
                 (15, &coarse.meta),
             ],
         );
-        pass1(&mut enc, &self.pipes.place_mass.pipe, &bg_place, &pbg, dispatch_grid(coarse.n_cap));
+        pass1(
+            &mut enc,
+            &self.pipes.place_mass.pipe,
+            &bg_place,
+            &pbg,
+            dispatch_grid(coarse.n_cap),
+        );
 
         // Coarse edges: expand -> two-key sort -> dedup -> CSR.
         let bg_row = kbg(
@@ -989,59 +1235,170 @@ impl GpuMultilevel {
             &self.pipes.row_of_slot.g0,
             &[(0, f_off), (7, f_meta), (8, &self.scratch.slot_row)],
         );
-        pass1(&mut enc, &self.pipes.row_of_slot.pipe, &bg_row, &pbg, dispatch_grid(n_fine_cap));
+        pass1(
+            &mut enc,
+            &self.pipes.row_of_slot.pipe,
+            &bg_row,
+            &pbg,
+            dispatch_grid(n_fine_cap),
+        );
         let bg_exp = kbg(
             device,
             &self.pipes.expand_pairs.g0,
-            &[(1, f_neigh), (6, f_parent), (7, f_meta), (8, &self.scratch.slot_row), (22, &self.scratch.sk_a), (24, &self.scratch.sv_a)],
+            &[
+                (1, f_neigh),
+                (6, f_parent),
+                (7, f_meta),
+                (8, &self.scratch.slot_row),
+                (22, &self.scratch.sk_a),
+                (24, &self.scratch.sv_a),
+            ],
         );
-        pass1(&mut enc, &self.pipes.expand_pairs.pipe, &bg_exp, &pbg, dispatch_grid(slots_fine_cap));
+        pass1(
+            &mut enc,
+            &self.pipes.expand_pairs.pipe,
+            &bg_exp,
+            &pbg,
+            dispatch_grid(slots_fine_cap),
+        );
 
         let sort_nblocks = params.sort_nblocks;
         // Sort by max (sk), then swap key/payload and sort by min.
-        self.radix_sort(device, &mut enc, slots_fine_cap, sort_nblocks, &pbg, &mut keep);
-        let bg_swap = kbg(device, &self.pipes.pair_swap.g0, &[(22, &self.scratch.sk_a), (24, &self.scratch.sv_a)]);
-        pass1(&mut enc, &self.pipes.pair_swap.pipe, &bg_swap, &pbg, dispatch_grid(slots_fine_cap));
-        self.radix_sort(device, &mut enc, slots_fine_cap, sort_nblocks, &pbg, &mut keep);
+        self.radix_sort(
+            device,
+            &mut enc,
+            slots_fine_cap,
+            sort_nblocks,
+            &pbg,
+            &mut keep,
+        );
+        let bg_swap = kbg(
+            device,
+            &self.pipes.pair_swap.g0,
+            &[(22, &self.scratch.sk_a), (24, &self.scratch.sv_a)],
+        );
+        pass1(
+            &mut enc,
+            &self.pipes.pair_swap.pipe,
+            &bg_swap,
+            &pbg,
+            dispatch_grid(slots_fine_cap),
+        );
+        self.radix_sort(
+            device,
+            &mut enc,
+            slots_fine_cap,
+            sort_nblocks,
+            &pbg,
+            &mut keep,
+        );
 
         // Unique flag -> scan -> per-slot edge id.
         enc.clear_buffer(&self.scratch.wbuf, 0, Some((slots_fine_cap as u64 + 1) * 4));
         let bg_ef = kbg(
             device,
             &self.pipes.edge_flag.g0,
-            &[(19, &self.scratch.wbuf), (22, &self.scratch.sk_a), (24, &self.scratch.sv_a)],
+            &[
+                (19, &self.scratch.wbuf),
+                (22, &self.scratch.sk_a),
+                (24, &self.scratch.sv_a),
+            ],
         );
-        pass1(&mut enc, &self.pipes.edge_flag.pipe, &bg_ef, &pbg, dispatch_grid(slots_fine_cap));
-        self.scan(device, &mut enc, &self.scratch.wbuf, slots_fine_cap + 1, &mut keep);
-        let bg_wmc = kbg(device, &self.pipes.write_mc.g0, &[(15, &coarse.meta), (19, &self.scratch.wbuf)]);
+        pass1(
+            &mut enc,
+            &self.pipes.edge_flag.pipe,
+            &bg_ef,
+            &pbg,
+            dispatch_grid(slots_fine_cap),
+        );
+        self.scan(
+            device,
+            &mut enc,
+            &self.scratch.wbuf,
+            slots_fine_cap + 1,
+            &mut keep,
+        );
+        let bg_wmc = kbg(
+            device,
+            &self.pipes.write_mc.g0,
+            &[(15, &coarse.meta), (19, &self.scratch.wbuf)],
+        );
         pass1(&mut enc, &self.pipes.write_mc.pipe, &bg_wmc, &pbg, (1, 1));
 
         enc.clear_buffer(&self.scratch.edge_wt, 0, Some(coarse.m_cap as u64 * 4));
         let bg_acc = kbg(
             device,
             &self.pipes.edge_accumulate.g0,
-            &[(16, &self.scratch.edge_min), (17, &self.scratch.edge_max), (18, &self.scratch.edge_wt), (19, &self.scratch.wbuf), (22, &self.scratch.sk_a), (24, &self.scratch.sv_a)],
+            &[
+                (16, &self.scratch.edge_min),
+                (17, &self.scratch.edge_max),
+                (18, &self.scratch.edge_wt),
+                (19, &self.scratch.wbuf),
+                (22, &self.scratch.sk_a),
+                (24, &self.scratch.sv_a),
+            ],
         );
-        pass1(&mut enc, &self.pipes.edge_accumulate.pipe, &bg_acc, &pbg, dispatch_grid(slots_fine_cap));
+        pass1(
+            &mut enc,
+            &self.pipes.edge_accumulate.pipe,
+            &bg_acc,
+            &pbg,
+            dispatch_grid(slots_fine_cap),
+        );
 
         // Coarse degrees -> offsets -> directed-slot count -> fill both dirs.
         enc.clear_buffer(&coarse.off, 0, Some((coarse.n_cap as u64 + 1) * 4));
         let bg_deg = kbg(
             device,
             &self.pipes.coarse_deg.g0,
-            &[(15, &coarse.meta), (16, &self.scratch.edge_min), (17, &self.scratch.edge_max), (29, &coarse.off)],
+            &[
+                (15, &coarse.meta),
+                (16, &self.scratch.edge_min),
+                (17, &self.scratch.edge_max),
+                (29, &coarse.off),
+            ],
         );
-        pass1(&mut enc, &self.pipes.coarse_deg.pipe, &bg_deg, &pbg, dispatch_grid(coarse.m_cap));
+        pass1(
+            &mut enc,
+            &self.pipes.coarse_deg.pipe,
+            &bg_deg,
+            &pbg,
+            dispatch_grid(coarse.m_cap),
+        );
         self.scan(device, &mut enc, &coarse.off, coarse.n_cap + 1, &mut keep);
-        let bg_ws = kbg(device, &self.pipes.write_slots.g0, &[(9, &coarse.off), (15, &coarse.meta)]);
+        let bg_ws = kbg(
+            device,
+            &self.pipes.write_slots.g0,
+            &[(9, &coarse.off), (15, &coarse.meta)],
+        );
         pass1(&mut enc, &self.pipes.write_slots.pipe, &bg_ws, &pbg, (1, 1));
-        enc.copy_buffer_to_buffer(&coarse.off, 0, &self.scratch.c_cursor, 0, (coarse.n_cap as u64 + 1) * 4);
+        enc.copy_buffer_to_buffer(
+            &coarse.off,
+            0,
+            &self.scratch.c_cursor,
+            0,
+            (coarse.n_cap as u64 + 1) * 4,
+        );
         let bg_fill = kbg(
             device,
             &self.pipes.coarse_fill.g0,
-            &[(10, &coarse.neigh), (11, &coarse.ewt), (13, &self.scratch.c_cursor), (15, &coarse.meta), (16, &self.scratch.edge_min), (17, &self.scratch.edge_max), (18, &self.scratch.edge_wt)],
+            &[
+                (10, &coarse.neigh),
+                (11, &coarse.ewt),
+                (13, &self.scratch.c_cursor),
+                (15, &coarse.meta),
+                (16, &self.scratch.edge_min),
+                (17, &self.scratch.edge_max),
+                (18, &self.scratch.edge_wt),
+            ],
         );
-        pass1(&mut enc, &self.pipes.coarse_fill.pipe, &bg_fill, &pbg, dispatch_grid(coarse.m_cap));
+        pass1(
+            &mut enc,
+            &self.pipes.coarse_fill.pipe,
+            &bg_fill,
+            &pbg,
+            dispatch_grid(coarse.m_cap),
+        );
 
         // Coarse Tigr virtual CSR.
         enc.clear_buffer(&coarse.virt_csr, 0, Some((coarse.n_cap as u64 + 1) * 4));
@@ -1050,14 +1407,37 @@ impl GpuMultilevel {
             &self.pipes.coarse_nv.g0,
             &[(9, &coarse.off), (15, &coarse.meta), (27, &coarse.virt_csr)],
         );
-        pass1(&mut enc, &self.pipes.coarse_nv.pipe, &bg_nv, &pbg, dispatch_grid(coarse.n_cap));
-        self.scan(device, &mut enc, &coarse.virt_csr, coarse.n_cap + 1, &mut keep);
+        pass1(
+            &mut enc,
+            &self.pipes.coarse_nv.pipe,
+            &bg_nv,
+            &pbg,
+            dispatch_grid(coarse.n_cap),
+        );
+        self.scan(
+            device,
+            &mut enc,
+            &coarse.virt_csr,
+            coarse.n_cap + 1,
+            &mut keep,
+        );
         let bg_vf = kbg(
             device,
             &self.pipes.coarse_virt_fill.g0,
-            &[(9, &coarse.off), (15, &coarse.meta), (27, &coarse.virt_csr), (28, &coarse.virt_eoff)],
+            &[
+                (9, &coarse.off),
+                (15, &coarse.meta),
+                (27, &coarse.virt_csr),
+                (28, &coarse.virt_eoff),
+            ],
         );
-        pass1(&mut enc, &self.pipes.coarse_virt_fill.pipe, &bg_vf, &pbg, dispatch_grid(coarse.n_cap));
+        pass1(
+            &mut enc,
+            &self.pipes.coarse_virt_fill.pipe,
+            &bg_vf,
+            &pbg,
+            dispatch_grid(coarse.n_cap),
+        );
 
         queue.submit(Some(enc.finish()));
         drop(keep);
@@ -1093,7 +1473,9 @@ impl GpuMultilevel {
         let pbg = self.params_bg(device);
         let spbg = self.sp_bg(device);
 
-        let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("ml_layout") });
+        let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("ml_layout"),
+        });
 
         // Splice the device coarse counts into the reused force SimParams.
         if !is_fine {
@@ -1119,8 +1501,18 @@ impl GpuMultilevel {
 
         match &prelude {
             Prelude::SeedBall { .. } => {
-                let bg = kbg(device, &self.pipes.seed_ball.g0, &[(12, lv.pos), (15, lv.meta)]);
-                pass1(&mut enc, &self.pipes.seed_ball.pipe, &bg, &pbg, dispatch_grid(lv.n_cap));
+                let bg = kbg(
+                    device,
+                    &self.pipes.seed_ball.g0,
+                    &[(12, lv.pos), (15, lv.meta)],
+                );
+                pass1(
+                    &mut enc,
+                    &self.pipes.seed_ball.pipe,
+                    &bg,
+                    &pbg,
+                    dispatch_grid(lv.n_cap),
+                );
             }
             Prelude::Prolong { src_pos, parent } => {
                 let bg = kbg(
@@ -1128,7 +1520,13 @@ impl GpuMultilevel {
                     &self.pipes.prolong.g0,
                     &[(6, parent), (7, lv.meta), (12, lv.pos), (30, src_pos)],
                 );
-                pass1(&mut enc, &self.pipes.prolong.pipe, &bg, &pbg, dispatch_grid(lv.n_cap));
+                pass1(
+                    &mut enc,
+                    &self.pipes.prolong.pipe,
+                    &bg,
+                    &pbg,
+                    dispatch_grid(lv.n_cap),
+                );
             }
         }
 
@@ -1144,44 +1542,103 @@ impl GpuMultilevel {
             let bg_sp = kbg(
                 device,
                 &self.pipes.spring_weighted.g0,
-                &[(3, pin), (10, lv.neigh), (11, lv.ewt), (27, lv.virt_csr), (28, lv.virt_eoff), (31, &self.scratch.spring_partial)],
+                &[
+                    (3, pin),
+                    (10, lv.neigh),
+                    (11, lv.ewt),
+                    (27, lv.virt_csr),
+                    (28, lv.virt_eoff),
+                    (31, &self.scratch.spring_partial),
+                ],
             );
-            pass1(&mut enc, &self.pipes.spring_weighted.pipe, &bg_sp, &spbg, dispatch_grid(lv.nv_cap));
+            pass1(
+                &mut enc,
+                &self.pipes.spring_weighted.pipe,
+                &bg_sp,
+                &spbg,
+                dispatch_grid(lv.nv_cap),
+            );
 
             // Repulsion + integration: reuse force.wgsl force_step unchanged.
             let bg0 = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("ml_force_g0"),
                 layout: ctx.force_bgl,
                 entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: pin.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 1, resource: pout.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 2, resource: self.scratch.vel.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 3, resource: lv.off.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 4, resource: lv.neigh.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 5, resource: self.sim_params_buf.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 6, resource: self.scratch.energy.as_entire_binding() },
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: pin.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: pout.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: self.scratch.vel.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: lv.off.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: lv.neigh.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: self.sim_params_buf.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 6,
+                        resource: self.scratch.energy.as_entire_binding(),
+                    },
                 ],
             });
             let bg1 = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("ml_force_g1"),
                 layout: ctx.oct_bgl,
-                entries: &[wgpu::BindGroupEntry { binding: 1, resource: ctx.oct_dummy.as_entire_binding() }],
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: ctx.oct_dummy.as_entire_binding(),
+                }],
             });
             let bg2 = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("ml_force_g2"),
                 layout: ctx.spring_bgl,
                 entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: lv.virt_csr.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 1, resource: lv.virt_eoff.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 2, resource: self.scratch.spring_partial.as_entire_binding() },
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: lv.virt_csr.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: lv.virt_eoff.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: self.scratch.spring_partial.as_entire_binding(),
+                    },
                 ],
             });
-            pass3(&mut enc, ctx.force_step, &bg0, &bg1, &bg2, dispatch_grid(lv.n_cap));
+            pass3(
+                &mut enc,
+                ctx.force_step,
+                &bg0,
+                &bg1,
+                &bg2,
+                dispatch_grid(lv.n_cap),
+            );
             in_pos = !in_pos;
         }
         // Ensure the latest result lives in the level's own position buffer.
         if !in_pos {
-            enc.copy_buffer_to_buffer(&self.scratch.pos_scratch, 0, lv.pos, 0, lv.n_cap as u64 * 16);
+            enc.copy_buffer_to_buffer(
+                &self.scratch.pos_scratch,
+                0,
+                lv.pos,
+                0,
+                lv.n_cap as u64 * 16,
+            );
         }
         queue.submit(Some(enc.finish()));
     }
@@ -1210,7 +1667,9 @@ async fn read_meta_nc(device: &wgpu::Device, queue: &wgpu::Queue, meta: &wgpu::B
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("ml_meta_read") });
+    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("ml_meta_read"),
+    });
     enc.copy_buffer_to_buffer(meta, 0, &staging, 0, 16);
     queue.submit(Some(enc.finish()));
     let slice = staging.slice(..);

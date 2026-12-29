@@ -470,7 +470,11 @@ pub fn keyboard_input_system<K: BevyPanelKey>(
             continue;
         }
         modifiers.observe(event);
-        if event.repeat || claimed.as_ref().is_some_and(|claimed| claimed.0.contains(&index)) {
+        if event.repeat
+            || claimed
+                .as_ref()
+                .is_some_and(|claimed| claimed.0.contains(&index))
+        {
             continue;
         }
         let chord = translate_chord(event, *modifiers);
@@ -795,7 +799,10 @@ mod tests {
                 .expect("tiling panels expose a resize grip")
         };
 
-        let start = Vec2::new((grip.x + grip.w - 3.0) as f32, (grip.y + grip.h - 3.0) as f32);
+        let start = Vec2::new(
+            (grip.x + grip.w - 3.0) as f32,
+            (grip.y + grip.h - 3.0) as f32,
+        );
         {
             let kit = app.world().resource::<BevyPanelKit<TestPanel>>();
             let mut scratch = ProjectionBuffer::with_panel_capacity(1);
@@ -812,7 +819,11 @@ mod tests {
         set_cursor(&mut app, window, start);
         send_mouse(&mut app, window, ButtonState::Pressed);
         app.update();
-        let after_press = app.world().resource::<BevyPanelKit<TestPanel>>().snapshot.drag;
+        let after_press = app
+            .world()
+            .resource::<BevyPanelKit<TestPanel>>()
+            .snapshot
+            .drag;
         assert!(after_press.is_some(), "press must start a tile resize");
         // Move well past the grip and across the panel body.
         send_cursor(&mut app, window, start + Vec2::new(250.0, 0.0));

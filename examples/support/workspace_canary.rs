@@ -146,7 +146,9 @@ pub mod content {
             {
                 render_graph(frame, area, context.theme, layout, demo)
             }
-            ContentSpec::External { component, source, .. } => render_binding_placeholder(
+            ContentSpec::External {
+                component, source, ..
+            } => render_binding_placeholder(
                 frame,
                 area,
                 context.theme,
@@ -158,7 +160,8 @@ pub mod content {
                     form(frame, area, context.theme, context.charset, value, &state);
                 }
                 DataSource::Binding { id } if id == "canary.inputs" => {
-                    demo.inputs.draw(frame, area, context.theme, context.charset)
+                    demo.inputs
+                        .draw(frame, area, context.theme, context.charset)
                 }
                 DataSource::Binding { id } => {
                     render_binding_placeholder(frame, area, context.theme, id)
@@ -180,11 +183,11 @@ pub mod content {
             .catalog
             .get(key)
             .map_or("", |meta| meta.title.as_ref());
-        let maximized = context.snapshot.panels.iter().any(|panel| {
-            panel.kind == key && panel.state == panel_kit_core::WinState::Maximized
-        });
-        let [declared, state] =
-            crate::workspace_canary::workspace_card_lines(title, maximized, 0);
+        let maximized =
+            context.snapshot.panels.iter().any(|panel| {
+                panel.kind == key && panel.state == panel_kit_core::WinState::Maximized
+            });
+        let [declared, state] = crate::workspace_canary::workspace_card_lines(title, maximized, 0);
         frame.render_widget(
             Paragraph::new(vec![
                 Line::from(Span::styled(
@@ -213,7 +216,10 @@ pub mod content {
             let positions = solve_2d(&model, layout);
             (model, positions)
         });
-        let view = GraphView { nodes: &model.nodes, edges: &model.edges };
+        let view = GraphView {
+            nodes: &model.nodes,
+            edges: &model.edges,
+        };
         graph(frame, area, theme, view, positions, None);
     }
 
@@ -543,7 +549,9 @@ pub mod content {
             }
             lines.push(Line::from(Span::styled(
                 *heading,
-                Style::default().fg(theme.text).add_modifier(ratatui::style::Modifier::BOLD),
+                Style::default()
+                    .fg(theme.text)
+                    .add_modifier(ratatui::style::Modifier::BOLD),
             )));
             lines.extend(body.iter().map(|line| Line::from(*line)));
         }

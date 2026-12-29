@@ -329,7 +329,12 @@ fn a_grid_with_aria_semantics_one_header_per_visible_column_and_stable_row_ids()
 #[test]
 fn sticky_and_aligned_columns_carry_their_classes_and_widths_go_on_the_colgroup() {
     let html = grid(rows(1)).render();
-    assert!(html.has("<col style=\"width: 12ch\""));
+    // The declared width, floored at what the header needs (never "ITE…").
+    assert!(html.has(
+        "<col style=\"width: max(12ch, calc(4 * var(--dt-head-char) + var(--dt-head-chrome)))\""
+    ));
+    // The grid as a whole never squeezes a column under its header.
+    assert!(html.has("style=\"min-width: calc("));
     assert!(html
         .tag("th", "data-col=\"id\"")
         .contains("class=\"pk-dt-th pk-dt-align-left pk-dt-sticky pk-dt-first\""));

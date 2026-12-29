@@ -58,7 +58,10 @@ fn bind(graph: &(GraphModel, Vec<[f32; 2]>), id: &str, content: &ContentSpec) ->
     }
     let (model, positions) = graph;
     graph_svg(
-        GraphView { nodes: &model.nodes, edges: &model.edges },
+        GraphView {
+            nodes: &model.nodes,
+            edges: &model.edges,
+        },
         positions,
         None,
         EventHandler::new(|_: String| {}),

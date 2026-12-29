@@ -2,11 +2,14 @@ use crate::frame::{
     hit_test, project_chrome, project_dock_into, project_panel, ChromeProjectionInput, FrameStatus,
     PanelProjectionInput, Placement,
 };
-use crate::reducer::{HitTarget, PanelPart, Viewport};
-use crate::{ChromeMetrics, Clamp, Mode, Region, WinState};
+use crate::reducer::{
+    reduce, HitTarget, PanelPart, ReduceContext, Viewport, WheelDisposition, WorkspaceEvent,
+};
+use crate::{ChromeMetrics, Clamp, CommandStep, Mode, Region, SnapPolicy, TileMetrics, WinState};
 
 use super::fixtures::{
-    assert_rect_clean, center, keys, project_snapshot, scratch_for, semantic_snapshot, TestPanel,
+    assert_rect_clean, center, keys, project_snapshot, regular_surface, scratch_for,
+    semantic_snapshot, TestPanel,
 };
 
 #[test]
@@ -118,10 +121,10 @@ fn paint_order_and_visibility_follow_each_mode() {
     assert!(matches!(
         tiling.panels[1].placement,
         Placement::Tiled {
-            column: 0,
-            row: 2,
-            column_span: 2,
-            row_span: 1
+            column: 1,
+            row: 0,
+            column_span: 1,
+            row_span: 2
         }
     ));
 
@@ -208,7 +211,7 @@ fn project_panel_requires_no_snapshot_catalog_store_or_dock() {
         clamp: &Clamp::WEB,
         chrome: &chrome,
         tile_grid: None,
-        tiled_origin: None,
+        tiled_placement: None,
     };
 
     let projected = project_panel(&panel, 2, input).expect("floating panel should project");
@@ -243,7 +246,7 @@ fn standalone_surface_has_no_implicit_chrome() {
         clamp: &Clamp::WEB,
         chrome: &chrome,
         tile_grid: None,
-        tiled_origin: None,
+        tiled_placement: None,
     };
     let projected = project_panel(&snapshot.panels[0], 0, input).unwrap();
     let mut dock = Vec::new();
@@ -285,7 +288,7 @@ fn partial_projectors_match_full_frame_regions() {
             clamp: &Clamp::WEB,
             chrome: &floating_chrome,
             tile_grid: floating_frame.tile_grid.as_ref(),
-            tiled_origin: None,
+            tiled_placement: None,
         },
     )
     .unwrap();
@@ -299,9 +302,10 @@ fn partial_projectors_match_full_frame_regions() {
         .iter()
         .find(|panel| panel.key == TestPanel::Beta)
         .unwrap();
-    let Placement::Tiled { column, row, .. } = tiled_panel.placement else {
-        panic!("expected tiled placement");
-    };
+    assert!(
+        matches!(tiled_panel.placement, Placement::Tiled { .. }),
+        "expected tiled placement"
+    );
     let tiling_chrome = ChromeProjectionInput::full(ChromeMetrics::WEB);
     let tiling_partial = project_panel(
         &tiling_snapshot.panels[tiled_panel.source_index],
@@ -317,9 +321,57 @@ fn partial_projectors_match_full_frame_regions() {
             clamp: &Clamp::WEB,
             chrome: &tiling_chrome,
             tile_grid: tiling_frame.tile_grid.as_ref(),
-            tiled_origin: Some((column, row)),
+            tiled_placement: Some(tiled_panel.placement),
         },
     )
     .unwrap();
     assert_eq!(tiling_partial, *tiled_panel);
+}
+
+#[test]
+fn floating_wheel_projects_the_clamped_workspace_scroll() {
+    let mut snapshot = semantic_snapshot(Mode::Floating);
+    snapshot.drag = None;
+    snapshot.tile_drag = None;
+    snapshot.workspace_scroll = 0.0;
+    snapshot.panels[2].y = 1_200.0;
+    snapshot.panels[2].h = 300.0;
+
+    let clamp = Clamp::WEB;
+    let tile = TileMetrics::WEB;
+    let reduction = reduce(
+        &mut snapshot,
+        WorkspaceEvent::Wheel {
+            delta_y: 100.0,
+            disposition: WheelDisposition::BubbleToWorkspace,
+        },
+        ReduceContext {
+            surface: regular_surface(),
+            clamp: &clamp,
+            command_step: CommandStep::WEB,
+            tile: &tile,
+            snap: SnapPolicy::WEB,
+        },
+    );
+    assert!(reduction.changed);
+    assert_eq!(snapshot.workspace_scroll, 100.0);
+
+    let mut unscrolled = snapshot.clone();
+    unscrolled.workspace_scroll = 0.0;
+    let mut scratch = scratch_for(&snapshot);
+    let frame = project_snapshot(&snapshot, &mut scratch);
+    assert_eq!(frame.workspace_scroll, snapshot.workspace_scroll);
+
+    let mut plain_scratch = scratch_for(&unscrolled);
+    let plain = project_snapshot(&unscrolled, &mut plain_scratch);
+    for key in keys(&frame.panels) {
+        let shifted = frame.panels.iter().find(|p| p.key == key).unwrap();
+        let resting = plain.panels.iter().find(|p| p.key == key).unwrap();
+        assert!(
+            (resting.region.y - shifted.region.y - 100.0).abs() < 1e-9,
+            "{key:?}: {} vs {}",
+            resting.region.y,
+            shifted.region.y
+        );
+    }
 }

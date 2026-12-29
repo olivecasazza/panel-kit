@@ -7,7 +7,7 @@ use ratatui::style::Style;
 use ratatui::Frame;
 
 use crate::widgets::{draw_border, TuiHitBuffer};
-use crate::{write_header_text, TerminalCharset, ResolvedTuiTheme};
+use crate::{write_header_text, ResolvedTuiTheme, TerminalCharset};
 
 /// Dependencies shared by dock rendering and hit recording.
 pub struct DockRenderContext<'a, K: PanelKey> {

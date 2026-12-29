@@ -94,6 +94,10 @@ pub fn project_into<'frame, K: PanelKey>(
     }
     let tile_grid = (mode == Mode::Tiling)
         .then(|| project_tiles(snapshot, chrome.workspace, input.tile, scratch));
+    // Floating content extent is measured over the drawn panel order, so it must be
+    // filled before the scroll clamp: otherwise the extent is 0 and every floating
+    // workspace scroll projects back to 0.
+    fill_panel_order(snapshot, mode, &mut scratch.panel_order);
     let scroll = projected_scroll(snapshot, mode, chrome.workspace, tile_grid, scratch);
     let tile_drag = tile_grid.and_then(|_| active_tile_drag(snapshot));
     if let Some(drag) = &tile_drag {
@@ -168,7 +172,6 @@ fn project_panels<K: PanelKey>(
     tile_drag: Option<TileDrag<K>>,
     scratch: &mut ProjectionBuffer<K>,
 ) {
-    fill_panel_order(input.snapshot, mode, &mut scratch.panel_order);
     let frontmost_z = front_z(&input.snapshot.panels) - 1;
     for &source_index in &scratch.panel_order {
         let panel = input.snapshot.panels[source_index];

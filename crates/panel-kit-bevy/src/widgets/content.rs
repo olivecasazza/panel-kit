@@ -66,11 +66,20 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, content: &Con
             }
             DataSource::Binding { id } => binding_placeholder(parent, theme, id),
         },
-        ContentSpec::External { source: DataSource::Inline { value }, layout, .. } => {
+        ContentSpec::External {
+            source: DataSource::Inline { value },
+            layout,
+            ..
+        } => {
             super::graph::spawn_solved(parent, theme, value, layout, None);
         }
         ContentSpec::External { component, .. } => {
-            super::label_text(parent, format!("external: {component}"), 11.0, theme.text_muted);
+            super::label_text(
+                parent,
+                format!("external: {component}"),
+                11.0,
+                theme.text_muted,
+            );
         }
         ContentSpec::Form { source } => match source {
             DataSource::Inline { value } => {
@@ -91,13 +100,18 @@ mod tests {
     use crate::widgets::graph::GraphNodeDot;
     use bevy::ecs::system::RunSystemOnce;
     use panel_kit_core::theme::ThemeTokens;
-    use panel_kit_core::widgets::graph::{GraphEdge, GraphLayout, GraphModel, GraphNode, LayoutAlgorithm};
+    use panel_kit_core::widgets::graph::{
+        GraphEdge, GraphLayout, GraphModel, GraphNode, LayoutAlgorithm,
+    };
 
     fn external(source: DataSource<GraphModel>) -> ContentSpec {
         ContentSpec::External {
             component: "graph".into(),
             source,
-            layout: GraphLayout { algorithm: LayoutAlgorithm::Circle, ..GraphLayout::default() },
+            layout: GraphLayout {
+                algorithm: LayoutAlgorithm::Circle,
+                ..GraphLayout::default()
+            },
         }
     }
 
@@ -137,7 +151,11 @@ mod tests {
             })
             .expect("content spawns");
         let dots = world.query::<&GraphNodeDot>().iter(&world).count();
-        let texts = world.query::<&Text>().iter(&world).map(|text| text.0.clone()).collect();
+        let texts = world
+            .query::<&Text>()
+            .iter(&world)
+            .map(|text| text.0.clone())
+            .collect();
         (dots, texts)
     }
 
@@ -151,7 +169,9 @@ mod tests {
 
     #[test]
     fn a_bound_external_body_keeps_the_component_label() {
-        let (dots, texts) = painted(external(DataSource::Binding { id: "host.graph".into() }));
+        let (dots, texts) = painted(external(DataSource::Binding {
+            id: "host.graph".into(),
+        }));
 
         assert_eq!(dots, 0);
         assert_eq!(texts, ["external: graph"]);

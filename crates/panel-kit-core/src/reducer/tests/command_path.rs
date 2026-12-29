@@ -1,5 +1,7 @@
 use super::fixtures::{default_snapshot, web_context, TestPanel};
-use crate::reducer::{reduce, ChangePhase, HitTarget, PanelPart, Reduction, WorkspaceEvent};
+use crate::reducer::{
+    reduce, ChangePhase, HitTarget, PanelPart, Reduction, RefusalReason, WorkspaceEvent,
+};
 use crate::tile_drag::{swap_tiles, TileDrag, TileDragPhase};
 use crate::{
     apply_command, apply_drag, begin_drag, begin_tile_resize, restore, Clamp, CommandStep,
@@ -178,6 +180,8 @@ fn pointer(kind: PointerEventKind, x: f64, y: f64) -> PointerEvent {
 
 #[test]
 fn no_op_command_reports_unchanged() {
+    // A focus-requiring command with nothing focused is refused input, not a
+    // silent no-op.
     let mut snapshot = default_snapshot();
     let reduction = reduce(
         &mut snapshot,
@@ -187,9 +191,13 @@ fn no_op_command_reports_unchanged() {
         },
         web_context(),
     );
-    assert_eq!(reduction, Reduction::unchanged());
+    assert_eq!(
+        reduction.refused.map(|refusal| refusal.reason),
+        Some(RefusalReason::NothingFocused)
+    );
     assert!(snapshot == default_snapshot());
 
+    // A valid command that changes nothing is unchanged, never refused.
     let mut snapshot = default_snapshot();
     snapshot.focused = Some(TestPanel::Second);
     let reduction = reduce(
@@ -204,9 +212,9 @@ fn no_op_command_reports_unchanged() {
 }
 
 #[test]
-fn invalid_command_targets_are_noops_not_panics() {
+fn invalid_command_targets_are_refused_not_panics() {
     // A target absent from the layout is rejected at the reducer boundary: no
-    // panic, no state change, `focused` left untouched.
+    // panic, no state change, `focused` left untouched, and a refusal report.
     let mut snapshot = default_snapshot();
     snapshot.focused = Some(TestPanel::Second);
     let before = snapshot.clone();
@@ -220,6 +228,9 @@ fn invalid_command_targets_are_noops_not_panics() {
         web_context(),
     );
 
-    assert_eq!(reduction, Reduction::unchanged());
+    assert_eq!(
+        reduction.refused.map(|refusal| refusal.reason),
+        Some(RefusalReason::UnknownPanel)
+    );
     assert!(snapshot == before);
 }

@@ -4,8 +4,8 @@ use crate::reducer::{HitTarget, PanelPart, Snapshot, Viewport};
 use crate::tile_drag::{TileDrag, TileDragPhase, TileRole};
 use crate::{LayoutBuilder, Mode, Region, Units};
 
-/// Four 1x1 tiles on the two-column fixture surface: Alpha | Beta over
-/// Gamma | Docked.
+/// Four half-row tiles on the tablet fixture surface (halved to 2 columns
+/// of the 8-column grid): Alpha | Beta over Gamma | Docked.
 fn grid() -> Snapshot<TestPanel> {
     let mut layout = LayoutBuilder::new();
     let panels = [
@@ -14,7 +14,7 @@ fn grid() -> Snapshot<TestPanel> {
         TestPanel::Gamma,
         TestPanel::Docked,
     ]
-    .map(|key| layout.at(key, 0.0, 0.0, 200.0, 150.0).with_tile(1, 1))
+    .map(|key| layout.at(key, 0.0, 0.0, 200.0, 150.0).with_tile(4, 1))
     .to_vec();
     Snapshot::from_defaults(
         panels,

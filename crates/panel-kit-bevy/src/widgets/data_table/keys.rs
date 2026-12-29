@@ -33,7 +33,9 @@ pub(super) struct Mods {
 /// Rows a page key moves: the rows the viewport shows, less one.
 pub(super) fn page_rows(visible: f32, row_height: f32) -> usize {
     if visible > 0.0 && row_height > 0.0 {
-        ((visible / row_height).floor() as usize).saturating_sub(1).max(1)
+        ((visible / row_height).floor() as usize)
+            .saturating_sub(1)
+            .max(1)
     } else {
         DEFAULT_PAGE
     }
@@ -175,7 +177,8 @@ pub(super) fn navigate_rows(
                 .map(|at| instance.data.tags(at).map(str::to_owned).collect())
                 .unwrap_or_default()
         };
-        if mods.ctrl && matches!(&key.logical_key, Key::Character(c) if c.eq_ignore_ascii_case("c")) {
+        if mods.ctrl && matches!(&key.logical_key, Key::Character(c) if c.eq_ignore_ascii_case("c"))
+        {
             exports.write(DataTableExport {
                 table,
                 format: ExportFormat::Tsv,
@@ -184,7 +187,8 @@ pub(super) fn navigate_rows(
             continue;
         }
         let page = page_rows(visible, row_height);
-        let Some(event) = translate(&key.logical_key, mods, &instance.state, labels_of, page) else {
+        let Some(event) = translate(&key.logical_key, mods, &instance.state, labels_of, page)
+        else {
             continue;
         };
         let moves = matches!(event, TableEvent::Key { .. });
@@ -205,7 +209,14 @@ pub(super) struct Bands {
 
 /// The bands of one cell. `first` and `last` are the row's end cells, which
 /// also draw the row's side edges.
-pub(super) fn row_bands(selected: bool, ring: bool, first: bool, last: bool, highlight: Color, focus: Color) -> Bands {
+pub(super) fn row_bands(
+    selected: bool,
+    ring: bool,
+    first: bool,
+    last: bool,
+    highlight: Color,
+    focus: Color,
+) -> Bands {
     let ends = |color: Color| (first.then_some(color), last.then_some(color));
     match (selected, ring) {
         (false, false) => Bands::default(),
@@ -240,7 +251,14 @@ impl Paint<'_> {
     /// the row itself: the web paints them as inset box-shadows on every
     /// cell, and a cell's clip would cut the edges off.
     pub(super) fn bands(&self, row: &mut ChildSpawnerCommands, selected: bool, ring: bool) {
-        let bands = row_bands(selected, ring, true, true, self.theme.highlight, self.theme.focus_ring);
+        let bands = row_bands(
+            selected,
+            ring,
+            true,
+            true,
+            self.theme.highlight,
+            self.theme.focus_ring,
+        );
         let mut edge = |color: Option<Color>, node: Node| {
             if let Some(color) = color {
                 row.spawn((
@@ -350,7 +368,10 @@ mod tests {
                 mode: SelectMode::Toggle
             })
         );
-        let ctrl = Mods { ctrl: true, ..plain };
+        let ctrl = Mods {
+            ctrl: true,
+            ..plain
+        };
         assert_eq!(
             translate(&Key::Character("a".into()), ctrl, &state, nobody, 1),
             Some(TableEvent::Key {
@@ -359,7 +380,10 @@ mod tests {
                 page: 1
             })
         );
-        assert_eq!(translate(&Key::Character("a".into()), plain, &state, nobody, 1), None);
+        assert_eq!(
+            translate(&Key::Character("a".into()), plain, &state, nobody, 1),
+            None
+        );
     }
 
     #[test]
@@ -370,17 +394,41 @@ mod tests {
             ..TableState::default()
         };
         assert_eq!(
-            translate(&Key::Character("t".into()), Mods::default(), &state, labels, 1),
-            Some(TableEvent::TagFocus(Some(("r1".to_owned(), "alpha".to_owned()))))
+            translate(
+                &Key::Character("t".into()),
+                Mods::default(),
+                &state,
+                labels,
+                1
+            ),
+            Some(TableEvent::TagFocus(Some((
+                "r1".to_owned(),
+                "alpha".to_owned()
+            ))))
         );
         state.tag_focus = Some(("r1".to_owned(), "alpha".to_owned()));
         assert_eq!(
             translate(&Key::ArrowRight, Mods::default(), &state, labels, 1),
-            Some(TableEvent::TagFocus(Some(("r1".to_owned(), "beta".to_owned()))))
+            Some(TableEvent::TagFocus(Some((
+                "r1".to_owned(),
+                "beta".to_owned()
+            ))))
         );
-        assert_eq!(translate(&Key::ArrowLeft, Mods::default(), &state, labels, 1), None);
         assert_eq!(
-            translate(&Key::Space, Mods { shift: true, ..Mods::default() }, &state, labels, 1),
+            translate(&Key::ArrowLeft, Mods::default(), &state, labels, 1),
+            None
+        );
+        assert_eq!(
+            translate(
+                &Key::Space,
+                Mods {
+                    shift: true,
+                    ..Mods::default()
+                },
+                &state,
+                labels,
+                1
+            ),
             Some(TableEvent::Tag {
                 tag: "alpha".to_owned(),
                 all: true
@@ -391,13 +439,30 @@ mod tests {
     #[test]
     fn a_selected_row_and_a_ringed_row_draw_the_stylesheets_bands() {
         let (hi, ring) = (Color::srgb(0.0, 1.0, 0.0), Color::WHITE);
-        assert_eq!(row_bands(false, false, true, true, hi, ring), Bands::default());
+        assert_eq!(
+            row_bands(false, false, true, true, hi, ring),
+            Bands::default()
+        );
         let selected = row_bands(true, false, true, false, hi, ring);
-        assert_eq!((selected.top, selected.left, selected.right, selected.bottom), (Some(hi), Some(hi), None, None));
+        assert_eq!(
+            (selected.top, selected.left, selected.right, selected.bottom),
+            (Some(hi), Some(hi), None, None)
+        );
         let ringed = row_bands(false, true, false, true, hi, ring);
-        assert_eq!((ringed.top, ringed.bottom, ringed.left, ringed.right), (Some(ring), Some(ring), None, Some(ring)));
+        assert_eq!(
+            (ringed.top, ringed.bottom, ringed.left, ringed.right),
+            (Some(ring), Some(ring), None, Some(ring))
+        );
         let both = row_bands(true, true, true, true, hi, ring);
-        assert_eq!(both, Bands { top: Some(hi), bottom: Some(ring), left: None, right: None });
+        assert_eq!(
+            both,
+            Bands {
+                top: Some(hi),
+                bottom: Some(ring),
+                left: None,
+                right: None
+            }
+        );
     }
 }
 
@@ -479,7 +544,11 @@ mod navigation {
         key(&mut app, Key::Space);
         assert_eq!(selection(&app, table), ["r001", "r002"].map(String::from));
         key(&mut app, Key::Enter);
-        assert_eq!(selection(&app, table), ["r001"].map(String::from), "enter toggles the cursor row off");
+        assert_eq!(
+            selection(&app, table),
+            ["r001"].map(String::from),
+            "enter toggles the cursor row off"
+        );
     }
 
     #[test]
@@ -490,7 +559,10 @@ mod navigation {
         key(&mut app, Key::ArrowDown);
         key(&mut app, Key::ArrowDown);
         release_key(&mut app, KeyCode::ShiftLeft);
-        assert_eq!(selection(&app, table), ["r001", "r002", "r003"].map(String::from));
+        assert_eq!(
+            selection(&app, table),
+            ["r001", "r002", "r003"].map(String::from)
+        );
         key(&mut app, Key::Escape);
         assert_eq!(selection(&app, table), Vec::<String>::new());
     }
@@ -562,7 +634,9 @@ mod navigation {
     fn ctrl_c_while_typing_in_a_field_copies_nothing() {
         let (mut app, table) = app_with(table(3, Selectable::Multi));
         focus_row(&mut app, table, "r000");
-        press(&mut app, table, |a| matches!(a, Action::Focus(Field::Quick)));
+        press(&mut app, table, |a| {
+            matches!(a, Action::Focus(Field::Quick))
+        });
         hold_key(&mut app, KeyCode::ControlLeft);
         key(&mut app, Key::Character("c".into()));
         assert!(exports(&app).is_empty());
@@ -577,7 +651,11 @@ mod navigation {
         // top and bottom across the row, plus its left and right edges
         assert_eq!(ring_bands(&mut app), 4);
         focus_row(&mut app, table, "r007");
-        assert_eq!(ring_bands(&mut app), 0, "a press hands the cursor back to the pointer");
+        assert_eq!(
+            ring_bands(&mut app),
+            0,
+            "a press hands the cursor back to the pointer"
+        );
     }
 
     #[test]
@@ -589,14 +667,24 @@ mod navigation {
         let theme = BevyTheme::default();
         let world = app.world_mut();
         let mut bands = world.query::<(&Node, &BackgroundColor)>();
-        let count = |color: Color, bands: &mut QueryState<(&Node, &BackgroundColor)>, world: &mut World| {
+        let count = |color: Color,
+                     bands: &mut QueryState<(&Node, &BackgroundColor)>,
+                     world: &mut World| {
             bands
                 .iter(world)
                 .filter(|(node, c)| node.position_type == PositionType::Absolute && c.0 == color)
                 .count()
         };
-        assert_eq!(count(theme.highlight, &mut bands, world), 1, "one highlight top band across the row");
-        assert_eq!(count(theme.focus_ring, &mut bands, world), 1, "one ring bottom band across the row");
+        assert_eq!(
+            count(theme.highlight, &mut bands, world),
+            1,
+            "one highlight top band across the row"
+        );
+        assert_eq!(
+            count(theme.focus_ring, &mut bands, world),
+            1,
+            "one ring bottom band across the row"
+        );
     }
 
     #[test]
@@ -607,7 +695,11 @@ mod navigation {
         focus_row(&mut app, table, "r001");
         mouse_down(&mut app);
         app.update();
-        assert_eq!(app.world().resource::<GridFocus>().0, None, "a press over no table takes the keys away");
+        assert_eq!(
+            app.world().resource::<GridFocus>().0,
+            None,
+            "a press over no table takes the keys away"
+        );
         mouse_up(&mut app);
         key(&mut app, Key::End);
         assert_eq!(cursor(&app, table).as_deref(), Some("r001"));
@@ -617,12 +709,18 @@ mod navigation {
     fn typing_in_a_field_keeps_the_arrows_out_of_the_grid() {
         let (mut app, table) = app_with(table(10, Selectable::None));
         focus_row(&mut app, table, "r001");
-        press(&mut app, table, |a| matches!(a, Action::Focus(Field::Quick)));
+        press(&mut app, table, |a| {
+            matches!(a, Action::Focus(Field::Quick))
+        });
         key(&mut app, Key::ArrowDown);
         assert_eq!(cursor(&app, table).as_deref(), Some("r001"));
         key(&mut app, Key::Enter);
         key(&mut app, Key::ArrowDown);
-        assert_eq!(cursor(&app, table).as_deref(), Some("r002"), "the grid has the arrows back once typing ends");
+        assert_eq!(
+            cursor(&app, table).as_deref(),
+            Some("r002"),
+            "the grid has the arrows back once typing ends"
+        );
     }
 
     #[test]

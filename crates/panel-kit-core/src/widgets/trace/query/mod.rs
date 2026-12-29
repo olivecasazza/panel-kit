@@ -15,8 +15,15 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 use serde::Serialize;
 
+use super::model::Event;
 use super::time::civil_from_days;
 use super::time::days_from_civil;
+
+mod stored;
+
+pub use stored::{PersistedGraph, StoredGraph, GRAPH_STATE_VERSION};
+
+const MICROS_PER_SEC: i64 = 1_000_000;
 
 /// Window label the line omits and a fresh state starts with.
 pub const DEFAULT_WINDOW: &str = "24h";
@@ -419,6 +426,15 @@ pub fn parse(text: &str) -> ParsedQuery {
         }
     }
     query
+}
+
+/// Seconds spanned by a relative window token; `None` for any other
+/// spelling (a day, week or span is a position, not a width).
+fn relative_secs(token: &str) -> Option<i64> {
+    match Window::parse(token) {
+        Ok(Window::Relative { seconds, .. }) => Some(seconds),
+        _ => None,
+    }
 }
 
 /// [`parse`] for a possibly absent line; `None` reads as empty.
@@ -1034,6 +1050,43 @@ impl GraphState {
     /// Datalist options over the unfiltered events of the window.
     pub fn completions<E: Queryable>(&self, events: &[E]) -> Vec<Completion> {
         completions(&self.filters, Some(&self.window), self.tree, events)
+    }
+
+    /// Widens the window to the narrowest `range:` that still holds the
+    /// oldest of `events`, so a ticket's history is not hidden by the default.
+    /// Only the window changes: filters, tree, tones and errors stay exactly
+    /// as the query left them, and a re-applied selection never has to.
+    /// A window already wide enough is left alone (the fit never narrows),
+    /// and a chosen absolute window (day, week or span) is never clobbered.
+    /// Returns whether the window changed.
+    pub fn fit_window(&mut self, events: &[Event], now: i64) -> bool {
+        let Some(oldest) = events.iter().map(|event| event.at).min() else {
+            return false;
+        };
+        let age = now - oldest.div_euclid(MICROS_PER_SEC);
+        let wanted = RANGES
+            .iter()
+            .copied()
+            .find(|token| relative_secs(token).is_some_and(|secs| secs >= age))
+            .unwrap_or(RANGES[RANGES.len() - 1]);
+        match Window::parse(&self.window) {
+            // A relative window widens to hold the oldest event, never
+            // further than it already reaches.
+            Ok(Window::Relative { seconds, .. }) if seconds < relative_secs(wanted).unwrap_or(0) =>
+            {
+                self.window = wanted.to_string();
+                true
+            }
+            // Relative windows that already hold the events, and absolute
+            // windows the host chose on purpose, stay.
+            Ok(_) => false,
+            // A window that no longer parses (stored from an older build) is
+            // replaced by the fit.
+            Err(_) => {
+                self.window = wanted.to_string();
+                true
+            }
+        }
     }
 
     /// Applies one action and reports what must be recomputed.

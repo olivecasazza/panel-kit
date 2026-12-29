@@ -99,7 +99,13 @@ impl Paint<'_> {
 
     /// `.pk-dt-drop-before` / `.pk-dt-drop-after`: a 2px highlight edge.
     pub(super) fn drop_mark(&self, cell: &mut ChildSpawnerCommands, before: bool) {
-        let side = |at: f32| if before { (Val::Px(at), Val::Auto) } else { (Val::Auto, Val::Px(at)) };
+        let side = |at: f32| {
+            if before {
+                (Val::Px(at), Val::Auto)
+            } else {
+                (Val::Auto, Val::Px(at))
+            }
+        };
         let (left, right) = side(0.0);
         cell.spawn((
             Node {
@@ -161,7 +167,10 @@ pub(super) fn drag_columns(
                     instance.apply(TableEvent::Resize(column, f64::from(width)));
                     continue;
                 }
-                let live = (column.clone(), width.clamp(MIN_WIDTH as f32, MAX_WIDTH as f32).round());
+                let live = (
+                    column.clone(),
+                    width.clamp(MIN_WIDTH as f32, MAX_WIDTH as f32).round(),
+                );
                 if instance.live.as_ref() != Some(&live) {
                     instance.live = Some(live);
                     instance.dirty = true;
@@ -174,9 +183,16 @@ pub(super) fn drag_columns(
                     w0: Some(w0),
                 });
             }
-            Drag::Header { column, x0, mut moved } => {
+            Drag::Header {
+                column,
+                x0,
+                mut moved,
+            } => {
                 let x0 = x0.or(x);
-                if !moved && x.zip(x0).is_some_and(|(x, x0)| (x - x0).abs() >= DRAG_THRESHOLD) {
+                if !moved
+                    && x.zip(x0)
+                        .is_some_and(|(x, x0)| (x - x0).abs() >= DRAG_THRESHOLD)
+                {
                     moved = true;
                     instance.dirty = true;
                 }
@@ -198,7 +214,8 @@ pub(super) fn drag_columns(
                         }
                     });
                     if let Some(over) = over {
-                        let mark = lands_before(&order, &column, &over).map(|before| (over, before));
+                        let mark =
+                            lands_before(&order, &column, &over).map(|before| (over, before));
                         if mark.is_some() && mark != instance.drop {
                             instance.drop = mark;
                             instance.dirty = true;
@@ -220,7 +237,11 @@ pub(super) fn drag_columns(
                         };
                         instance.apply(TableEvent::MoveColumn(column, to));
                     }
-                } else if instance.columns.iter().any(|c| c.id == column && c.sortable) {
+                } else if instance
+                    .columns
+                    .iter()
+                    .any(|c| c.id == column && c.sortable)
+                {
                     instance.apply(TableEvent::Sort {
                         column,
                         append: shift,
@@ -279,7 +300,9 @@ mod gestures {
         cells
             .iter(world)
             .find_map(|(node, control)| match &control.action {
-                Action::Header(id) if control.table == table && id == column => Some(node.flex_basis),
+                Action::Header(id) if control.table == table && id == column => {
+                    Some(node.flex_basis)
+                }
                 _ => None,
             })
             .expect("the column has a header")
@@ -292,7 +315,11 @@ mod gestures {
     #[test]
     fn the_resize_zone_is_seven_pixels_overhanging_the_edge_by_three() {
         let (mut app, table) = app();
-        let handle = control(&mut app, table, |a| matches!(a, Action::Resize(id, _) if id == "node"));
+        let handle = control(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Resize(id, _) if id == "node"),
+        );
         let node = app.world().get::<Node>(handle).expect("handle node");
         assert_eq!(node.position_type, PositionType::Absolute);
         assert_eq!((node.width, node.right), (Val::Px(7.0), Val::Px(-3.0)));
@@ -305,17 +332,40 @@ mod gestures {
         let basis = basis_of(&mut app, table, "node");
         cursor_at(&mut app, 100.0);
         mouse_down(&mut app);
-        press(&mut app, table, |a| matches!(a, Action::Resize(id, _) if id == "node"));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Resize(id, _) if id == "node"),
+        );
         cursor_at(&mut app, 160.0);
         app.update();
-        let live = (basis + 60.0).clamp(MIN_WIDTH as f32, MAX_WIDTH as f32).round();
-        assert_eq!(state_of(&app, table, |i| i.live.clone()), Some(("node".to_owned(), live)));
-        assert_eq!(header_basis(&mut app, table, "node"), Val::Px(live), "the header paints the live width");
-        assert!(state_of(&app, table, |i| i.state.widths.is_empty()), "nothing is committed mid-drag");
+        let live = (basis + 60.0)
+            .clamp(MIN_WIDTH as f32, MAX_WIDTH as f32)
+            .round();
+        assert_eq!(
+            state_of(&app, table, |i| i.live.clone()),
+            Some(("node".to_owned(), live))
+        );
+        assert_eq!(
+            header_basis(&mut app, table, "node"),
+            Val::Px(live),
+            "the header paints the live width"
+        );
+        assert!(
+            state_of(&app, table, |i| i.state.widths.is_empty()),
+            "nothing is committed mid-drag"
+        );
         mouse_up(&mut app);
-        assert_eq!(state_of(&app, table, |i| i.state.widths.get("node").copied()), Some(live as u32));
+        assert_eq!(
+            state_of(&app, table, |i| i.state.widths.get("node").copied()),
+            Some(live as u32)
+        );
         assert_eq!(state_of(&app, table, |i| i.live.clone()), None);
-        assert_eq!(header_basis(&mut app, table, "node"), Val::Px(live), "the committed width stays painted");
+        assert_eq!(
+            header_basis(&mut app, table, "node"),
+            Val::Px(live),
+            "the committed width stays painted"
+        );
     }
 
     #[test]
@@ -323,7 +373,11 @@ mod gestures {
         let (mut app, table) = app();
         cursor_at(&mut app, 300.0);
         mouse_down(&mut app);
-        press(&mut app, table, |a| matches!(a, Action::Resize(id, _) if id == "detail"));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Resize(id, _) if id == "detail"),
+        );
         cursor_at(&mut app, 0.0);
         mouse_up(&mut app);
         assert_eq!(
@@ -337,11 +391,22 @@ mod gestures {
         let (mut app, table) = app();
         cursor_at(&mut app, 200.0);
         mouse_down(&mut app);
-        press(&mut app, table, |a| matches!(a, Action::Header(id) if id == "detail"));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Header(id) if id == "detail"),
+        );
         cursor_at(&mut app, 120.0);
-        hover(&mut app, table, |a| matches!(a, Action::Header(id) if id == "node"));
+        hover(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Header(id) if id == "node"),
+        );
         app.update();
-        assert_eq!(state_of(&app, table, |i| i.drop.clone()), Some(("node".to_owned(), true)));
+        assert_eq!(
+            state_of(&app, table, |i| i.drop.clone()),
+            Some(("node".to_owned(), true))
+        );
         let highlight = BevyTheme::default().highlight;
         let world = app.world_mut();
         let mut marks = world.query::<(&Node, &BackgroundColor)>();
@@ -354,7 +419,10 @@ mod gestures {
             "one 2px highlight edge marks the drop"
         );
         mouse_up(&mut app);
-        assert_eq!(shown_columns(app.world(), table), Some(vec!["detail".to_owned(), "node".to_owned()]));
+        assert_eq!(
+            shown_columns(app.world(), table),
+            Some(vec!["detail".to_owned(), "node".to_owned()])
+        );
         assert_eq!(state_of(&app, table, |i| i.drop.clone()), None);
         assert!(
             state_of(&app, table, |i| i.state.sort.is_empty()),
@@ -367,13 +435,27 @@ mod gestures {
         let (mut app, table) = app();
         cursor_at(&mut app, 20.0);
         mouse_down(&mut app);
-        press(&mut app, table, |a| matches!(a, Action::Header(id) if id == "node"));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Header(id) if id == "node"),
+        );
         cursor_at(&mut app, 200.0);
-        hover(&mut app, table, |a| matches!(a, Action::Header(id) if id == "detail"));
+        hover(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Header(id) if id == "detail"),
+        );
         app.update();
-        assert_eq!(state_of(&app, table, |i| i.drop.clone()), Some(("detail".to_owned(), false)));
+        assert_eq!(
+            state_of(&app, table, |i| i.drop.clone()),
+            Some(("detail".to_owned(), false))
+        );
         mouse_up(&mut app);
-        assert_eq!(shown_columns(app.world(), table), Some(vec!["detail".to_owned(), "node".to_owned()]));
+        assert_eq!(
+            shown_columns(app.world(), table),
+            Some(vec!["detail".to_owned(), "node".to_owned()])
+        );
     }
 
     #[test]
@@ -381,10 +463,17 @@ mod gestures {
         let (mut app, table) = app();
         cursor_at(&mut app, 200.0);
         mouse_down(&mut app);
-        press(&mut app, table, |a| matches!(a, Action::Header(id) if id == "detail"));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Header(id) if id == "detail"),
+        );
         cursor_at(&mut app, 120.0);
         mouse_up(&mut app);
-        assert_eq!(shown_columns(app.world(), table), Some(vec!["node".to_owned(), "detail".to_owned()]));
+        assert_eq!(
+            shown_columns(app.world(), table),
+            Some(vec!["node".to_owned(), "detail".to_owned()])
+        );
         assert!(state_of(&app, table, |i| i.state.sort.is_empty()));
     }
 
@@ -393,8 +482,15 @@ mod gestures {
         let (mut app, table) = app();
         cursor_at(&mut app, 50.0);
         mouse_down(&mut app);
-        press(&mut app, table, |a| matches!(a, Action::Header(id) if id == "node"));
-        assert!(state_of(&app, table, |i| i.state.sort.is_empty()), "the press alone does not sort");
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Header(id) if id == "node"),
+        );
+        assert!(
+            state_of(&app, table, |i| i.state.sort.is_empty()),
+            "the press alone does not sort"
+        );
         mouse_up(&mut app);
         assert_eq!(state_of(&app, table, |i| i.state.sort.len()), 1);
         mouse_up(&mut app);
@@ -404,14 +500,29 @@ mod gestures {
     #[test]
     fn the_resize_edge_shows_while_hovered() {
         let (mut app, table) = app();
-        let handle = control(&mut app, table, |a| matches!(a, Action::Resize(id, _) if id == "node"));
+        let handle = control(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Resize(id, _) if id == "node"),
+        );
         let theme = BevyTheme::default();
-        assert_eq!(app.world().get::<BorderColor>(handle).map(|b| b.0), Some(Color::NONE));
-        app.world_mut().entity_mut(handle).insert(Interaction::Hovered);
+        assert_eq!(
+            app.world().get::<BorderColor>(handle).map(|b| b.0),
+            Some(Color::NONE)
+        );
+        app.world_mut()
+            .entity_mut(handle)
+            .insert(Interaction::Hovered);
         app.update();
-        assert_eq!(app.world().get::<BorderColor>(handle).map(|b| b.0), Some(theme.text));
+        assert_eq!(
+            app.world().get::<BorderColor>(handle).map(|b| b.0),
+            Some(theme.text)
+        );
         app.world_mut().entity_mut(handle).insert(Interaction::None);
         app.update();
-        assert_eq!(app.world().get::<BorderColor>(handle).map(|b| b.0), Some(Color::NONE));
+        assert_eq!(
+            app.world().get::<BorderColor>(handle).map(|b| b.0),
+            Some(Color::NONE)
+        );
     }
 }

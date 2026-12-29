@@ -34,10 +34,7 @@ impl WheelDelta {
         if self.y == 0.0 {
             self
         } else {
-            Self {
-                x: self.y,
-                y: 0.0,
-            }
+            Self { x: self.y, y: 0.0 }
         }
     }
 

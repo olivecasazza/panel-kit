@@ -13,8 +13,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use panel_kit_grammar::{
-    BaseTopos, CompiledGrammar, EditInput, GeometricMorphism, GlobalSections, GrammarPackage, Object,
-    Physics, RowEdits, Section, SectionEdit, Site, Topos,
+    BaseTopos, CompiledGrammar, EditInput, GeometricMorphism, GlobalSections, GrammarPackage,
+    Object, Physics, RowEdits, Section, SectionEdit, Site, Topos,
 };
 
 /// Trace regime topos id.
@@ -112,16 +112,31 @@ impl AutoloopHost {
 
     /// A regime's embedded workspace spec.
     pub fn workspace_json(&self, id: &str) -> Option<String> {
-        self.regimes.iter().find(|r| r.topos.id == id).map(|r| r.topos.workspace_json())
+        self.regimes
+            .iter()
+            .find(|r| r.topos.id == id)
+            .map(|r| r.topos.workspace_json())
     }
 
     /// Parse both inputs, glue, and take sections under both regimes. On error
     /// the previously loaded site stays in place.
     pub fn load(&mut self, trace: &str, control: &str) -> Result<(), String> {
-        let trace = self.trace_grammar.parse(trace).map_err(|e| format!("trace: {e}"))?;
-        let control = self.control_grammar.parse(control).map_err(|e| format!("control site: {e}"))?;
-        let site = trace.glue(&control, "repo").map_err(|e| format!("glue: {e}"))?;
-        let section = |r: &Regime| r.topos.global_sections(&site, &r.physics).map_err(|e| format!("{}: {e}", r.topos.id));
+        let trace = self
+            .trace_grammar
+            .parse(trace)
+            .map_err(|e| format!("trace: {e}"))?;
+        let control = self
+            .control_grammar
+            .parse(control)
+            .map_err(|e| format!("control site: {e}"))?;
+        let site = trace
+            .glue(&control, "repo")
+            .map_err(|e| format!("glue: {e}"))?;
+        let section = |r: &Regime| {
+            r.topos
+                .global_sections(&site, &r.physics)
+                .map_err(|e| format!("{}: {e}", r.topos.id))
+        };
         let sections = [section(&self.regimes[0])?, section(&self.regimes[1])?];
         self.loaded = Some(Loaded { site, sections });
         Ok(())
@@ -149,7 +164,12 @@ impl AutoloopHost {
 
     /// An object of the loaded site.
     pub fn object(&self, id: &str) -> Option<&Object> {
-        self.loaded.as_ref()?.site.objects.iter().find(|o| o.id == id)
+        self.loaded
+            .as_ref()?
+            .site
+            .objects
+            .iter()
+            .find(|o| o.id == id)
     }
 
     /// The editable table row behind `object` under the active regime: its
@@ -157,7 +177,10 @@ impl AutoloopHost {
     pub fn offered(&self, object: &str) -> Option<(&str, &[String])> {
         let sections = &self.loaded.as_ref()?.sections[self.active];
         sections.iter().find_map(|(binding, _)| {
-            let row = sections.row_edits(binding)?.iter().find(|row| row.object == object && !row.edits.is_empty())?;
+            let row = sections
+                .row_edits(binding)?
+                .iter()
+                .find(|row| row.object == object && !row.edits.is_empty())?;
             Some((binding.as_str(), row.edits.as_slice()))
         })
     }
@@ -167,43 +190,88 @@ impl AutoloopHost {
         let loaded = self.loaded.as_ref()?;
         let regime = &self.regimes[self.active];
         let site = &loaded.site;
-        let index: HashMap<&str, u32> = site.objects.iter().enumerate().map(|(i, o)| (o.id.as_str(), i as u32)).collect();
+        let index: HashMap<&str, u32> = site
+            .objects
+            .iter()
+            .enumerate()
+            .map(|(i, o)| (o.id.as_str(), i as u32))
+            .collect();
         let sorts: Vec<&String> = regime.topos.stalks.objects.keys().collect();
         let sort_index = site
             .objects
             .iter()
             .map(|o| {
                 let sort = regime.topos.object_sorting.get(&o.kind);
-                sort.and_then(|s| sorts.iter().position(|k| *k == s)).unwrap_or(sorts.len()) as u32
+                sort.and_then(|s| sorts.iter().position(|k| *k == s))
+                    .unwrap_or(sorts.len()) as u32
             })
             .collect();
         let edges = site
             .morphisms
             .iter()
-            .filter_map(|m| Some([*index.get(m.domain.as_str())?, *index.get(m.codomain.as_str())?]))
+            .filter_map(|m| {
+                Some([
+                    *index.get(m.domain.as_str())?,
+                    *index.get(m.codomain.as_str())?,
+                ])
+            })
             .flatten()
             .collect();
-        let mass = regime.topos.physics_section(site, &regime.physics).objects.iter().map(|(_, _, _, _, mass)| *mass as f32).collect();
-        let sort_labels = regime.topos.stalks.objects.values().map(|stalk| stalk.label.clone()).collect();
-        Some(GraphInputs { ids: site.objects.iter().map(|o| o.id.clone()).collect(), edges, sort_index, sort_labels, mass })
+        let mass = regime
+            .topos
+            .physics_section(site, &regime.physics)
+            .objects
+            .iter()
+            .map(|(_, _, _, _, mass)| *mass as f32)
+            .collect();
+        let sort_labels = regime
+            .topos
+            .stalks
+            .objects
+            .values()
+            .map(|stalk| stalk.label.clone())
+            .collect();
+        Some(GraphInputs {
+            ids: site.objects.iter().map(|o| o.id.clone()).collect(),
+            edges,
+            sort_index,
+            sort_labels,
+            mass,
+        })
     }
 
     /// The bytes to write for setting `values` on `object` with the active
     /// regime's edit `edit`: the revised object as its grammar emits it.
-    pub fn write(&self, edit: &str, object: &str, values: BTreeMap<String, String>) -> Result<Vec<u8>, String> {
+    pub fn write(
+        &self,
+        edit: &str,
+        object: &str,
+        values: BTreeMap<String, String>,
+    ) -> Result<Vec<u8>, String> {
         let loaded = self.loaded.as_ref().ok_or("nothing has loaded")?;
         let topos = &self.regimes[self.active].topos;
         let grammar = match topos.edits.get(edit).map(|e| e.grammar.as_str()) {
             Some(id) if id == self.control_grammar.id() => &self.control_grammar,
-            Some(id) => return Err(format!("edit {edit} writes through {id}, which this host does not serve")),
+            Some(id) => {
+                return Err(format!(
+                    "edit {edit} writes through {id}, which this host does not serve"
+                ))
+            }
             None => return Err(format!("no edit {edit}")),
         };
-        let input = EditInput { object: object.to_owned(), values };
-        let (revised, revision) = topos.revise(&loaded.site, edit, &input).map_err(|e| e.to_string())?;
+        let input = EditInput {
+            object: object.to_owned(),
+            values,
+        };
+        let (revised, revision) = topos
+            .revise(&loaded.site, edit, &input)
+            .map_err(|e| e.to_string())?;
         if revision.support.is_empty() {
             return Err("nothing changed".to_owned());
         }
-        let intent = topos.write_intent(grammar, &revised, &revision).map_err(|e| e.to_string())?;
+        let intent = topos
+            .write_intent(grammar, &revised, &revision)
+            .map_err(|e| e.to_string())?;
         Ok(intent.bytes)
     }
 }

@@ -148,7 +148,10 @@ fn check_shape(a: &Activity, capped: &Graph, all: &Graph, tree: bool) {
     assert_eq!(all.ticks, capped.ticks);
     assert!(all.rows >= all.lanes && all.height > capped.height);
     assert_eq!(all.row_spans().len(), items);
-    eprintln!("{} rows over {} packed rows, tree {tree}", all.rows, all.lanes);
+    eprintln!(
+        "{} rows over {} packed rows, tree {tree}",
+        all.rows, all.lanes
+    );
     if tree {
         assert!(
             all.rows > 2 * all.lanes,
@@ -175,7 +178,12 @@ fn check_window(a: &Activity, all: &Graph, tree: bool) {
         .iter()
         .filter(|span| !all.item(&a.events, span.item).forks.is_empty())
         .count();
-    assert_eq!(forked > rows.len() / 4, tree, "{forked} of {} rows fork", rows.len());
+    assert_eq!(
+        forked > rows.len() / 4,
+        tree,
+        "{forked} of {} rows fork",
+        rows.len()
+    );
     let top = a.events.len().min(30_000);
     let small = &a.events[a.events.len() - top..];
     let opts = Options::new(1_400, Range::from_secs(0, None, a.now))

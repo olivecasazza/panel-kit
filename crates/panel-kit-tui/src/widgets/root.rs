@@ -8,7 +8,7 @@ use ratatui::widgets::{Scrollbar, ScrollbarOrientation, ScrollbarState};
 use ratatui::Frame;
 
 use crate::widgets::draw_border;
-use crate::{rect_from_region, TerminalCharset, ResolvedTuiTheme};
+use crate::{rect_from_region, ResolvedTuiTheme, TerminalCharset};
 
 /// Draw the workspace root border and return its native inner rect.
 pub fn draw_root(

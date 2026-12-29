@@ -286,4 +286,61 @@ impl DataColumnSpec {
         self.class = Some(class.into());
         self
     }
+
+    /// The narrowest this column can be without clipping its header: the
+    /// title's characters at the header's per-character advance, plus the
+    /// header's fixed chrome (padding, sort mark and its gap, resize grip).
+    ///
+    /// Both terms are theme custom properties (`--dt-head-char`,
+    /// `--dt-head-chrome`) because the header has its own font, size and
+    /// letter-spacing: a `ch` here would resolve in the table's font instead
+    /// and under-measure an uppercase, letter-spaced title.
+    pub fn header_min_css(&self) -> String {
+        format!(
+            "calc({} * var(--dt-head-char) + var(--dt-head-chrome))",
+            self.title.chars().count()
+        )
+    }
+
+    /// The CSS width a declared-width column is painted at: the declared
+    /// width, never less than [`header_min_css`](Self::header_min_css). A
+    /// width sized to the values alone ellipsises a longer title ("PRIO…").
+    /// `None` for a flexible column.
+    pub fn declared_width_css(&self) -> Option<String> {
+        self.width
+            .as_ref()
+            .map(|w| format!("max({w}, {})", self.header_min_css()))
+    }
+
+    /// This column's share of the table's minimum width: its declared width
+    /// (header-fitted), or the header minimum for a flexible column.
+    pub fn min_width_css(&self) -> String {
+        self.declared_width_css()
+            .unwrap_or_else(|| self.header_min_css())
+    }
+}
+
+/// The narrowest a table of `columns` can be before a header clips. Painted as
+/// the grid's `min-width`, so a narrow table scrolls sideways instead of
+/// squeezing its flexible columns toward zero. A column the user dragged
+/// counts at its dragged width (`widths`, px by column id); `extra` carries
+/// any fixed leading tracks (tag gutter, select column) as CSS lengths.
+pub fn table_min_width_css<'a>(
+    columns: impl IntoIterator<Item = &'a DataColumnSpec>,
+    widths: &std::collections::BTreeMap<String, u32>,
+    extra: &[&str],
+) -> String {
+    let parts: Vec<String> = extra
+        .iter()
+        .map(|e| (*e).to_string())
+        .chain(columns.into_iter().map(|c| match widths.get(&c.id) {
+            Some(px) => format!("{px}px"),
+            None => c.min_width_css(),
+        }))
+        .collect();
+    if parts.is_empty() {
+        "0px".to_string()
+    } else {
+        format!("calc({})", parts.join(" + "))
+    }
 }

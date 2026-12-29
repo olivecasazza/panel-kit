@@ -18,15 +18,17 @@ use graph_layouts::{AmphiphileOptions, EdgePhysics, GpuForceOptions, NodePhysics
 use graph_view::render;
 use panel_kit::widgets::graph::{graph_notice, graph_svg};
 use panel_kit_core::spec::{
-    Capability, ComponentEvent, ComponentFallback, ExternalComponentSpec, component_satisfied,
+    component_satisfied, Capability, ComponentEvent, ComponentFallback, ExternalComponentSpec,
 };
 use panel_kit_core::widgets::graph::{GraphLayout, GraphModel, GraphView, LayoutAlgorithm};
-use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
+use wasm_bindgen::JsCast;
 
 pub use panel_kit_graph_layout as graph_layout;
 
-use graph_layout::{FORCE_LENGTH, FORCE_MIN_MASS, FORCE_SEED_RADIUS, Tween, fibonacci_sphere, project_2d};
+use graph_layout::{
+    fibonacci_sphere, project_2d, Tween, FORCE_LENGTH, FORCE_MIN_MASS, FORCE_SEED_RADIUS,
+};
 
 /// Milliseconds the renderer spends walking from the old arrangement to the
 /// codomain's, unless the page asks for reduced motion.
@@ -64,7 +66,11 @@ pub fn GraphComponent(
     use_effect(move || {
         let request = wanted.read().clone();
         let from = render::with_host(|host| {
-            host.pipes.positions_cpu().chunks_exact(3).map(|p| [p[0], p[1], p[2]]).collect::<Vec<_>>()
+            host.pipes
+                .positions_cpu()
+                .chunks_exact(3)
+                .map(|p| [p[0], p[1], p[2]])
+                .collect::<Vec<_>>()
         })
         .filter(|positions| positions.len() == request.len())
         .unwrap_or_else(|| live.peek().clone());
@@ -87,7 +93,9 @@ pub fn GraphComponent(
         render::set_after_mount(mounted);
         let graph = model.peek();
         let seed = match layout.peek().algorithm {
-            LayoutAlgorithm::Force | LayoutAlgorithm::Amphiphile => fibonacci_sphere(graph.nodes.len(), FORCE_SEED_RADIUS),
+            LayoutAlgorithm::Force | LayoutAlgorithm::Amphiphile => {
+                fibonacci_sphere(graph.nodes.len(), FORCE_SEED_RADIUS)
+            }
             _ => live.peek().clone(),
         };
         mount(&graph, &seed);
@@ -129,7 +137,12 @@ pub fn GraphComponent(
     };
 
     if webgpu() && component_satisfied(&spec.read(), &[Capability::WebGpu]) {
-        let ids: Vec<String> = model.read().nodes.iter().map(|node| node.id.clone()).collect();
+        let ids: Vec<String> = model
+            .read()
+            .nodes
+            .iter()
+            .map(|node| node.id.clone())
+            .collect();
         let hover_ids = ids.clone();
         let click_ids = ids.clone();
         let hover = on_event;
@@ -283,7 +296,11 @@ fn node_sizes(model: &GraphModel) -> Vec<f32> {
         .iter()
         .map(|node| node.size)
         .fold(f32::MIN_POSITIVE, f32::max);
-    model.nodes.iter().map(|node| 2.0 + 8.0 * node.size / heaviest).collect()
+    model
+        .nodes
+        .iter()
+        .map(|node| 2.0 + 8.0 * node.size / heaviest)
+        .collect()
 }
 
 /// Milliseconds after waking the simulation at which the camera is refitted:
@@ -347,17 +364,35 @@ pub fn node_physics(model: &GraphModel) -> Vec<NodePhysics> {
     let declared: Vec<f64> = model
         .nodes
         .iter()
-        .map(|node| if node.repulsion.is_finite() && node.repulsion > 0.0 { node.repulsion } else { 0.0 })
+        .map(|node| {
+            if node.repulsion.is_finite() && node.repulsion > 0.0 {
+                node.repulsion
+            } else {
+                0.0
+            }
+        })
         .collect();
     let positive = declared.iter().filter(|value| **value > 0.0).count();
-    let unit = if positive > 0 { declared.iter().sum::<f64>() / model.nodes.len() as f64 } else { 1.0 };
+    let unit = if positive > 0 {
+        declared.iter().sum::<f64>() / model.nodes.len() as f64
+    } else {
+        1.0
+    };
     model
         .nodes
         .iter()
         .zip(&declared)
         .map(|(node, repulsion)| NodePhysics {
-            mass: if node.mass.is_finite() { node.mass.max(FORCE_MIN_MASS) } else { 1.0 } as f32,
-            repulsion: if *repulsion > 0.0 { repulsion / unit } else { 1.0 } as f32,
+            mass: if node.mass.is_finite() {
+                node.mass.max(FORCE_MIN_MASS)
+            } else {
+                1.0
+            } as f32,
+            repulsion: if *repulsion > 0.0 {
+                repulsion / unit
+            } else {
+                1.0
+            } as f32,
         })
         .collect()
 }
@@ -369,8 +404,16 @@ pub fn edge_physics(model: &GraphModel) -> Vec<EdgePhysics> {
         .edges
         .iter()
         .map(|edge| EdgePhysics {
-            weight: if edge.weight.is_finite() { edge.weight.max(0.0) } else { 1.0 } as f32,
-            rest_length: if edge.rest_length.is_finite() { edge.rest_length.max(0.0) } else { 1.0 } as f32,
+            weight: if edge.weight.is_finite() {
+                edge.weight.max(0.0)
+            } else {
+                1.0
+            } as f32,
+            rest_length: if edge.rest_length.is_finite() {
+                edge.rest_length.max(0.0)
+            } else {
+                1.0
+            } as f32,
         })
         .collect()
 }
@@ -396,7 +439,8 @@ const ENGINE_GRAVITY: f64 = 2.0e-4;
 /// Per-node charges and per-edge multipliers then carry the base's ratios.
 pub fn force_options() -> GpuForceOptions {
     let defaults = GpuForceOptions::default();
-    let ratio = f64::from(defaults.repulsion) / (f64::from(defaults.spring_k) * f64::from(defaults.spring_len).powi(3));
+    let ratio = f64::from(defaults.repulsion)
+        / (f64::from(defaults.spring_k) * f64::from(defaults.spring_len).powi(3));
     GpuForceOptions {
         spring_k: ENGINE_STIFFNESS as f32,
         spring_len: FORCE_LENGTH as f32,
@@ -434,14 +478,21 @@ fn frame() {
         let half = (max - min) * 0.5;
         let tan = (pipes.camera.fov_y() * 0.5).tan();
         let reach = (half.y / tan).max(half.x / (tan * width / height));
-        pipes.camera.look_at_point((min + max) * 0.5, FRAME_MARGIN * reach + half.z);
+        pipes
+            .camera
+            .look_at_point((min + max) * 0.5, FRAME_MARGIN * reach + half.z);
     });
 }
 
 /// Whether the page asks for reduced motion; false off the browser.
 fn reduced_motion() -> bool {
     web_sys::window()
-        .and_then(|window| window.match_media("(prefers-reduced-motion: reduce)").ok().flatten())
+        .and_then(|window| {
+            window
+                .match_media("(prefers-reduced-motion: reduce)")
+                .ok()
+                .flatten()
+        })
         .map(|query| query.matches())
         .unwrap_or(false)
 }
@@ -452,7 +503,10 @@ async fn detect_webgpu() -> bool {
     let Some(window) = web_sys::window() else {
         return false;
     };
-    let Ok(navigator) = js_sys::Reflect::get(window.as_ref(), &wasm_bindgen::JsValue::from_str("navigator")) else {
+    let Ok(navigator) = js_sys::Reflect::get(
+        window.as_ref(),
+        &wasm_bindgen::JsValue::from_str("navigator"),
+    ) else {
         return false;
     };
     let Ok(gpu) = js_sys::Reflect::get(&navigator, &wasm_bindgen::JsValue::from_str("gpu")) else {
@@ -461,7 +515,9 @@ async fn detect_webgpu() -> bool {
     if gpu.is_null() || gpu.is_undefined() {
         return false;
     }
-    let Ok(request) = js_sys::Reflect::get(&gpu, &wasm_bindgen::JsValue::from_str("requestAdapter")) else {
+    let Ok(request) =
+        js_sys::Reflect::get(&gpu, &wasm_bindgen::JsValue::from_str("requestAdapter"))
+    else {
         return false;
     };
     let request: js_sys::Function = match request.dyn_into() {
@@ -471,7 +527,9 @@ async fn detect_webgpu() -> bool {
     let Ok(promise) = request.call0(&gpu) else {
         return false;
     };
-    let Ok(adapter) = wasm_bindgen_futures::JsFuture::from(promise.unchecked_into::<js_sys::Promise>()).await else {
+    let Ok(adapter) =
+        wasm_bindgen_futures::JsFuture::from(promise.unchecked_into::<js_sys::Promise>()).await
+    else {
         return false;
     };
     !adapter.is_null() && !adapter.is_undefined()
@@ -481,10 +539,14 @@ fn now_ms() -> u32 {
     let Some(window) = web_sys::window() else {
         return 0;
     };
-    let Ok(performance) = js_sys::Reflect::get(window.as_ref(), &wasm_bindgen::JsValue::from_str("performance")) else {
+    let Ok(performance) = js_sys::Reflect::get(
+        window.as_ref(),
+        &wasm_bindgen::JsValue::from_str("performance"),
+    ) else {
         return 0;
     };
-    let Ok(now) = js_sys::Reflect::get(&performance, &wasm_bindgen::JsValue::from_str("now")) else {
+    let Ok(now) = js_sys::Reflect::get(&performance, &wasm_bindgen::JsValue::from_str("now"))
+    else {
         return 0;
     };
     let now: js_sys::Function = match now.dyn_into() {

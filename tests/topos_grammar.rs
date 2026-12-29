@@ -31,7 +31,9 @@ fn panel_bindings(demo: &ToposDemo, topos: &str) -> Vec<(String, &'static str)> 
         .iter()
         .filter_map(|panel| match &panel.content {
             ContentSpec::External { .. } => None,
-            content => content.binding_id().map(|id| (id.to_owned(), content.kind())),
+            content => content
+                .binding_id()
+                .map(|id| (id.to_owned(), content.kind())),
         })
         .collect()
 }

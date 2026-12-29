@@ -72,18 +72,33 @@ fn cursor_at(id: &str) -> GraphCursor<String> {
 fn step_follows_sorted_edges_by_side() {
     let g = taxonomy();
     let mut c = cursor_at("dog");
-    assert_eq!(c.apply(&g, &sorts(), &verb("nav.step hierarchy codomain"), None), NavEffect::Moved);
+    assert_eq!(
+        c.apply(&g, &sorts(), &verb("nav.step hierarchy codomain"), None),
+        NavEffect::Moved
+    );
     assert_eq!(c.current.as_deref(), Some("animal"));
-    assert_eq!(c.apply(&g, &sorts(), &verb("nav.step hierarchy domain"), Some(2)), NavEffect::Moved);
+    assert_eq!(
+        c.apply(&g, &sorts(), &verb("nav.step hierarchy domain"), Some(2)),
+        NavEffect::Moved
+    );
     assert_eq!(c.current.as_deref(), Some("cat"));
     // `isa` edges are not hierarchy edges.
-    assert!(matches!(c.apply(&g, &sorts(), &verb("nav.step instance domain"), None), NavEffect::NoTarget(_)));
+    assert!(matches!(
+        c.apply(&g, &sorts(), &verb("nav.step instance domain"), None),
+        NavEffect::NoTarget(_)
+    ));
     let mut c = cursor_at("dog");
-    assert_eq!(c.apply(&g, &sorts(), &verb("nav.step instance domain"), None), NavEffect::Moved);
+    assert_eq!(
+        c.apply(&g, &sorts(), &verb("nav.step instance domain"), None),
+        NavEffect::Moved
+    );
     assert_eq!(c.current.as_deref(), Some("rex"));
     // `any` ignores sorting.
     let mut c = cursor_at("rex");
-    assert_eq!(c.apply(&g, &sorts(), &verb("nav.step any codomain"), None), NavEffect::Moved);
+    assert_eq!(
+        c.apply(&g, &sorts(), &verb("nav.step any codomain"), None),
+        NavEffect::Moved
+    );
     assert_eq!(c.current.as_deref(), Some("dog"));
 }
 
@@ -97,22 +112,40 @@ fn sibling_walks_the_shared_parent_children_and_wraps() {
     assert_eq!(c.apply(&g, &sorts(), &next, None), NavEffect::Moved);
     assert_eq!(c.current.as_deref(), Some("dog"));
     let mut root = cursor_at("thing");
-    assert!(matches!(root.apply(&g, &sorts(), &next, None), NavEffect::NoTarget(_)));
+    assert!(matches!(
+        root.apply(&g, &sorts(), &next, None),
+        NavEffect::NoTarget(_)
+    ));
 }
 
 #[test]
 fn cycle_first_last_and_counts() {
     let g = taxonomy();
     let mut c = GraphCursor::default();
-    assert_eq!(c.apply(&g, &sorts(), &verb("nav.cycle +1"), None), NavEffect::Moved);
+    assert_eq!(
+        c.apply(&g, &sorts(), &verb("nav.cycle +1"), None),
+        NavEffect::Moved
+    );
     assert_eq!(c.current.as_deref(), Some("thing"));
-    assert_eq!(c.apply(&g, &sorts(), &verb("nav.cycle -1"), None), NavEffect::Moved);
+    assert_eq!(
+        c.apply(&g, &sorts(), &verb("nav.cycle -1"), None),
+        NavEffect::Moved
+    );
     assert_eq!(c.current.as_deref(), Some("rex"));
-    assert_eq!(c.apply(&g, &sorts(), &verb("nav.first"), None), NavEffect::Moved);
+    assert_eq!(
+        c.apply(&g, &sorts(), &verb("nav.first"), None),
+        NavEffect::Moved
+    );
     assert_eq!(c.current.as_deref(), Some("thing"));
-    assert_eq!(c.apply(&g, &sorts(), &verb("nav.last"), None), NavEffect::Moved);
+    assert_eq!(
+        c.apply(&g, &sorts(), &verb("nav.last"), None),
+        NavEffect::Moved
+    );
     assert_eq!(c.current.as_deref(), Some("rex"));
-    assert_eq!(c.apply(&g, &sorts(), &verb("nav.last"), Some(3)), NavEffect::Moved);
+    assert_eq!(
+        c.apply(&g, &sorts(), &verb("nav.last"), Some(3)),
+        NavEffect::Moved
+    );
     assert_eq!(c.current.as_deref(), Some("dog"));
 }
 
@@ -120,7 +153,10 @@ fn cycle_first_last_and_counts() {
 fn search_then_match_next_prev() {
     let g = taxonomy();
     let mut c = cursor_at("thing");
-    assert_eq!(c.apply(&g, &sorts(), &verb("nav.search"), None), NavEffect::PromptSearch);
+    assert_eq!(
+        c.apply(&g, &sorts(), &verb("nav.search"), None),
+        NavEffect::PromptSearch
+    );
     assert_eq!(c.set_query(&g, "a"), NavEffect::Moved);
     assert_eq!(c.matches, vec!["animal", "cat"]);
     assert_eq!(c.current.as_deref(), Some("animal"));
@@ -140,28 +176,46 @@ fn marks_and_jumplist() {
     let g = taxonomy();
     let s = sorts();
     let mut c = cursor_at("thing");
-    assert_eq!(c.apply(&g, &s, &verb("nav.mark a"), None), NavEffect::Unchanged);
+    assert_eq!(
+        c.apply(&g, &s, &verb("nav.mark a"), None),
+        NavEffect::Unchanged
+    );
     c.apply(&g, &s, &verb("nav.step hierarchy domain"), None); // animal
     c.apply(&g, &s, &verb("nav.step hierarchy domain"), None); // dog
     assert_eq!(c.apply(&g, &s, &verb("nav.jump a"), None), NavEffect::Moved);
     assert_eq!(c.current.as_deref(), Some("thing"));
-    assert!(matches!(c.apply(&g, &s, &verb("nav.jump b"), None), NavEffect::NoTarget(_)));
+    assert!(matches!(
+        c.apply(&g, &s, &verb("nav.jump b"), None),
+        NavEffect::NoTarget(_)
+    ));
 
     // Back walks thing <- dog <- animal <- thing; forward returns.
-    assert_eq!(c.apply(&g, &s, &verb("nav.jumplist -1"), None), NavEffect::Moved);
+    assert_eq!(
+        c.apply(&g, &s, &verb("nav.jumplist -1"), None),
+        NavEffect::Moved
+    );
     assert_eq!(c.current.as_deref(), Some("dog"));
     c.apply(&g, &s, &verb("nav.jumplist -1"), Some(2));
     assert_eq!(c.current.as_deref(), Some("thing"));
-    assert!(matches!(c.apply(&g, &s, &verb("nav.jumplist -1"), None), NavEffect::NoTarget(_)));
+    assert!(matches!(
+        c.apply(&g, &s, &verb("nav.jumplist -1"), None),
+        NavEffect::NoTarget(_)
+    ));
     c.apply(&g, &s, &verb("nav.jumplist +1"), Some(3));
     assert_eq!(c.current.as_deref(), Some("thing"));
-    assert!(matches!(c.apply(&g, &s, &verb("nav.jumplist +1"), None), NavEffect::NoTarget(_)));
+    assert!(matches!(
+        c.apply(&g, &s, &verb("nav.jumplist +1"), None),
+        NavEffect::NoTarget(_)
+    ));
 
     // A new jump from the middle of the list discards forward history.
     c.apply(&g, &s, &verb("nav.jumplist -1"), None); // dog
     c.apply(&g, &s, &verb("nav.step instance domain"), None); // rex
     assert_eq!(c.jumplist(), ["thing", "animal", "dog"]);
-    assert!(matches!(c.apply(&g, &s, &verb("nav.jumplist +1"), None), NavEffect::NoTarget(_)));
+    assert!(matches!(
+        c.apply(&g, &s, &verb("nav.jumplist +1"), None),
+        NavEffect::NoTarget(_)
+    ));
 }
 
 #[test]
@@ -213,7 +267,11 @@ fn keymap_drives_cursor_end_to_end() {
     let mut press = |keys: &str, c: &mut GraphCursor<String>| {
         for ch in keys.chars() {
             let chord = KeyChord {
-                key: if ch == '^' { Key::Char('o') } else { Key::Char(ch) },
+                key: if ch == '^' {
+                    Key::Char('o')
+                } else {
+                    Key::Char(ch)
+                },
                 shift: false,
                 alt: false,
                 ctrl: ch == '^',

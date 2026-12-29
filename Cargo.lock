@@ -4578,7 +4578,7 @@ dependencies = [
 
 [[package]]
 name = "panel-kit"
-version = "1.2.0"
+version = "2.5.0"
 dependencies = [
  "console_error_panic_hook",
  "critical-section",
@@ -4598,6 +4598,7 @@ dependencies = [
  "parking_lot",
  "ratatui",
  "ratzilla",
+ "roxmltree",
  "rstest",
  "serde",
  "serde_json",
@@ -4608,8 +4609,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "panel-kit-bb"
+version = "2.5.0"
+dependencies = [
+ "dioxus",
+ "futures",
+ "js-sys",
+ "panel-kit",
+ "panel-kit-core",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "panel-kit-bevy"
-version = "0.1.0"
+version = "2.5.0"
 dependencies = [
  "bevy",
  "panel-kit-core",
@@ -4620,7 +4636,7 @@ dependencies = [
 
 [[package]]
 name = "panel-kit-core"
-version = "1.2.0"
+version = "2.5.0"
 dependencies = [
  "criterion",
  "proptest",
@@ -4632,7 +4648,7 @@ dependencies = [
 
 [[package]]
 name = "panel-kit-grammar"
-version = "1.2.0"
+version = "2.5.0"
 dependencies = [
  "panel-kit-core",
  "pest",
@@ -4647,7 +4663,7 @@ dependencies = [
 
 [[package]]
 name = "panel-kit-graph-layout"
-version = "0.1.0"
+version = "2.5.0"
 dependencies = [
  "graph-layouts",
  "panel-kit-core",
@@ -4656,7 +4672,7 @@ dependencies = [
 
 [[package]]
 name = "panel-kit-tui"
-version = "1.2.0"
+version = "2.5.0"
 dependencies = [
  "crossterm",
  "panel-kit-core",
@@ -5898,7 +5914,7 @@ dependencies = [
 
 [[package]]
 name = "spec-parity"
-version = "1.2.0"
+version = "2.5.0"
 dependencies = [
  "panel-kit",
  "panel-kit-core",
@@ -6613,7 +6629,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "visual-parity"
-version = "1.2.0"
+version = "2.5.0"
 dependencies = [
  "base64 0.22.1",
  "image",

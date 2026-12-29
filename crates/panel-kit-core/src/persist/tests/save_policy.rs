@@ -110,6 +110,7 @@ fn reduction(changed: bool, phase: Option<ChangePhase>) -> Reduction<TestPanel> 
         changed,
         phase,
         focus_request: None,
+        refused: None,
     }
 }
 

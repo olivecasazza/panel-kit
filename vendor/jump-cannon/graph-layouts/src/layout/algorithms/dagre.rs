@@ -11,9 +11,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::layout::layout_trait::{
-    LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout,
-};
+use crate::layout::layout_trait::{LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout};
 use crate::types::Graph;
 
 /// Rank (layer) growth direction.
@@ -301,10 +299,14 @@ impl StaticLayout for DagreLayout {
         minimize_crossings(&mut layers, &edges);
 
         // Phase 4: coordinate assignment.
-        let is_horizontal =
-            matches!(settings.rank_direction, RankDirection::LR | RankDirection::RL);
-        let is_reversed =
-            matches!(settings.rank_direction, RankDirection::BT | RankDirection::RL);
+        let is_horizontal = matches!(
+            settings.rank_direction,
+            RankDirection::LR | RankDirection::RL
+        );
+        let is_reversed = matches!(
+            settings.rank_direction,
+            RankDirection::BT | RankDirection::RL
+        );
         let rank_sep = settings.rank_separation;
         let node_sep = settings.node_separation;
 
@@ -375,7 +377,10 @@ mod tests {
     #[test]
     fn lr_chain_increases_x() {
         let g = chain();
-        let s = DagreSettings { rank_direction: RankDirection::LR, ..DagreSettings::default() };
+        let s = DagreSettings {
+            rank_direction: RankDirection::LR,
+            ..DagreSettings::default()
+        };
         let out = DagreLayout::solve(&s, &g).unwrap();
         let a = pos(&g, &out, "A");
         let b = pos(&g, &out, "B");

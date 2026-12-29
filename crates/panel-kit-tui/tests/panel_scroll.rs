@@ -3,17 +3,17 @@ mod support;
 
 use panel_kit_core::frame::ProjectionBuffer;
 use panel_kit_core::reducer::{HitTarget, PanelPart, WheelDisposition, WorkspaceEvent};
+use panel_kit_core::widgets::data_table::ColumnKind;
 use panel_kit_core::widgets::data_table::TableState;
 use panel_kit_core::widgets::table::{
     ColumnWidth, TableCell, TableColumn, TableRow, TableView, TextAlign,
 };
-use panel_kit_core::widgets::data_table::ColumnKind;
 use panel_kit_core::Mode;
 use panel_kit_tui::input::{route_wheel, route_wheel_to, WheelDelta};
 use panel_kit_tui::scroll::PanelScroll;
 use panel_kit_tui::widgets::panel::{draw_panel_chrome, draw_panel_surface};
 use panel_kit_tui::widgets::TuiHitBuffer;
-use panel_kit_tui::{scroll, table, TerminalCharset, ResolvedTuiTheme};
+use panel_kit_tui::{scroll, table, ResolvedTuiTheme, TerminalCharset};
 use ratatui::layout::Rect;
 use ratatui::text::Line;
 
@@ -61,7 +61,14 @@ fn drawn_body(
 
     render_to_buffer(80, 24, |frame| {
         draw_panel_surface(frame, panel, &theme, TerminalCharset::Ascii, &mut hits);
-        let body = draw_panel_chrome(frame, panel, meta, &theme, TerminalCharset::Ascii, &mut hits);
+        let body = draw_panel_chrome(
+            frame,
+            panel,
+            meta,
+            &theme,
+            TerminalCharset::Ascii,
+            &mut hits,
+        );
         scroll::lines(frame, body, &theme, &key, registry, content.clone());
     });
 

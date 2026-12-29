@@ -12,9 +12,7 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
 
-use crate::layout::layout_trait::{
-    LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout,
-};
+use crate::layout::layout_trait::{LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout};
 use crate::types::Graph;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -91,7 +89,12 @@ impl StaticLayout for CoseBilkentLayout {
         let edges: Vec<(usize, usize)> = graph
             .edges
             .values()
-            .filter_map(|e| Some((*index.get(e.source.as_str())?, *index.get(e.target.as_str())?)))
+            .filter_map(|e| {
+                Some((
+                    *index.get(e.source.as_str())?,
+                    *index.get(e.target.as_str())?,
+                ))
+            })
             .collect();
 
         let node_repulsion = settings.node_repulsion;
@@ -183,7 +186,10 @@ mod tests {
         let mut g = Graph::new();
         g.add_node(Node::new("a"));
         g.add_node(Node::new("b"));
-        let s = CoseBilkentSettings { iterations: 0, ..CoseBilkentSettings::default() };
+        let s = CoseBilkentSettings {
+            iterations: 0,
+            ..CoseBilkentSettings::default()
+        };
         let out = CoseBilkentLayout::solve(&s, &g).unwrap();
         assert_eq!(out.len(), 2 * 3);
         assert!(out.iter().all(|v| v.is_finite()));

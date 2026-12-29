@@ -65,6 +65,9 @@ const QUICK_BASIS_CH: f32 = 12.0;
 const QUICK_MIN_CH: f32 = 8.0;
 /// Flex weight of the quick filter against the tally's 1.
 const QUICK_GROW: f32 = 1.0e6;
+/// `min-height: var(--hit-min)` of `.pk-btn` and `.pk-dt-quick input`: the
+/// theme's 24px touch-target floor, as forms.rs's `ROW_MIN`.
+const HIT_MIN: f32 = 24.0;
 /// `.pk-dt-th` header type: 11px, bold, `.06em`, uppercase.
 const HEAD_SIZE: f32 = 11.0;
 /// `.pk-dt-mark` / `.pk-dt-filtered-mark` / `.pk-dt-n`.
@@ -379,11 +382,17 @@ impl Instance {
             Field::Text(column) => TableEvent::Filter(column.clone(), ColumnFilter::text(text)),
             Field::Min(column) => {
                 let (_, max) = range(column);
-                TableEvent::Filter(column.clone(), ColumnFilter::range(text.trim().parse().ok(), max))
+                TableEvent::Filter(
+                    column.clone(),
+                    ColumnFilter::range(text.trim().parse().ok(), max),
+                )
             }
             Field::Max(column) => {
                 let (min, _) = range(column);
-                TableEvent::Filter(column.clone(), ColumnFilter::range(min, text.trim().parse().ok()))
+                TableEvent::Filter(
+                    column.clone(),
+                    ColumnFilter::range(min, text.trim().parse().ok()),
+                )
             }
         }
     }
@@ -432,8 +441,14 @@ pub(super) const CHEVRON_IMAGE: Handle<Image> =
 /// Chevron box, in CSS px.
 pub(super) const CHEVRON_BOX: (f32, f32) = (10.0, 7.0);
 /// The CSS `clip-path` polygon inside [`CHEVRON_BOX`].
-const CHEVRON_POLYGON: [(f32, f32); 6] =
-    [(0.0, 1.5), (1.5, 0.0), (5.0, 3.5), (8.5, 0.0), (10.0, 1.5), (5.0, 6.5)];
+const CHEVRON_POLYGON: [(f32, f32); 6] = [
+    (0.0, 1.5),
+    (1.5, 0.0),
+    (5.0, 3.5),
+    (8.5, 0.0),
+    (10.0, 1.5),
+    (5.0, 6.5),
+];
 /// `right: 9px` from the select's border box.
 pub(super) const CHEVRON_RIGHT: f32 = 9.0;
 const CHEVRON_TEXELS: u32 = 4;
@@ -676,13 +691,16 @@ fn scroll_rows(
     mut tables: NonSendMut<Tables>,
     mut wheels: EventReader<MouseWheel>,
     keys: Res<ButtonInput<KeyCode>>,
-    mut rows: Query<(
-        &RelativeCursorPosition,
-        &mut ScrollPosition,
-        &ComputedNode,
-        &Children,
-        &TableControl,
-    ), With<TableRows>>,
+    mut rows: Query<
+        (
+            &RelativeCursorPosition,
+            &mut ScrollPosition,
+            &ComputedNode,
+            &Children,
+            &TableControl,
+        ),
+        With<TableRows>,
+    >,
     content: Query<&ComputedNode>,
 ) {
     let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
@@ -817,14 +835,24 @@ impl Paint<'_> {
         compact: bool,
     ) -> Entity {
         let theme = self.theme;
-        let ink = if pressed { theme.highlight } else { theme.text_muted };
+        let ink = if pressed {
+            theme.highlight
+        } else {
+            theme.text_muted
+        };
         let edge = match (&action, pressed) {
             (None, _) => theme.divider,
             (_, true) => theme.highlight,
             _ => theme.border,
         };
-        let pad_x = if compact { BTN_COMPACT_PAD_X } else { BTN_PAD.0 };
+        let pad_x = if compact {
+            BTN_COMPACT_PAD_X
+        } else {
+            BTN_PAD.0
+        };
         let node = Node {
+            // `.compact` sits inside table rows and takes no floor.
+            min_height: if compact { Val::Auto } else { Val::Px(HIT_MIN) },
             padding: UiRect::axes(Val::Px(pad_x), Val::Px(BTN_PAD.1)),
             border: UiRect::all(Val::Px(1.0)),
             align_items: AlignItems::Center,
@@ -932,6 +960,7 @@ impl Paint<'_> {
                     flex_shrink: 1.0,
                     flex_basis: Val::Px(QUICK_BASIS_CH * self.ch(table_size)),
                     min_width: Val::Px(QUICK_MIN_CH * self.ch(table_size)),
+                    min_height: Val::Px(HIT_MIN),
                     ..default()
                 },
             );
@@ -951,12 +980,22 @@ impl Paint<'_> {
                             width: Val::Px(4.0),
                             ..default()
                         });
-                        styled_text(inner, count.to_string(), self.button_style().color(theme.highlight));
+                        styled_text(
+                            inner,
+                            count.to_string(),
+                            self.button_style().color(theme.highlight),
+                        );
                     });
                 }
             }
             if state.filtering() {
-                self.button(bar, "clear", Some(Action::Apply(TableEvent::Clear)), false, false);
+                self.button(
+                    bar,
+                    "clear",
+                    Some(Action::Apply(TableEvent::Clear)),
+                    false,
+                    false,
+                );
             }
             self.menu_button(bar, "columns", Menu::Columns, false);
             self.group(bar);
@@ -974,8 +1013,20 @@ impl Paint<'_> {
                 false,
                 false,
             );
-            self.button(bar, "copy", Some(Action::Export(ExportFormat::Tsv)), false, false);
-            self.button(bar, "csv", Some(Action::Export(ExportFormat::Csv)), false, false);
+            self.button(
+                bar,
+                "copy",
+                Some(Action::Export(ExportFormat::Tsv)),
+                false,
+                false,
+            );
+            self.button(
+                bar,
+                "csv",
+                Some(Action::Export(ExportFormat::Csv)),
+                false,
+                false,
+            );
             let label = tally(&self.instance.view, state.selection.len());
             // `.pk-dt-count { margin-left: auto }`. Taffy drops `gap` on a line
             // with an auto margin, so the tally grows instead; QUICK_GROW leaves
@@ -1011,7 +1062,13 @@ impl Paint<'_> {
             if plain {
                 self.plain_summary(holder, label, menu.clone(), open);
             } else {
-                self.button(holder, label, Some(Action::Toggle(menu.clone())), open, false);
+                self.button(
+                    holder,
+                    label,
+                    Some(Action::Toggle(menu.clone())),
+                    open,
+                    false,
+                );
             }
             if open {
                 self.menu_body(holder, &menu);
@@ -1020,13 +1077,25 @@ impl Paint<'_> {
     }
 
     /// `.pk-dt-enum > summary`: a filter-row button in 12px, no caps.
-    fn plain_summary(&self, parent: &mut ChildSpawnerCommands, label: &str, menu: Menu, open: bool) {
+    fn plain_summary(
+        &self,
+        parent: &mut ChildSpawnerCommands,
+        label: &str,
+        menu: Menu,
+        open: bool,
+    ) {
         let theme = self.theme;
-        let ink = if open { theme.highlight } else { theme.text_muted };
+        let ink = if open {
+            theme.highlight
+        } else {
+            theme.text_muted
+        };
         let edge = if open { theme.highlight } else { theme.border };
         parent
             .spawn((
                 Node {
+                    min_height: Val::Px(HIT_MIN),
+                    align_items: AlignItems::Center,
                     padding: UiRect::axes(Val::Px(BTN_PAD.0), Val::Px(BTN_PAD.1)),
                     border: UiRect::all(Val::Px(1.0)),
                     overflow: Overflow::clip(),
@@ -1075,7 +1144,13 @@ impl Paint<'_> {
 
     /// `.pk-dt-check`: an 11px checkbox (filled with the highlight when
     /// checked) and its label.
-    fn check(&self, parent: &mut ChildSpawnerCommands, label: &str, checked: bool, action: Option<Action>) {
+    fn check(
+        &self,
+        parent: &mut ChildSpawnerCommands,
+        label: &str,
+        checked: bool,
+        action: Option<Action>,
+    ) {
         let theme = self.theme;
         let mut row = parent.spawn(Node {
             flex_grow: 1.0,
@@ -1096,8 +1171,16 @@ impl Paint<'_> {
                     flex_shrink: 0.0,
                     ..default()
                 },
-                BackgroundColor(if checked { theme.highlight } else { theme.background }),
-                BorderColor(if checked { theme.highlight } else { theme.border }),
+                BackgroundColor(if checked {
+                    theme.highlight
+                } else {
+                    theme.background
+                }),
+                BorderColor(if checked {
+                    theme.highlight
+                } else {
+                    theme.border
+                }),
             ));
             styled_text(check, label, self.body());
         });
@@ -1119,15 +1202,23 @@ impl Paint<'_> {
                     .hideable
                     .then(|| Action::Apply(TableEvent::ToggleColumn(column.id.clone())));
                 self.check(row, &column.title, state.is_visible(column), toggle);
-                let left = (index > 0)
-                    .then(|| Action::Apply(TableEvent::MoveColumn(column.id.clone(), MoveTarget::Left)));
+                let left = (index > 0).then(|| {
+                    Action::Apply(TableEvent::MoveColumn(column.id.clone(), MoveTarget::Left))
+                });
                 self.button(row, "◂", left, false, true);
-                let right = (index < last)
-                    .then(|| Action::Apply(TableEvent::MoveColumn(column.id.clone(), MoveTarget::Right)));
+                let right = (index < last).then(|| {
+                    Action::Apply(TableEvent::MoveColumn(column.id.clone(), MoveTarget::Right))
+                });
                 self.button(row, "▸", right, false, true);
             });
         }
-        self.button(body, "reset layout", Some(Action::Apply(TableEvent::Reset)), false, false);
+        self.button(
+            body,
+            "reset layout",
+            Some(Action::Apply(TableEvent::Reset)),
+            false,
+            false,
+        );
     }
 
     fn group(&self, bar: &mut ChildSpawnerCommands) {
@@ -1157,69 +1248,67 @@ impl Paint<'_> {
                 .tracked_caps(BTN_TRACKING)
                 .color(theme.text_muted),
             );
-            field
-                .spawn(Node::default())
-                .with_children(|holder| {
-                    let open = self.instance.open.as_ref() == Some(&Menu::Group);
-                    // A native select is as wide as its widest option.
-                    let widest = self
-                        .instance
-                        .columns
-                        .iter()
-                        .map(|column| column.title.chars().count())
-                        .chain(std::iter::once("none".len()))
-                        .max()
-                        .unwrap_or_default();
-                    holder
-                        .spawn((
+            field.spawn(Node::default()).with_children(|holder| {
+                let open = self.instance.open.as_ref() == Some(&Menu::Group);
+                // A native select is as wide as its widest option.
+                let widest = self
+                    .instance
+                    .columns
+                    .iter()
+                    .map(|column| column.title.chars().count())
+                    .chain(std::iter::once("none".len()))
+                    .max()
+                    .unwrap_or_default();
+                holder
+                    .spawn((
+                        Node {
+                            padding: UiRect {
+                                left: Val::Px(INPUT_PAD.0),
+                                right: Val::Px(SELECT_PAD_RIGHT),
+                                top: Val::Px(INPUT_PAD.1),
+                                bottom: Val::Px(INPUT_PAD.1),
+                            },
+                            border: UiRect::all(Val::Px(1.0)),
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                        BackgroundColor(theme.background),
+                        BorderColor(if open { theme.highlight } else { theme.divider }),
+                        self.control(Action::Toggle(Menu::Group)),
+                    ))
+                    .with_children(|select| {
+                        let style = TextStyle {
+                            size: BTN_SIZE,
+                            line_height: BTN_LINE,
+                            ..self.body()
+                        };
+                        select
+                            .spawn(Node {
+                                min_width: Val::Px(widest as f32 * self.ch(BTN_SIZE)),
+                                ..default()
+                            })
+                            .with_children(|value| {
+                                styled_text(value, current, style);
+                            });
+                        select.spawn((
                             Node {
-                                padding: UiRect {
-                                    left: Val::Px(INPUT_PAD.0),
-                                    right: Val::Px(SELECT_PAD_RIGHT),
-                                    top: Val::Px(INPUT_PAD.1),
-                                    bottom: Val::Px(INPUT_PAD.1),
-                                },
-                                border: UiRect::all(Val::Px(1.0)),
-                                align_items: AlignItems::Center,
+                                position_type: PositionType::Absolute,
+                                // Insets resolve against the padding box,
+                                // CSS's against the wrapper's border box.
+                                right: Val::Px(CHEVRON_RIGHT - 1.0),
+                                top: Val::Percent(50.0),
+                                margin: UiRect::top(Val::Px(-CHEVRON_BOX.1 / 2.0)),
+                                width: Val::Px(CHEVRON_BOX.0),
+                                height: Val::Px(CHEVRON_BOX.1),
                                 ..default()
                             },
-                            BackgroundColor(theme.background),
-                            BorderColor(if open { theme.highlight } else { theme.divider }),
-                            self.control(Action::Toggle(Menu::Group)),
-                        ))
-                        .with_children(|select| {
-                            let style = TextStyle {
-                                size: BTN_SIZE,
-                                line_height: BTN_LINE,
-                                ..self.body()
-                            };
-                            select
-                                .spawn(Node {
-                                    min_width: Val::Px(widest as f32 * self.ch(BTN_SIZE)),
-                                    ..default()
-                                })
-                                .with_children(|value| {
-                                    styled_text(value, current, style);
-                                });
-                            select.spawn((
-                                Node {
-                                    position_type: PositionType::Absolute,
-                                    // Insets resolve against the padding box,
-                                    // CSS's against the wrapper's border box.
-                                    right: Val::Px(CHEVRON_RIGHT - 1.0),
-                                    top: Val::Percent(50.0),
-                                    margin: UiRect::top(Val::Px(-CHEVRON_BOX.1 / 2.0)),
-                                    width: Val::Px(CHEVRON_BOX.0),
-                                    height: Val::Px(CHEVRON_BOX.1),
-                                    ..default()
-                                },
-                                ImageNode::new(CHEVRON_IMAGE).with_color(theme.text),
-                            ));
-                        });
-                    if open {
-                        self.menu_body(holder, &Menu::Group);
-                    }
-                });
+                            ImageNode::new(CHEVRON_IMAGE).with_color(theme.text),
+                        ));
+                    });
+                if open {
+                    self.menu_body(holder, &Menu::Group);
+                }
+            });
         });
     }
 
@@ -1233,7 +1322,12 @@ impl Paint<'_> {
         );
         for (id, title) in options {
             let picked = state.group_by == id;
-            self.check(body, &title, picked, Some(Action::Apply(TableEvent::Group(id))));
+            self.check(
+                body,
+                &title,
+                picked,
+                Some(Action::Apply(TableEvent::Group(id))),
+            );
         }
     }
 
@@ -1242,7 +1336,13 @@ impl Paint<'_> {
             Some(ColumnFilter::Values(values)) => values.clone(),
             _ => Vec::new(),
         };
-        let mut offered = self.instance.view.options.get(column).cloned().unwrap_or_default();
+        let mut offered = self
+            .instance
+            .view
+            .options
+            .get(column)
+            .cloned()
+            .unwrap_or_default();
         for value in &picked {
             if !offered.contains(value) {
                 offered.push(value.clone());
@@ -1253,12 +1353,21 @@ impl Paint<'_> {
         }
         for value in offered {
             let on = picked.contains(&value);
-            self.check(body, &value, on, Some(Action::Pick(column.to_owned(), value.clone())));
+            self.check(
+                body,
+                &value,
+                on,
+                Some(Action::Pick(column.to_owned(), value.clone())),
+            );
         }
     }
 
     /// `.pk-dt-active`: one chip per active filter, then CLEAR ALL.
-    fn active(&self, dt: &mut ChildSpawnerCommands, active: &[panel_kit_core::widgets::data_table::ActiveFilter]) {
+    fn active(
+        &self,
+        dt: &mut ChildSpawnerCommands,
+        active: &[panel_kit_core::widgets::data_table::ActiveFilter],
+    ) {
         let theme = self.theme;
         dt.spawn((
             Node {
@@ -1291,10 +1400,22 @@ impl Paint<'_> {
                 })
                 .with_children(|chip| {
                     styled_text(chip, filter.label.clone(), label_style);
-                    self.button(chip, &format!("{} ×", filter.value), Some(Action::Apply(filter.remove.clone())), false, true);
+                    self.button(
+                        chip,
+                        &format!("{} ×", filter.value),
+                        Some(Action::Apply(filter.remove.clone())),
+                        false,
+                        true,
+                    );
                 });
             }
-            self.button(row, "clear all", Some(Action::Apply(TableEvent::Clear)), false, false);
+            self.button(
+                row,
+                "clear all",
+                Some(Action::Apply(TableEvent::Clear)),
+                false,
+                false,
+            );
         });
     }
 
@@ -1315,8 +1436,19 @@ impl Paint<'_> {
                     .filter(|(id, _)| *id == column.id)
                     .map(|(_, px)| *px);
                 let px = live
-                    .or_else(|| self.instance.state.widths.get(&column.id).map(|px| *px as f32))
-                    .or_else(|| column.width.as_deref().and_then(|width| css_width(width, size, self.theme)))
+                    .or_else(|| {
+                        self.instance
+                            .state
+                            .widths
+                            .get(&column.id)
+                            .map(|px| *px as f32)
+                    })
+                    .or_else(|| {
+                        column
+                            .width
+                            .as_deref()
+                            .and_then(|width| css_width(width, size, self.theme))
+                    })
                     .unwrap_or(0.0);
                 (column, px)
             })
@@ -1330,16 +1462,34 @@ impl Paint<'_> {
 
     /// The `.pk-dt-th-tags` / `.pk-dt-td-tags` first cell, which lets a
     /// ribbon overhang its edge.
-    fn gutter_bundle(&self, height: Option<f32>, pad_y: f32, ground: Color) -> (Node, BackgroundColor, BorderColor) {
+    fn gutter_bundle(
+        &self,
+        height: Option<f32>,
+        pad_y: f32,
+        ground: Color,
+    ) -> (Node, BackgroundColor, BorderColor) {
         let node = Node {
             overflow: Overflow::visible(),
             height: height.map_or(Val::Auto, Val::Px),
-            ..self.cell_node(ribbon::GUTTER, (0.0, pad_y), panel_kit_core::widgets::data_table::Align::Left)
+            ..self.cell_node(
+                ribbon::GUTTER,
+                (0.0, pad_y),
+                panel_kit_core::widgets::data_table::Align::Left,
+            )
         };
-        (node, BackgroundColor(ground), BorderColor(self.theme.divider))
+        (
+            node,
+            BackgroundColor(ground),
+            BorderColor(self.theme.divider),
+        )
     }
 
-    fn cell_node(&self, basis: f32, pad: (f32, f32), align: panel_kit_core::widgets::data_table::Align) -> Node {
+    fn cell_node(
+        &self,
+        basis: f32,
+        pad: (f32, f32),
+        align: panel_kit_core::widgets::data_table::Align,
+    ) -> Node {
         let justify = match align {
             panel_kit_core::widgets::data_table::Align::Left => JustifyContent::FlexStart,
             panel_kit_core::widgets::data_table::Align::Center => JustifyContent::Center,
@@ -1363,7 +1513,8 @@ impl Paint<'_> {
     fn grid(&self, dt: &mut ChildSpawnerCommands) {
         let theme = self.theme;
         let widths = self.widths();
-        let total: f32 = widths.iter().map(|(_, px)| px).sum::<f32>() + self.gutter().unwrap_or(0.0);
+        let total: f32 =
+            widths.iter().map(|(_, px)| px).sum::<f32>() + self.gutter().unwrap_or(0.0);
         dt.spawn((
             Node {
                 width: Val::Percent(100.0),
@@ -1406,7 +1557,11 @@ impl Paint<'_> {
             if view.given == 0 {
                 self.empty(scroll, "no rows", false);
             } else if view.total == 0 {
-                self.empty(scroll, &empty_sentence(&self.instance.state.tag_filter), true);
+                self.empty(
+                    scroll,
+                    &empty_sentence(&self.instance.state.tag_filter),
+                    true,
+                );
             }
         });
         let _ = theme;
@@ -1476,12 +1631,14 @@ impl Paint<'_> {
                     })
                     .with_children(|label| {
                         styled_text(label, column.title.clone(), style);
-                        let mark = |size: f32, color: Color| TextStyle {
-                            size,
-                            line_height: head / size,
-                            ..self.body()
-                        }
-                        .color(color);
+                        let mark = |size: f32, color: Color| {
+                            TextStyle {
+                                size,
+                                line_height: head / size,
+                                ..self.body()
+                            }
+                            .color(color)
+                        };
                         if state.filters.contains_key(&column.id) {
                             styled_text(label, "●", mark(MARK_SIZE, theme.highlight));
                         }
@@ -1493,8 +1650,18 @@ impl Paint<'_> {
                         if let Some(arrow) = arrow {
                             styled_text(label, arrow, mark(MARK_SIZE, theme.text));
                         }
-                        if let Some(rank) = state.sort_rank(&column.id).filter(|_| state.sort.len() > 1) {
-                            styled_text(label, rank.to_string(), TextStyle { bold: false, ..style }.color(theme.text_muted));
+                        if let Some(rank) =
+                            state.sort_rank(&column.id).filter(|_| state.sort.len() > 1)
+                        {
+                            styled_text(
+                                label,
+                                rank.to_string(),
+                                TextStyle {
+                                    bold: false,
+                                    ..style
+                                }
+                                .color(theme.text_muted),
+                            );
                         }
                     });
                     if let Some(before) = drop {
@@ -1572,12 +1739,33 @@ impl Paint<'_> {
                     ..default()
                 })
                 .with_children(|range| {
-                    self.input(range, Field::Min(column.id.clone()), "min", style, (FILTER_PAD_X, 0.0), grow.clone());
-                    self.input(range, Field::Max(column.id.clone()), "max", style, (FILTER_PAD_X, 0.0), grow.clone());
+                    self.input(
+                        range,
+                        Field::Min(column.id.clone()),
+                        "min",
+                        style,
+                        (FILTER_PAD_X, 0.0),
+                        grow.clone(),
+                    );
+                    self.input(
+                        range,
+                        Field::Max(column.id.clone()),
+                        "max",
+                        style,
+                        (FILTER_PAD_X, 0.0),
+                        grow.clone(),
+                    );
                 });
             }
             ColumnKind::Text => {
-                self.input(cell, Field::Text(column.id.clone()), "filter", style, (FILTER_PAD_X, 0.0), grow);
+                self.input(
+                    cell,
+                    Field::Text(column.id.clone()),
+                    "filter",
+                    style,
+                    (FILTER_PAD_X, 0.0),
+                    grow,
+                );
             }
         }
     }
@@ -1590,7 +1778,11 @@ impl Paint<'_> {
         self.spacer(grid, mounted.above_px);
         for entry in &view.entries[mounted.start..mounted.end] {
             match entry {
-                Entry::Group { value, count, folded } => self.group_row(grid, value, *count, *folded, entry_h),
+                Entry::Group {
+                    value,
+                    count,
+                    folded,
+                } => self.group_row(grid, value, *count, *folded, entry_h),
                 Entry::Row(row) => match state.view {
                     ViewMode::Rows => self.data_row(grid, *row, widths),
                     mode => self.card_row(grid, *row, widths, mode, entry_h),
@@ -1615,7 +1807,14 @@ impl Paint<'_> {
         }
     }
 
-    fn group_row(&self, grid: &mut ChildSpawnerCommands, value: &str, count: usize, folded: bool, height: f32) {
+    fn group_row(
+        &self,
+        grid: &mut ChildSpawnerCommands,
+        value: &str,
+        count: usize,
+        folded: bool,
+        height: f32,
+    ) {
         let theme = self.theme;
         let pad = dt_pad(self.density());
         let shown = if value.is_empty() { "—" } else { value };
@@ -1623,7 +1822,11 @@ impl Paint<'_> {
             Node {
                 width: Val::Percent(100.0),
                 min_height: Val::Px(height),
-                height: if self.instance.windowed { Val::Px(height) } else { Val::Auto },
+                height: if self.instance.windowed {
+                    Val::Px(height)
+                } else {
+                    Val::Auto
+                },
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
                 column_gap: Val::Px(6.0),
@@ -1638,7 +1841,11 @@ impl Paint<'_> {
         ))
         .with_children(|fold| {
             let bold = self.body().bold().color(theme.text_muted);
-            styled_text(fold, if folded { "▸" } else { "▾" }, self.body().color(theme.text_muted));
+            styled_text(
+                fold,
+                if folded { "▸" } else { "▾" },
+                self.body().color(theme.text_muted),
+            );
             styled_text(fold, shown, bold);
             styled_text(fold, count.to_string(), self.body().color(theme.text_muted));
         });
@@ -1652,13 +1859,23 @@ impl Paint<'_> {
             .into_iter()
             .map(|column| {
                 let at = columns.iter().position(|c| c.id == column.id).unwrap_or(0);
-                let cell = self.instance.model.rows.get(row).and_then(|r| r.cells.get(at));
+                let cell = self
+                    .instance
+                    .model
+                    .rows
+                    .get(row)
+                    .and_then(|r| r.cells.get(at));
                 (column, cell, self.instance.data.text(row, at).into_owned())
             })
             .collect()
     }
 
-    fn data_row(&self, grid: &mut ChildSpawnerCommands, row: usize, widths: &[(&DataColumnSpec, f32)]) {
+    fn data_row(
+        &self,
+        grid: &mut ChildSpawnerCommands,
+        row: usize,
+        widths: &[(&DataColumnSpec, f32)],
+    ) {
         let theme = self.theme;
         let windowed = self.instance.windowed;
         let state = &self.instance.state;
@@ -1668,12 +1885,20 @@ impl Paint<'_> {
         let selected = state.selection.contains(&id);
         let cursor = state.cursor.as_deref() == Some(id.as_str());
         let ring = cursor && self.instance.state.ring;
-        let ground = if selected { theme.surface } else { theme.background };
+        let ground = if selected {
+            theme.surface
+        } else {
+            theme.background
+        };
         let cells = self.row_cells(row);
         grid.spawn((
             Node {
                 width: Val::Percent(100.0),
-                height: if windowed { Val::Px(state.view.row_height(state.density) as f32) } else { Val::Auto },
+                height: if windowed {
+                    Val::Px(state.view.row_height(state.density) as f32)
+                } else {
+                    Val::Auto
+                },
                 flex_direction: FlexDirection::Row,
                 flex_shrink: 0.0,
                 ..default()
@@ -1696,7 +1921,11 @@ impl Paint<'_> {
                 line.spawn((
                     self.cell_node(*basis, pad, column.align),
                     BackgroundColor(ground),
-                    BorderColor(if selected { theme.highlight } else { theme.divider }),
+                    BorderColor(if selected {
+                        theme.highlight
+                    } else {
+                        theme.divider
+                    }),
                 ))
                 .with_children(|slot| {
                     self.cell(slot, *cell, text);
@@ -1768,7 +1997,14 @@ impl Paint<'_> {
         }
     }
 
-    fn card_row(&self, grid: &mut ChildSpawnerCommands, row: usize, widths: &[(&DataColumnSpec, f32)], mode: ViewMode, height: f32) {
+    fn card_row(
+        &self,
+        grid: &mut ChildSpawnerCommands,
+        row: usize,
+        widths: &[(&DataColumnSpec, f32)],
+        mode: ViewMode,
+        height: f32,
+    ) {
         let theme = self.theme;
         let compact = mode == ViewMode::CompactCards;
         let id = self.instance.data.id(row).to_owned();
@@ -1781,7 +2017,8 @@ impl Paint<'_> {
             (true, false) => ((6.0, 2.0), 1.0, 16.0),
         };
         let meta_line = if tight { 14.0 } else { 16.0 };
-        let total: f32 = widths.iter().map(|(_, px)| px).sum::<f32>() + self.gutter().unwrap_or(0.0);
+        let total: f32 =
+            widths.iter().map(|(_, px)| px).sum::<f32>() + self.gutter().unwrap_or(0.0);
         grid.spawn((
             Node {
                 width: Val::Percent(100.0),
@@ -1800,15 +2037,25 @@ impl Paint<'_> {
                 let labels: Vec<String> = self.instance.data.tags(row).map(str::to_owned).collect();
                 let cursor = self.instance.state.cursor.as_deref() == Some(id.as_str());
                 td.spawn(self.gutter_bundle(Some(height - 1.0), 0.0, theme.background))
-                    .with_children(|gutter| self.ribbon(gutter, &id, &labels, cursor, theme.background));
+                    .with_children(|gutter| {
+                        self.ribbon(gutter, &id, &labels, cursor, theme.background)
+                    });
             }
             td.spawn((
                 Node {
                     width: Val::Percent(100.0),
                     height: Val::Px(height - 1.0),
-                    flex_direction: if compact { FlexDirection::Row } else { FlexDirection::Column },
+                    flex_direction: if compact {
+                        FlexDirection::Row
+                    } else {
+                        FlexDirection::Column
+                    },
                     justify_content: JustifyContent::Center,
-                    align_items: if compact { AlignItems::Center } else { AlignItems::Stretch },
+                    align_items: if compact {
+                        AlignItems::Center
+                    } else {
+                        AlignItems::Stretch
+                    },
                     row_gap: Val::Px(gap),
                     column_gap: Val::Px(gap),
                     padding: UiRect::axes(Val::Px(pad.0), Val::Px(pad.1)),
@@ -1832,12 +2079,15 @@ impl Paint<'_> {
                     return;
                 }
                 if let Some((_, cell, text)) = cells.first() {
-                    card.spawn(Node::default()).with_children(|title| match cell {
-                        Some(cell @ TableCell::Status { .. }) => self.cell(title, Some(cell), text),
-                        _ => {
-                            styled_text(title, text.clone(), body);
-                        }
-                    });
+                    card.spawn(Node::default())
+                        .with_children(|title| match cell {
+                            Some(cell @ TableCell::Status { .. }) => {
+                                self.cell(title, Some(cell), text)
+                            }
+                            _ => {
+                                styled_text(title, text.clone(), body);
+                            }
+                        });
                 }
                 card.spawn(Node {
                     flex_direction: FlexDirection::Row,
@@ -1871,7 +2121,11 @@ impl Paint<'_> {
                 });
                 let labels: Vec<String> = self.instance.data.tags(row).map(str::to_owned).collect();
                 if !labels.is_empty() {
-                    let line = if tight { TAG_CHIP_LINE_COMPACT } else { TAG_CHIP_LINE };
+                    let line = if tight {
+                        TAG_CHIP_LINE_COMPACT
+                    } else {
+                        TAG_CHIP_LINE
+                    };
                     card.spawn(Node {
                         flex_direction: FlexDirection::Row,
                         column_gap: Val::Px(CHIP_GAP),
@@ -1883,7 +2137,8 @@ impl Paint<'_> {
                     .with_children(|tags| {
                         for tag in &labels {
                             let slot = tag_slot(tag);
-                            let (fill, ink) = ribbon::slot_colors(slot, theme.text, theme.inverse_text);
+                            let (fill, ink) =
+                                ribbon::slot_colors(slot, theme.text, theme.inverse_text);
                             let style = TextStyle {
                                 size: BTN_SIZE,
                                 line_height: line / BTN_SIZE,
@@ -1897,7 +2152,11 @@ impl Paint<'_> {
                                     ..default()
                                 },
                                 BackgroundColor(fill),
-                                TagChip { row: id.clone(), tag: tag.clone(), slot },
+                                TagChip {
+                                    row: id.clone(),
+                                    tag: tag.clone(),
+                                    slot,
+                                },
                             ))
                             .with_children(|chip| {
                                 styled_text(chip, tag.clone(), style);
@@ -1923,7 +2182,13 @@ impl Paint<'_> {
             .with_children(|empty| {
                 styled_text(empty, sentence, self.body().color(self.theme.text_muted));
                 if clear {
-                    self.button(empty, "clear", Some(Action::Apply(TableEvent::Clear)), false, false);
+                    self.button(
+                        empty,
+                        "clear",
+                        Some(Action::Apply(TableEvent::Clear)),
+                        false,
+                        false,
+                    );
                 }
             });
     }
@@ -1981,25 +2246,40 @@ mod tests {
     #[test]
     fn typing_in_the_quick_filter_narrows_the_painted_rows() {
         let (mut app, table) = app();
-        press(&mut app, table, |action| matches!(action, Action::Focus(Field::Quick)));
+        press(&mut app, table, |action| {
+            matches!(action, Action::Focus(Field::Quick))
+        });
         type_text(&mut app, "pdx");
         assert_eq!(
             shown_rows(app.world(), table),
             Some(vec!["pdx-01".to_owned(), "pdx-02".to_owned()])
         );
         let texts = painted_texts(&mut app);
-        assert!(texts.iter().any(|text| text == "pdx"), "the field shows what was typed");
-        assert!(!texts.iter().any(|text| text == "gfr-01"), "the filtered row is not painted");
+        assert!(
+            texts.iter().any(|text| text == "pdx"),
+            "the field shows what was typed"
+        );
+        assert!(
+            !texts.iter().any(|text| text == "gfr-01"),
+            "the filtered row is not painted"
+        );
     }
 
     #[test]
     fn the_columns_menu_hides_a_column() {
         let (mut app, table) = app();
-        press(&mut app, table, |action| matches!(action, Action::Toggle(Menu::Columns)));
         press(&mut app, table, |action| {
-            matches!(action, Action::Apply(TableEvent::ToggleColumn(id)) if id == "detail")
+            matches!(action, Action::Toggle(Menu::Columns))
         });
-        assert_eq!(shown_columns(app.world(), table), Some(vec!["node".to_owned()]));
+        press(
+            &mut app,
+            table,
+            |action| matches!(action, Action::Apply(TableEvent::ToggleColumn(id)) if id == "detail"),
+        );
+        assert_eq!(
+            shown_columns(app.world(), table),
+            Some(vec!["node".to_owned()])
+        );
         assert!(!painted_texts(&mut app).iter().any(|text| text == "leader"));
     }
 
@@ -2007,11 +2287,19 @@ mod tests {
     fn a_header_press_sorts_and_marks_the_column() {
         let (mut app, table) = app();
         mouse_down(&mut app);
-        press(&mut app, table, |action| matches!(action, Action::Header(id) if id == "node"));
+        press(
+            &mut app,
+            table,
+            |action| matches!(action, Action::Header(id) if id == "node"),
+        );
         mouse_up(&mut app);
         assert_eq!(
             shown_rows(app.world(), table),
-            Some(vec!["gfr-01".to_owned(), "pdx-01".to_owned(), "pdx-02".to_owned()])
+            Some(vec![
+                "gfr-01".to_owned(),
+                "pdx-01".to_owned(),
+                "pdx-02".to_owned()
+            ])
         );
         assert!(painted_texts(&mut app).iter().any(|text| text == "▲"));
     }
@@ -2019,18 +2307,34 @@ mod tests {
     #[test]
     fn density_and_view_buttons_drive_core_state() {
         let (mut app, table) = app();
-        press(&mut app, table, |action| matches!(action, Action::Apply(TableEvent::ToggleDensity)));
-        assert!(painted_texts(&mut app).iter().any(|text| text == "C"), "compact label painted");
-        press(&mut app, table, |action| matches!(action, Action::Apply(TableEvent::View(_))));
-        assert!(painted_texts(&mut app).iter().any(|text| text == "D"), "the next view's label (detail)");
+        press(&mut app, table, |action| {
+            matches!(action, Action::Apply(TableEvent::ToggleDensity))
+        });
+        assert!(
+            painted_texts(&mut app).iter().any(|text| text == "C"),
+            "compact label painted"
+        );
+        press(&mut app, table, |action| {
+            matches!(action, Action::Apply(TableEvent::View(_)))
+        });
+        assert!(
+            painted_texts(&mut app).iter().any(|text| text == "D"),
+            "the next view's label (detail)"
+        );
     }
 
     #[test]
     fn csv_exports_core_csv_of_the_shown_rows() {
         let (mut app, table) = app();
-        press(&mut app, table, |action| matches!(action, Action::Export(ExportFormat::Csv)));
+        press(&mut app, table, |action| {
+            matches!(action, Action::Export(ExportFormat::Csv))
+        });
         let events = app.world().resource::<Events<DataTableExport>>();
-        let export = events.iter_current_update_events().next().expect("csv exported").clone();
+        let export = events
+            .iter_current_update_events()
+            .next()
+            .expect("csv exported")
+            .clone();
         assert_eq!(export.format, ExportFormat::Csv);
         assert_eq!(
             export.text,
@@ -2049,7 +2353,8 @@ mod tests {
             .init_resource::<ButtonInput<KeyCode>>()
             .insert_resource(theme)
             .add_plugins(DataTablePlugin);
-        app.world_mut().spawn((DataTable::new(model()), Node::default()));
+        app.world_mut()
+            .spawn((DataTable::new(model()), Node::default()));
         app.update();
         let world = app.world_mut();
         let mut texts = world.query::<(&Text, &TextFont, &ChildOf)>();
@@ -2074,7 +2379,10 @@ mod tests {
     fn chips(app: &mut App) -> Vec<(TagChip, Color)> {
         let world = app.world_mut();
         let mut query = world.query::<(&TagChip, &BackgroundColor)>();
-        let mut found: Vec<_> = query.iter(world).map(|(chip, fill)| (chip.clone(), fill.0)).collect();
+        let mut found: Vec<_> = query
+            .iter(world)
+            .map(|(chip, fill)| (chip.clone(), fill.0))
+            .collect();
         found.sort_by(|a, b| (&a.0.row, &a.0.tag).cmp(&(&b.0.row, &b.0.tag)));
         found
     }
@@ -2088,11 +2396,23 @@ mod tests {
         );
         let theme = BevyTheme::default();
         let found = chips(&mut app);
-        let seen: Vec<_> = found.iter().map(|(chip, _)| (chip.row.as_str(), chip.tag.as_str())).collect();
-        assert_eq!(seen, [("a", "alpha"), ("a", "beta"), ("c", "gamma")], "an untagged row has no chips");
+        let seen: Vec<_> = found
+            .iter()
+            .map(|(chip, _)| (chip.row.as_str(), chip.tag.as_str()))
+            .collect();
+        assert_eq!(
+            seen,
+            [("a", "alpha"), ("a", "beta"), ("c", "gamma")],
+            "an untagged row has no chips"
+        );
         for (chip, fill) in &found {
             assert_eq!(chip.slot, tag_slot(&chip.tag));
-            assert_eq!(*fill, ribbon::slot_colors(chip.slot, theme.text, theme.inverse_text).0, "{}", chip.tag);
+            assert_eq!(
+                *fill,
+                ribbon::slot_colors(chip.slot, theme.text, theme.inverse_text).0,
+                "{}",
+                chip.tag
+            );
         }
         let world = app.world_mut();
         let mut texts = world.query::<(&Text, &TextColor, &TextFont)>();
@@ -2101,7 +2421,12 @@ mod tests {
                 .iter(world)
                 .find(|(text, ..)| text.0 == chip.tag)
                 .expect("the tag is painted");
-            assert_eq!(color.0, ribbon::slot_colors(chip.slot, theme.text, theme.inverse_text).1, "{}", chip.tag);
+            assert_eq!(
+                color.0,
+                ribbon::slot_colors(chip.slot, theme.text, theme.inverse_text).1,
+                "{}",
+                chip.tag
+            );
             assert_eq!(font.font_size, BTN_SIZE);
         }
     }
@@ -2130,11 +2455,23 @@ mod tests {
 
     #[test]
     fn a_chip_is_not_a_control_and_the_card_press_selects_the_row() {
-        let (mut app, table) = cards(ViewMode::DetailCards, Density::Normal, &[("a", &["alpha"]), ("b", &["beta"])]);
+        let (mut app, table) = cards(
+            ViewMode::DetailCards,
+            Density::Normal,
+            &[("a", &["alpha"]), ("b", &["beta"])],
+        );
         let world = app.world_mut();
         let mut query = world.query_filtered::<Entity, (With<TagChip>, With<TableControl>)>();
-        assert_eq!(query.iter(world).count(), 0, "a chip has no click of its own");
-        press(&mut app, table, |action| matches!(action, Action::Row(id) if id == "b"));
+        assert_eq!(
+            query.iter(world).count(),
+            0,
+            "a chip has no click of its own"
+        );
+        press(
+            &mut app,
+            table,
+            |action| matches!(action, Action::Row(id) if id == "b"),
+        );
         with_instance(&app, table, |instance| {
             assert_eq!(instance.state.cursor.as_deref(), Some("b"));
             assert!(instance.state.selection.contains("b"));

@@ -10,10 +10,12 @@ use panel_kit_core::badge::{tag_hue, BadgeKind, BadgeSpec};
 use panel_kit_core::spec::{BackendKind, BindingManifest, ContentKind, PanelProviderDeclaration};
 use panel_kit_core::theme::{ERROR, SUCCESS};
 use panel_kit_core::widgets::badge::hue_color;
-use panel_kit_core::widgets::charts::{five_num, BoxItemView, FlameSpanModel, GaugeModel, SeriesView};
+use panel_kit_core::widgets::charts::{
+    five_num, BoxItemView, FlameSpanModel, GaugeModel, SeriesView,
+};
 use panel_kit_core::widgets::data_table::{ColumnKind, TableDefaults, TableState};
-use panel_kit_core::widgets::graph::{GraphEdge, GraphModel, GraphNode};
 use panel_kit_core::widgets::forms::{ChoiceModel, ControlModel, FieldModel, FormModel, TextEntry};
+use panel_kit_core::widgets::graph::{GraphEdge, GraphModel, GraphNode};
 use panel_kit_core::widgets::table::{
     ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TextAlign,
 };
@@ -84,7 +86,11 @@ pub fn canary_inputs() -> FormModel {
             field("host", "", text("pdx-01", "hostname", TextEntry::Plain)),
             field("token", "", text("hunter2", "", TextEntry::Password)),
             field("filter", "", text("", "label or tag", TextEntry::Search)),
-            field("since", "", text("2026-11-01", "yyyy-mm-dd", TextEntry::Date)),
+            field(
+                "since",
+                "",
+                text("2026-11-01", "yyyy-mm-dd", TextEntry::Date),
+            ),
             field(
                 "notes",
                 "",
@@ -97,12 +103,22 @@ pub fn canary_inputs() -> FormModel {
             field(
                 "replicas",
                 "pods",
-                ControlModel::Number { value: 3.0, min: 1.0, max: 8.0, step: 1.0 },
+                ControlModel::Number {
+                    value: 3.0,
+                    min: 1.0,
+                    max: 8.0,
+                    step: 1.0,
+                },
             ),
             field(
                 "threshold",
                 "%",
-                ControlModel::Slider { value: 60.0, min: 0.0, max: 100.0, step: 5.0 },
+                ControlModel::Slider {
+                    value: 60.0,
+                    min: 0.0,
+                    max: 100.0,
+                    step: 5.0,
+                },
             ),
             field("drain", "", ControlModel::Checkbox { checked: true }),
             field("alerts", "", ControlModel::Switch { on: false }),
@@ -134,7 +150,13 @@ pub fn canary_inputs() -> FormModel {
             },
             FieldModel {
                 label: String::new(),
-                ..field("apply", "", ControlModel::Button { text: "apply".into() })
+                ..field(
+                    "apply",
+                    "",
+                    ControlModel::Button {
+                        text: "apply".into(),
+                    },
+                )
             },
         ],
     }
@@ -170,7 +192,15 @@ pub fn canary_graph() -> GraphModel {
             node("cache", "store", (255, 95, 195), 2.0),
             node("api", "sink", (131, 183, 204), 6.0),
         ],
-        edges: vec![edge(0, 1), edge(1, 2), edge(2, 3), edge(3, 4), edge(4, 5), edge(5, 0), edge(2, 5)],
+        edges: vec![
+            edge(0, 1),
+            edge(1, 2),
+            edge(2, 3),
+            edge(3, 4),
+            edge(4, 5),
+            edge(5, 0),
+            edge(2, 5),
+        ],
     }
 }
 
@@ -226,23 +256,55 @@ pub fn node_rows() -> TableModel {
 /// loads and health come from [`noise`].
 fn rows_with_fillers() -> Vec<TableRow> {
     let mut rows = vec![
-        node_row("pdx-01 *", true, 0.42, "leader", &["canary", "leader", "postgres", "primary", "us-west", "write"]),
+        node_row(
+            "pdx-01 *",
+            true,
+            0.42,
+            "leader",
+            &[
+                "canary", "leader", "postgres", "primary", "us-west", "write",
+            ],
+        ),
         node_row("pdx-02", true, 0.18, "ready", &["postgres", "us-west"]),
         node_row("pdx-03", true, 0.71, "busy", &["busy", "us-west"]),
         node_row("pdx-04", true, 0.35, "ready", &["postgres", "us-west"]),
         node_row("pdx-05", true, 0.58, "warm", &["us-west", "warm"]),
         node_row("pdx-06", true, 0.24, "ready", &["postgres", "us-west"]),
         node_row("pdx-07", true, 0.83, "hot", &["hot", "us-west"]),
-        node_row("pdx-08", true, 0.12, "draining", &["draining", "spot", "us-west"]),
-        node_row("gfr-01", false, 0.0, "stale", &["eu", "paged", "postgres", "stale", "unhealthy"]),
+        node_row(
+            "pdx-08",
+            true,
+            0.12,
+            "draining",
+            &["draining", "spot", "us-west"],
+        ),
+        node_row(
+            "gfr-01",
+            false,
+            0.0,
+            "stale",
+            &["eu", "paged", "postgres", "stale", "unhealthy"],
+        ),
         node_row("gfr-02", true, 0.47, "ready", &["eu", "postgres"]),
         node_row("gfr-03", true, 0.66, "warm", &["eu", "warm"]),
         node_row("gfr-04", true, 0.29, "ready", &["eu", "postgres"]),
         node_row("iad-01", true, 0.53, "ready", &["postgres", "us-east"]),
-        node_row("iad-02", false, 0.91, "evicting", &["at-risk", "evicting", "postgres", "spot", "us-east"]),
+        node_row(
+            "iad-02",
+            false,
+            0.91,
+            "evicting",
+            &["at-risk", "evicting", "postgres", "spot", "us-east"],
+        ),
         node_row("iad-03", true, 0.38, "ready", &["redis", "us-east"]),
         node_row("syd-01", true, 0.61, "ready", &["apac", "redis"]),
-        node_row("syd-02", true, 0.27, "catching up", &["apac", "lagging", "redis"]),
+        node_row(
+            "syd-02",
+            true,
+            0.27,
+            "catching up",
+            &["apac", "lagging", "redis"],
+        ),
     ];
     // Filler tags cycle the regions; the last two sets overflow the four
     // visible segments so more `+N` tails show.
@@ -586,9 +648,18 @@ pub fn workspace_card_lines(title: &str, maximized: bool, header_actions: u32) -
 
 /// Theme panel swatches: `(semantic slot, caption)`.
 pub const THEME_SWATCHES: [(panel_kit_core::theme::ThemeColor, &str); 3] = [
-    (panel_kit_core::theme::ThemeColor::Primary, "primary · mode light"),
-    (panel_kit_core::theme::ThemeColor::Tertiary, "tertiary · minimize"),
-    (panel_kit_core::theme::ThemeColor::Secondary, "secondary · maximize"),
+    (
+        panel_kit_core::theme::ThemeColor::Primary,
+        "primary · mode light",
+    ),
+    (
+        panel_kit_core::theme::ThemeColor::Tertiary,
+        "tertiary · minimize",
+    ),
+    (
+        panel_kit_core::theme::ThemeColor::Secondary,
+        "secondary · maximize",
+    ),
 ];
 
 /// Theme panel heading for the active preset.

@@ -47,8 +47,7 @@ pub fn leftover_rows(frontmatter_json: &str) -> Option<Vec<(String, Value)>> {
     if frontmatter_json.is_empty() || frontmatter_json == "{}" || frontmatter_json == "null" {
         return None;
     }
-    let map =
-        serde_json::from_str::<serde_json::Map<String, Value>>(frontmatter_json).ok()?;
+    let map = serde_json::from_str::<serde_json::Map<String, Value>>(frontmatter_json).ok()?;
     let rows: Vec<(String, Value)> = map
         .into_iter()
         .filter(|(k, v)| !grid_skipped(k) && !chip_walker_handles(v))

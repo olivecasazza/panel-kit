@@ -29,8 +29,8 @@ mod workspace_canary;
 mod browser {
     mod body {
         use panel_kit_core::badge::BadgeSpec;
-        use panel_kit_core::{Mode, SpecPanelId, SurfaceProfile};
         use panel_kit_core::widgets::graph::{GraphModel, GraphView};
+        use panel_kit_core::{Mode, SpecPanelId, SurfaceProfile};
         use panel_kit_tui::charts::{boxplot, flame, gauges, time_series};
         use panel_kit_tui::forms::FormHost;
         use panel_kit_tui::graph::graph;
@@ -82,14 +82,19 @@ mod browser {
                 "Flame" => flame(frame, rect, &context.theme, &context.metrics.flame()),
                 "Graph" => {
                     let (model, positions) = context.graph;
-                    let view = GraphView { nodes: &model.nodes, edges: &model.edges };
+                    let view = GraphView {
+                        nodes: &model.nodes,
+                        edges: &model.edges,
+                    };
                     graph(frame, rect, &context.theme, view, positions, None);
                 }
                 "Distribution" => boxplot(frame, rect, &context.theme, &context.metrics.boxes()),
                 "Nodes" => draw_nodes_body(frame, rect, key, context),
                 "Notes" => draw_notes_body(frame, rect, key, context),
                 "Theme" => draw_theme_body(frame, rect, context),
-                "Inputs" => context.inputs.draw(frame, rect, &context.theme, context.charset),
+                "Inputs" => context
+                    .inputs
+                    .draw(frame, rect, &context.theme, context.charset),
                 _ => {}
             }
         }
@@ -348,27 +353,27 @@ mod browser {
     use panel_kit_core::reducer::{
         reduce, HitTarget, PanelPart, Snapshot, Viewport, WheelDisposition, WorkspaceEvent,
     };
-    use panel_kit_core::widgets::forms::FormAction;
-    use panel_kit_tui::forms::FormHost;
     use panel_kit_core::theme::ThemeTokens;
+    use panel_kit_core::widgets::forms::FormAction;
     use panel_kit_core::{
         BackendKind, ChromeSpec, FocusContext, InputSpec, LayoutSpec, PanelCatalog,
         PersistenceSpec, PointerButton, PointerEvent, PointerEventKind, SpecPanelId,
         SurfaceProfile, SurfaceSpec, Units, WorkspaceSpec,
     };
+    use panel_kit_tui::forms::FormHost;
     use panel_kit_tui::input::{
         ratzilla_key_chord, route_wheel, route_wheel_to, workspace_event_from_key,
         workspace_event_from_pointer, RatzillaPointerTranslator, WheelDelta,
     };
     use panel_kit_tui::scroll::PanelScroll;
+    use panel_kit_tui::wheel::{self, WheelCell};
     use panel_kit_tui::widgets::dock::{draw_dock, DockRenderContext};
     use panel_kit_tui::widgets::panel::{
         draw_panel_chrome, draw_panel_surface, draw_resize_grip, draw_traffic_lights,
     };
     use panel_kit_tui::widgets::root::{draw_root, draw_workspace_scrollbar};
     use panel_kit_tui::widgets::TuiHitBuffer;
-    use panel_kit_tui::{rect_from_region, TerminalCharset, ResolvedTuiTheme};
-    use panel_kit_tui::wheel::{self, WheelCell};
+    use panel_kit_tui::{rect_from_region, ResolvedTuiTheme, TerminalCharset};
     use ratatui::layout::{Position, Rect};
     use ratatui::style::{Color, Style};
     use ratatui::widgets::Paragraph;
@@ -586,9 +591,7 @@ mod browser {
         /// Scroll the focused panel body by a page, falling back to the workspace.
         fn page_scroll(&mut self, rows: f64) {
             let event = match self.snapshot.focused {
-                Some(key) => {
-                    route_wheel_to(&mut self.panels, &key, WheelDelta::new(0.0, rows))
-                }
+                Some(key) => route_wheel_to(&mut self.panels, &key, WheelDelta::new(0.0, rows)),
                 None => WorkspaceEvent::Wheel {
                     delta_y: rows,
                     disposition: WheelDisposition::BubbleToWorkspace,
@@ -621,7 +624,10 @@ mod browser {
             self.badge_zones.clear();
             self.inputs.clear();
             self.hits.clear();
-            self.grid = (f64::from(frame.area().width), f64::from(frame.area().height));
+            self.grid = (
+                f64::from(frame.area().width),
+                f64::from(frame.area().height),
+            );
             self.sync_viewport(frame.area());
             expect_persistence(self.restore_pending_layout());
 
@@ -733,8 +739,10 @@ mod browser {
             };
             self.log_form_actions(actions);
             if let Some((_, i)) = self.badge_zones.iter().find(|(r, _)| r.contains(at)) {
-                let action = self.badges[*i].primary_action();
-                self.actions.push(format!("{action:?}"));
+                // A static badge is a label: the click lands on nothing.
+                if let Some(action) = self.badges[*i].primary_action() {
+                    self.actions.push(format!("{action:?}"));
+                }
                 return true;
             }
             if self.theme_zone.contains(at) {

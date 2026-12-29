@@ -78,7 +78,10 @@ mod browser {
         /// Header controls and graph nodes first; the graph's own cells are not
         /// draggable, so nothing else needs the pointer.
         fn handle_mouse(&mut self, event: WebMouseEvent) {
-            if matches!(event.kind, WebMouseEventKind::ButtonDown(WebMouseButton::Left)) {
+            if matches!(
+                event.kind,
+                WebMouseEventKind::ButtonDown(WebMouseButton::Left)
+            ) {
                 let at = Position::new(event.col, event.row);
                 if self.app.press(at, self.now_ms()) {
                     return;
@@ -163,8 +166,7 @@ mod browser {
         let mut terminal = ratatui::Terminal::new(backend)?;
         let host = Rc::new(RefCell::new(BrowserHost::new(now_ms())?));
 
-        install_wheel(host.clone())
-            .map_err(|error| std::io::Error::other(format!("{error:?}")))?;
+        install_wheel(host.clone()).map_err(|error| std::io::Error::other(format!("{error:?}")))?;
         terminal.on_key_event({
             let host = host.clone();
             move |key| {
@@ -187,7 +189,9 @@ mod browser {
                 let now = host.now_ms();
                 host.app.advance(now);
                 if let Err(error) = host.app.draw(frame) {
-                    ratzilla::web_sys::console::error_1(&format!("browser_trio draw: {error:?}").into());
+                    ratzilla::web_sys::console::error_1(
+                        &format!("browser_trio draw: {error:?}").into(),
+                    );
                 }
             }
         });

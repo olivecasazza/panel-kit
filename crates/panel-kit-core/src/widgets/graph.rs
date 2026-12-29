@@ -193,7 +193,10 @@ pub fn placed_nodes(nodes: &[GraphNode], positions: &[[f32; 2]]) -> Vec<(usize, 
 
 /// Every edge whose two ends are both placed, as `(from, to)` plot points. An
 /// edge needs both ends, so one reaching an unplaced node is dropped.
-pub fn plotted_edges(edges: &[GraphEdge], placed: &[(usize, [f64; 2])]) -> Vec<([f64; 2], [f64; 2])> {
+pub fn plotted_edges(
+    edges: &[GraphEdge],
+    placed: &[(usize, [f64; 2])],
+) -> Vec<([f64; 2], [f64; 2])> {
     let at = |index: u32| {
         placed
             .binary_search_by_key(&(index as usize), |&(node, _)| node)
@@ -207,7 +210,10 @@ pub fn plotted_edges(edges: &[GraphEdge], placed: &[(usize, [f64; 2])]) -> Vec<(
 }
 
 /// The node `selected` names, if any.
-pub fn selected_node<'a>(nodes: &'a [GraphNode], selected: Option<&str>) -> Option<(usize, &'a GraphNode)> {
+pub fn selected_node<'a>(
+    nodes: &'a [GraphNode],
+    selected: Option<&str>,
+) -> Option<(usize, &'a GraphNode)> {
     let id = selected?;
     nodes.iter().enumerate().find(|(_, node)| node.id == id)
 }
@@ -243,7 +249,10 @@ mod tests {
         };
         let encoded = serde_json::to_value(&model).expect("graph model serializes");
 
-        assert_eq!(encoded["nodes"][0]["color"], serde_json::json!([94, 243, 140]));
+        assert_eq!(
+            encoded["nodes"][0]["color"],
+            serde_json::json!([94, 243, 140])
+        );
         assert_eq!(encoded["edges"][0]["source"], serde_json::json!(0));
         assert_eq!(encoded["edges"][0]["target"], serde_json::json!(1));
         assert_eq!(
@@ -254,7 +263,10 @@ mod tests {
 
     #[test]
     fn graph_view_borrows_node_and_edge_slices() {
-        let model = GraphModel { nodes: vec![node("a", "metric")], edges: Vec::new() };
+        let model = GraphModel {
+            nodes: vec![node("a", "metric")],
+            edges: Vec::new(),
+        };
         let view = GraphView {
             nodes: &model.nodes,
             edges: &model.edges,
@@ -315,7 +327,13 @@ mod tests {
     }
 
     fn edge(source: u32, target: u32) -> GraphEdge {
-        GraphEdge { source, target, kind: String::new(), weight: 1.0, rest_length: 1.0 }
+        GraphEdge {
+            source,
+            target,
+            kind: String::new(),
+            weight: 1.0,
+            rest_length: 1.0,
+        }
     }
 
     #[test]
@@ -327,7 +345,12 @@ mod tests {
 
     #[test]
     fn placed_nodes_scale_to_the_plot_and_skip_unusable_positions() {
-        let nodes = [node("a", "x"), node("b", "x"), node("c", "x"), node("d", "x")];
+        let nodes = [
+            node("a", "x"),
+            node("b", "x"),
+            node("c", "x"),
+            node("d", "x"),
+        ];
         let positions = [[0.25, 0.5], [f32::NAN, 0.1], [1.0, 0.0]];
 
         assert_eq!(
@@ -353,7 +376,10 @@ mod tests {
     fn selected_node_names_the_node_by_id() {
         let nodes = [node("a", "x"), node("b", "x")];
 
-        assert_eq!(selected_node(&nodes, Some("b")).map(|(index, _)| index), Some(1));
+        assert_eq!(
+            selected_node(&nodes, Some("b")).map(|(index, _)| index),
+            Some(1)
+        );
         assert!(selected_node(&nodes, Some("zz")).is_none());
         assert!(selected_node(&nodes, None).is_none());
     }

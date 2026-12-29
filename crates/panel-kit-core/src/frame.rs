@@ -20,8 +20,8 @@ mod tests;
 
 pub use hit::{hit_test, nearest_tile_slot};
 pub use layout::{
-    FrameStatus, PanelChromeProjection, Placement, TileFillOrder, TileGridProjection, RowHeights, MAX_TILE_ROWS,
-    TileLayoutMetrics,
+    FrameStatus, PanelChromeProjection, Placement, RowHeights, TileFillOrder, TileGridProjection,
+    TileLayoutMetrics, MAX_TILE_ROWS,
 };
 pub use partial::{project_chrome, project_dock_into, project_panel};
 pub use projection::project_into;

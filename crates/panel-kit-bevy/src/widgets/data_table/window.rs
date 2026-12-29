@@ -82,7 +82,15 @@ pub(super) fn sync_windows(
 /// by where it lands.
 pub(super) fn reveal_cursor(
     mut tables: NonSendMut<Tables>,
-    mut rows: Query<(&ComputedNode, &GlobalTransform, &mut ScrollPosition, &TableControl), With<TableRows>>,
+    mut rows: Query<
+        (
+            &ComputedNode,
+            &GlobalTransform,
+            &mut ScrollPosition,
+            &TableControl,
+        ),
+        With<TableRows>,
+    >,
     marks: Query<(&RowMark, &ComputedNode, &GlobalTransform)>,
 ) {
     for (viewport, viewport_at, mut position, control) in &mut rows {
@@ -101,12 +109,13 @@ pub(super) fn reveal_cursor(
         if view <= 0.0 {
             continue;
         }
-        let mark = marks
-            .iter()
-            .find(|(mark, node, _)| mark.table == control.table && mark.id == cursor && node.size().y > 0.0);
+        let mark = marks.iter().find(|(mark, node, _)| {
+            mark.table == control.table && mark.id == cursor && node.size().y > 0.0
+        });
         if let Some((_, node, at)) = mark {
             let height = node.size().y * scale;
-            let from_top = (at.translation().y - node.size().y / 2.0
+            let from_top = (at.translation().y
+                - node.size().y / 2.0
                 - (viewport_at.translation().y - viewport.size().y / 2.0))
                 * scale;
             let shift = if from_top < 0.0 {
@@ -201,8 +210,15 @@ mod tests {
         let (mut app, table) = app_with(windowed(500));
         let ids = mounted_ids(&mut app, table);
         assert_eq!(ids.len(), WINDOW_COUNT);
-        assert_eq!((ids[0].as_str(), ids[WINDOW_COUNT - 1].as_str()), ("r000", "r079"));
-        assert_eq!(spacers(&mut app), vec![(500 - WINDOW_COUNT) as f32 * ROW], "only the spacer below");
+        assert_eq!(
+            (ids[0].as_str(), ids[WINDOW_COUNT - 1].as_str()),
+            ("r000", "r079")
+        );
+        assert_eq!(
+            spacers(&mut app),
+            vec![(500 - WINDOW_COUNT) as f32 * ROW],
+            "only the spacer below"
+        );
     }
 
     #[test]
@@ -212,19 +228,30 @@ mod tests {
         let ids = mounted_ids(&mut app, table);
         // an unmeasured viewport shows one row; 20 rows of overscan each side
         let start = 200 - OVERSCAN;
-        assert_eq!(ids.first().map(String::as_str), Some(format!("r{start:03}").as_str()));
+        assert_eq!(
+            ids.first().map(String::as_str),
+            Some(format!("r{start:03}").as_str())
+        );
         assert_eq!(ids.len(), 1 + 2 * OVERSCAN);
         let above = start as f32 * ROW;
         let below = (500 - (start + ids.len())) as f32 * ROW;
         assert_eq!(spacers(&mut app), vec![above.min(below), above.max(below)]);
-        assert_eq!(scroll_top(&mut app), 200.0 * ROW, "the offset survives the repaint");
+        assert_eq!(
+            scroll_top(&mut app),
+            200.0 * ROW,
+            "the offset survives the repaint"
+        );
     }
 
     #[test]
     fn scrolling_back_to_the_top_drops_the_top_spacer() {
         let (mut app, table) = app_with(windowed(500));
         scroll_to(&mut app, 300.0 * ROW);
-        assert_eq!(spacers(&mut app).len(), 2, "scrolled down: a spacer on each side");
+        assert_eq!(
+            spacers(&mut app).len(),
+            2,
+            "scrolled down: a spacer on each side"
+        );
         scroll_to(&mut app, 0.0);
         let ids = mounted_ids(&mut app, table);
         assert_eq!(ids.first().map(String::as_str), Some("r000"));
@@ -244,10 +271,17 @@ mod tests {
         let mut table = windowed(500);
         table.defaults.selectable = Selectable::None;
         let (mut app, table) = app_with(table);
-        press(&mut app, table, |a| matches!(a, Action::Row(id) if id == "r000"));
+        press(
+            &mut app,
+            table,
+            |a| matches!(a, Action::Row(id) if id == "r000"),
+        );
         key(&mut app, Key::End);
         let ids = mounted_ids(&mut app, table);
-        assert!(ids.contains(&"r499".to_owned()), "the cursor row is mounted so it can be focused");
+        assert!(
+            ids.contains(&"r499".to_owned()),
+            "the cursor row is mounted so it can be focused"
+        );
         assert!(ids.len() <= WINDOW_COUNT);
         assert_eq!(spacers(&mut app).len(), 1, "only a top spacer remains");
     }
@@ -257,7 +291,11 @@ mod tests {
         let (mut app, table) = app_with(windowed(100));
         let world = app.world_mut();
         let mut rows = world.query::<(&RowMark, &Node)>();
-        let heights: Vec<Val> = rows.iter(world).filter(|(m, _)| m.table == table).map(|(_, n)| n.height).collect();
+        let heights: Vec<Val> = rows
+            .iter(world)
+            .filter(|(m, _)| m.table == table)
+            .map(|(_, n)| n.height)
+            .collect();
         assert!(!heights.is_empty());
         assert!(heights.iter().all(|h| *h == Val::Px(ROW)));
     }
@@ -265,7 +303,12 @@ mod tests {
     #[test]
     fn compact_density_changes_the_row_height_the_spacers_use() {
         let (mut app, table) = app_with(windowed(500));
-        press(&mut app, table, |a| matches!(a, Action::Apply(panel_kit_core::widgets::data_table::TableEvent::ToggleDensity)));
+        press(&mut app, table, |a| {
+            matches!(
+                a,
+                Action::Apply(panel_kit_core::widgets::data_table::TableEvent::ToggleDensity)
+            )
+        });
         let mounted = mounted_ids(&mut app, table).len();
         assert_eq!(spacers(&mut app), vec![(500 - mounted) as f32 * 20.0]);
     }

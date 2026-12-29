@@ -48,10 +48,16 @@ pub struct OkfParse {
 /// Compile an OKF engine, bounding the rule table like an inline pest grammar.
 pub fn compile(spec: &OkfSpec, grammar_bytes: usize) -> Result<CompiledOkf, GrammarError> {
     let bytes = serde_json::to_string(spec)
-        .map_err(|error| GrammarError::InvalidRecord { record: "okf spec", detail: error.to_string() })?
+        .map_err(|error| GrammarError::InvalidRecord {
+            record: "okf spec",
+            detail: error.to_string(),
+        })?
         .len();
     if bytes > grammar_bytes {
-        return Err(GrammarError::GrammarTooLarge { actual: bytes, max: grammar_bytes });
+        return Err(GrammarError::GrammarTooLarge {
+            actual: bytes,
+            max: grammar_bytes,
+        });
     }
     Ok(CompiledOkf { spec: spec.clone() })
 }
@@ -104,15 +110,23 @@ enum Base {
 impl CompiledOkf {
     /// Parse one OKF envelope into a site, enforcing limits.
     pub fn parse(&self, input: &str, limits: &Limits) -> Result<OkfParse, GrammarError> {
-        let root: Value =
-            serde_json::from_str(input).map_err(|error| GrammarError::JsonShape(error.to_string()))?;
+        let root: Value = serde_json::from_str(input)
+            .map_err(|error| GrammarError::JsonShape(error.to_string()))?;
         let records = root
             .pointer("/bundles")
-            .ok_or_else(|| GrammarError::JsonShape("pointer '/bundles' did not resolve".to_owned()))?
+            .ok_or_else(|| {
+                GrammarError::JsonShape("pointer '/bundles' did not resolve".to_owned())
+            })?
             .as_array()
-            .ok_or_else(|| GrammarError::JsonShape("pointer '/bundles' is not an array".to_owned()))?;
+            .ok_or_else(|| {
+                GrammarError::JsonShape("pointer '/bundles' is not an array".to_owned())
+            })?;
         if records.len() > limits.nodes {
-            return Err(GrammarError::RecordLimit { kind: "nodes", actual: records.len(), max: limits.nodes });
+            return Err(GrammarError::RecordLimit {
+                kind: "nodes",
+                actual: records.len(),
+                max: limits.nodes,
+            });
         }
 
         let mut bundles: Vec<Bundle> = Vec::with_capacity(records.len());
@@ -124,7 +138,12 @@ impl CompiledOkf {
         }
         // Bundles sort before concepts: the envelope lists them first, and
         // containment reads bundle → concept.
-        objects.splice(0..0, bundles.iter().map(|bundle| bundle_object(bundle, &self.spec)));
+        objects.splice(
+            0..0,
+            bundles
+                .iter()
+                .map(|bundle| bundle_object(bundle, &self.spec)),
+        );
 
         let ids: HashSet<&str> = objects.iter().map(|object| object.id.as_str()).collect();
         let mut morphisms: Vec<Morphism> = Vec::new();
@@ -135,7 +154,11 @@ impl CompiledOkf {
             // bundle in envelope order: the order the envelope is read in.
             for concept in &bundle.concepts {
                 edges_fit(morphisms.len(), limits)?;
-                if seen.insert((bundle.name.as_str(), concept.id.as_str(), self.spec.contains_kind.as_str())) {
+                if seen.insert((
+                    bundle.name.as_str(),
+                    concept.id.as_str(),
+                    self.spec.contains_kind.as_str(),
+                )) {
                     morphisms.push(Morphism {
                         domain: bundle.name.clone(),
                         codomain: concept.id.clone(),
@@ -146,7 +169,8 @@ impl CompiledOkf {
             for concept in &bundle.concepts {
                 for target in &concept.targets {
                     edges_fit(morphisms.len(), limits)?;
-                    let Some(path) = resolve_reference(&concept.path, &target.raw, target.base) else {
+                    let Some(path) = resolve_reference(&concept.path, &target.raw, target.base)
+                    else {
                         continue;
                     };
                     let candidate = format!("{}/{}", bundle.name, path);
@@ -168,7 +192,10 @@ impl CompiledOkf {
             }
         }
 
-        Ok(OkfParse { site: Site { objects, morphisms }, unresolved_links })
+        Ok(OkfParse {
+            site: Site { objects, morphisms },
+            unresolved_links,
+        })
     }
 
     fn read_bundle(
@@ -202,7 +229,9 @@ impl CompiledOkf {
 
         let mut concepts = Vec::with_capacity(files.len());
         for file in files {
-            let Some(concept) = self.read_concept(&name, file)? else { continue };
+            let Some(concept) = self.read_concept(&name, file)? else {
+                continue;
+            };
             // Bundle objects count against the same node ceiling as concepts.
             if names.len() + objects.len() + 1 > limits.nodes {
                 return Err(GrammarError::RecordLimit {
@@ -235,22 +264,39 @@ impl CompiledOkf {
         }
         let text = string_member(entry, "file", "text")?;
 
-        let (frontmatter, body) = split_frontmatter(&text)
-            .ok_or_else(|| invalid("concept", format!("{path} has missing or unterminated YAML frontmatter")))?;
-        let yaml: Value = serde_saphyr::from_str(frontmatter)
-            .map_err(|error| invalid("concept", format!("{path} has invalid YAML frontmatter: {error}")))?;
-        let mapping = yaml
-            .as_object()
-            .ok_or_else(|| invalid("concept", format!("frontmatter of {path} must be a YAML mapping")))?;
+        let (frontmatter, body) = split_frontmatter(&text).ok_or_else(|| {
+            invalid(
+                "concept",
+                format!("{path} has missing or unterminated YAML frontmatter"),
+            )
+        })?;
+        let yaml: Value = serde_saphyr::from_str(frontmatter).map_err(|error| {
+            invalid(
+                "concept",
+                format!("{path} has invalid YAML frontmatter: {error}"),
+            )
+        })?;
+        let mapping = yaml.as_object().ok_or_else(|| {
+            invalid(
+                "concept",
+                format!("frontmatter of {path} must be a YAML mapping"),
+            )
+        })?;
 
         let concept_type = yaml_string(mapping, "type")
             .filter(|value| !value.trim().is_empty())
             .ok_or_else(|| {
-                invalid("concept", format!("frontmatter of {path} requires a non-empty string `type`"))
+                invalid(
+                    "concept",
+                    format!("frontmatter of {path} requires a non-empty string `type`"),
+                )
             })?
             .to_owned();
         if let Some(status) = mapping.get("status") {
-            if !status.as_str().is_some_and(|status| STATUSES.contains(&status)) {
+            if !status
+                .as_str()
+                .is_some_and(|status| STATUSES.contains(&status))
+            {
                 return Err(invalid(
                     "concept",
                     format!("frontmatter `status` of {path} must be draft, stable, or deprecated"),
@@ -285,7 +331,15 @@ impl CompiledOkf {
         let mut targets = self.frontmatter_targets(&document);
         targets.extend(self.body_targets(body));
         let id = format!("{bundle}/{relative}");
-        Ok(Some(Concept { id, path: relative.to_owned(), title, kind, tags, fields, targets }))
+        Ok(Some(Concept {
+            id,
+            path: relative.to_owned(),
+            title,
+            kind,
+            tags,
+            fields,
+            targets,
+        }))
     }
 
     /// Walk each declared frontmatter pointer, in package order, binding every
@@ -305,7 +359,11 @@ impl CompiledOkf {
                 } else {
                     Base::Bundle
                 };
-                targets.push(Target { raw: trimmed.to_owned(), base, kind: kind.clone() });
+                targets.push(Target {
+                    raw: trimmed.to_owned(),
+                    base,
+                    kind: kind.clone(),
+                });
             }
         }
         targets
@@ -319,7 +377,11 @@ impl CompiledOkf {
         links.dedup();
         links
             .into_iter()
-            .map(|raw| Target { raw, base: Base::Document, kind: self.spec.body_links.clone() })
+            .map(|raw| Target {
+                raw,
+                base: Base::Document,
+                kind: self.spec.body_links.clone(),
+            })
             .collect()
     }
 }
@@ -327,7 +389,11 @@ impl CompiledOkf {
 /// Refuse to grow past the morphism ceiling rather than truncate.
 fn edges_fit(count: usize, limits: &Limits) -> Result<(), GrammarError> {
     if count > limits.edges {
-        return Err(GrammarError::RecordLimit { kind: "edges", actual: count, max: limits.edges });
+        return Err(GrammarError::RecordLimit {
+            kind: "edges",
+            actual: count,
+            max: limits.edges,
+        });
     }
     Ok(())
 }
@@ -335,7 +401,13 @@ fn edges_fit(count: usize, limits: &Limits) -> Result<(), GrammarError> {
 impl Concept {
     /// The site object this concept contributes.
     fn object(&self) -> Object {
-        Object { id: self.id.clone(), title: self.title.clone(), kind: self.kind.clone(), tags: self.tags.clone(), fields: self.fields.clone() }
+        Object {
+            id: self.id.clone(),
+            title: self.title.clone(),
+            kind: self.kind.clone(),
+            tags: self.tags.clone(),
+            fields: self.fields.clone(),
+        }
     }
 }
 
@@ -359,7 +431,9 @@ fn path_strings(value: &Value, pointer: &str) -> Vec<String> {
 }
 
 fn walk_path(value: &Value, pointer: &str, out: &mut Vec<String>) {
-    let (segment, rest) = pointer.split_once('.').map_or((pointer, ""), |(head, tail)| (head, tail));
+    let (segment, rest) = pointer
+        .split_once('.')
+        .map_or((pointer, ""), |(head, tail)| (head, tail));
 
     if let Some(field) = segment.strip_suffix("[*]") {
         let sequence = if field.is_empty() {
@@ -409,12 +483,16 @@ fn collect_scalars(value: &Value, out: &mut Vec<String>) {
 
 /// Whether `path` names an OKF reserved file at any depth (§3.1).
 fn is_reserved(path: &str) -> bool {
-    path.rsplit('/').next().is_some_and(|name| RESERVED.contains(&name))
+    path.rsplit('/')
+        .next()
+        .is_some_and(|name| RESERVED.contains(&name))
 }
 
 /// Split `---\n`-delimited YAML frontmatter from the Markdown body.
 fn split_frontmatter(raw: &str) -> Option<(&str, &str)> {
-    let rest = raw.strip_prefix("---\n").or_else(|| raw.strip_prefix("---\r\n"))?;
+    let rest = raw
+        .strip_prefix("---\n")
+        .or_else(|| raw.strip_prefix("---\r\n"))?;
     let mut offset = 0;
     for line in rest.split_inclusive('\n') {
         if line.trim_end_matches(['\r', '\n']) == "---" {
@@ -432,7 +510,9 @@ fn markdown_links(body: &str) -> Vec<String> {
     let mut links = Vec::new();
     for event in Parser::new_ext(body, Options::all()) {
         match event {
-            Event::Start(Tag::Link { dest_url, .. }) => pending = Some((dest_url.into_string(), false)),
+            Event::Start(Tag::Link { dest_url, .. }) => {
+                pending = Some((dest_url.into_string(), false))
+            }
             Event::Start(Tag::Image { .. }) => {
                 if let Some(link) = &mut pending {
                     link.1 = true;
@@ -464,7 +544,11 @@ fn resolve_reference(source_path: &str, raw: &str, base: Base) -> Option<String>
         return None;
     }
     let decoded = percent_decode(without_fragment)?;
-    if decoded.contains('\0') || decoded.contains('\\') || decoded.starts_with("//") || has_uri_scheme(&decoded) {
+    if decoded.contains('\0')
+        || decoded.contains('\\')
+        || decoded.starts_with("//")
+        || has_uri_scheme(&decoded)
+    {
         return None;
     }
     let root_relative = decoded.starts_with('/');
@@ -497,7 +581,9 @@ fn has_uri_scheme(value: &str) -> bool {
     before_slash.find(':').is_some_and(|index| {
         let scheme = &before_slash.as_bytes()[..index];
         scheme.first().is_some_and(u8::is_ascii_alphabetic)
-            && scheme[1..].iter().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.'))
+            && scheme[1..]
+                .iter()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.'))
     })
 }
 
@@ -521,9 +607,15 @@ fn percent_decode(value: &str) -> Option<String> {
 
 /// The OKF §5.3 trust tier, derived from `verified` and `generated`.
 fn trust_tier(mapping: &Map<String, Value>) -> &'static str {
-    if verified_actors(mapping).iter().any(|actor| actor.starts_with("human:")) {
+    if verified_actors(mapping)
+        .iter()
+        .any(|actor| actor.starts_with("human:"))
+    {
         "human-reviewed"
-    } else if mapping.get("generated").is_some_and(|value| !value.is_null()) {
+    } else if mapping
+        .get("generated")
+        .is_some_and(|value| !value.is_null())
+    {
         "machine-generated"
     } else {
         "unattested"
@@ -549,12 +641,22 @@ fn verified_actors(mapping: &Map<String, Value>) -> Vec<&str> {
 }
 
 fn frontmatter_tags(mapping: &Map<String, Value>, path: &str) -> Result<Vec<String>, GrammarError> {
-    let invalid = || invalid("concept", format!("frontmatter `tags` of {path} must be a list of non-empty strings"));
+    let invalid = || {
+        invalid(
+            "concept",
+            format!("frontmatter `tags` of {path} must be a list of non-empty strings"),
+        )
+    };
     match mapping.get("tags") {
         None => Ok(Vec::new()),
         Some(Value::Array(items)) => items
             .iter()
-            .map(|item| item.as_str().filter(|tag| !tag.trim().is_empty()).map(str::to_owned).ok_or_else(invalid))
+            .map(|item| {
+                item.as_str()
+                    .filter(|tag| !tag.trim().is_empty())
+                    .map(str::to_owned)
+                    .ok_or_else(invalid)
+            })
             .collect(),
         Some(_) => Err(invalid()),
     }
@@ -590,5 +692,8 @@ fn string_member(
 }
 
 fn invalid(record: &'static str, detail: impl Into<String>) -> GrammarError {
-    GrammarError::InvalidRecord { record, detail: detail.into() }
+    GrammarError::InvalidRecord {
+        record,
+        detail: detail.into(),
+    }
 }

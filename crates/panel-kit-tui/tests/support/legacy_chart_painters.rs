@@ -88,8 +88,14 @@ pub fn time_series(
                 .bounds([0.0, y_top])
                 .labels([
                     Span::styled("0", Style::default().fg(t.text_muted)),
-                    Span::styled(format!("{:.0}", y_top / 2.0), Style::default().fg(t.text_muted)),
-                    Span::styled(format!("{y_top:.0} {unit}"), Style::default().fg(t.text_muted)),
+                    Span::styled(
+                        format!("{:.0}", y_top / 2.0),
+                        Style::default().fg(t.text_muted),
+                    ),
+                    Span::styled(
+                        format!("{y_top:.0} {unit}"),
+                        Style::default().fg(t.text_muted),
+                    ),
                 ])
                 .style(Style::default().fg(t.border)),
         )
@@ -133,7 +139,10 @@ pub fn gauges(f: &mut Frame, area: Rect, t: &ResolvedTuiTheme, items: &[GaugeMod
         f.render_widget(
             Gauge::default()
                 .ratio(ratio)
-                .label(Span::styled(item.text.as_str(), Style::default().fg(t.text)))
+                .label(Span::styled(
+                    item.text.as_str(),
+                    Style::default().fg(t.text),
+                ))
                 .gauge_style(Style::default().fg(fill).bg(t.background))
                 .use_unicode(true),
             bar,

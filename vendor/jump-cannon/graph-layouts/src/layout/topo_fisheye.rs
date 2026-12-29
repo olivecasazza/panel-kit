@@ -341,7 +341,9 @@ fn score_candidates(cur: &Level, cands: &[Pair], w: &MatchWeights) -> Vec<f32> {
         m2.push(1.0 / s.max(1.0));
         let key = pair_key(p.a, p.b);
         let wij = ew.get(&key).copied().unwrap_or(0.0);
-        let denom = ((cur.sizes[i] as f32) * (cur.sizes[j] as f32)).sqrt().max(1.0);
+        let denom = ((cur.sizes[i] as f32) * (cur.sizes[j] as f32))
+            .sqrt()
+            .max(1.0);
         m3.push(wij / denom);
         let ni: HashSet<u32> = adj[i].iter().copied().chain(std::iter::once(p.a)).collect();
         let nj: HashSet<u32> = adj[j].iter().copied().chain(std::iter::once(p.b)).collect();
@@ -611,13 +613,7 @@ pub fn prolong(
 /// Barebones Fruchterman-Reingold for small coarse levels. Not meant to
 /// scale; O(n²) inner repulsion loop. For levels ≤ a few hundred nodes a
 /// couple hundred steps is microseconds on a single core.
-pub fn cpu_fr_layout(
-    positions: &mut [f32],
-    n: usize,
-    edges: &[u32],
-    area_radius: f32,
-    steps: u32,
-) {
+pub fn cpu_fr_layout(positions: &mut [f32], n: usize, edges: &[u32], area_radius: f32, steps: u32) {
     if n <= 1 || steps == 0 {
         return;
     }

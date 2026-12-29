@@ -167,7 +167,11 @@ fn control(
     let described_by = (!field.note.is_empty()).then(|| note_id.to_owned());
 
     match &field.control {
-        ControlModel::Text { value, placeholder, entry } => {
+        ControlModel::Text {
+            value,
+            placeholder,
+            entry,
+        } => {
             let entry = *entry;
             let max_length = entry.max_len().map(|len| len.to_string());
             rsx! {
@@ -199,7 +203,11 @@ fn control(
                 }
             }
         }
-        ControlModel::TextArea { value, placeholder, rows } => rsx! {
+        ControlModel::TextArea {
+            value,
+            placeholder,
+            rows,
+        } => rsx! {
             textarea {
                 class: "pk-input",
                 id: "{control_id}",
@@ -215,7 +223,12 @@ fn control(
                 },
             }
         },
-        ControlModel::Number { value, min, max, step } => {
+        ControlModel::Number {
+            value,
+            min,
+            max,
+            step,
+        } => {
             let label = field.label.clone();
             rsx! {
                 span { class: "pk-number",
@@ -262,7 +275,12 @@ fn control(
                 }
             }
         }
-        ControlModel::Slider { value, min, max, step } => {
+        ControlModel::Slider {
+            value,
+            min,
+            max,
+            step,
+        } => {
             let fill = field.control.fraction().unwrap_or(0.0) * 100.0;
             rsx! {
                 span { class: "pk-slider",
@@ -346,7 +364,11 @@ fn control(
                 }
             }
         },
-        ControlModel::Select { placeholder, options, .. } => {
+        ControlModel::Select {
+            placeholder,
+            options,
+            ..
+        } => {
             let open = state.popup() == Some(index);
             let chosen = field.control.selected_index();
             let face = match chosen {

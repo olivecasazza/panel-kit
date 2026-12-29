@@ -12,7 +12,7 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Frame;
 
 use crate::widgets::TuiHitBuffer;
-use crate::{rect_from_region, TerminalCharset, ResolvedTuiTheme};
+use crate::{rect_from_region, ResolvedTuiTheme, TerminalCharset};
 
 /// Elevation at which a lifted tile casts its one-cell drop shadow.
 const SHADOW_LIFT: f64 = 0.5;

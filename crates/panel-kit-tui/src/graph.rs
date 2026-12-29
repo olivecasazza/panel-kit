@@ -9,15 +9,15 @@
 //! the selected node's label — comes from the resolved theme, so a retheme
 //! restyles the graph without a repaint.
 
-use std::collections::BTreeMap;
 use panel_kit_core::badge::Rgb;
 use panel_kit_core::widgets::graph::{GraphEdge, GraphView};
-use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::symbols::Marker;
 use ratatui::text::Line;
 use ratatui::widgets::canvas::{Canvas, Line as CanvasLine, Points};
+use ratatui::Frame;
+use std::collections::BTreeMap;
 
 use crate::charts::rgb_color;
 use crate::ResolvedTuiTheme;
@@ -99,10 +99,10 @@ pub fn node_at(area: Rect, positions: &[[f32; 2]], at: (u16, u16)) -> Option<usi
     }
     let width = f64::from(area.width);
     let height = f64::from(area.height);
-    let column = f64::from(at.0.clamp(area.left(), area.right().saturating_sub(1)))
-        - f64::from(area.left());
-    let row = f64::from(at.1.clamp(area.top(), area.bottom().saturating_sub(1)))
-        - f64::from(area.top());
+    let column =
+        f64::from(at.0.clamp(area.left(), area.right().saturating_sub(1))) - f64::from(area.left());
+    let row =
+        f64::from(at.1.clamp(area.top(), area.bottom().saturating_sub(1))) - f64::from(area.top());
 
     let mut best: Option<(usize, f64)> = None;
     for (index, position) in positions.iter().enumerate() {
@@ -129,11 +129,7 @@ fn canvas_point(positions: &[[f32; 2]], index: usize) -> Option<(f64, f64)> {
         .then_some((f64::from(position[0]), 1.0 - f64::from(position[1])))
 }
 
-fn edges(
-    edges: &[GraphEdge],
-    positions: &[[f32; 2]],
-    color: Color,
-) -> Vec<CanvasLine> {
+fn edges(edges: &[GraphEdge], positions: &[[f32; 2]], color: Color) -> Vec<CanvasLine> {
     edges
         .iter()
         .filter_map(|edge| {
@@ -148,8 +144,8 @@ fn edges(
 mod tests {
     use super::*;
     use panel_kit_core::widgets::graph::{GraphEdge, GraphNode, GraphView};
-    use ratatui::Terminal;
     use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
 
     fn model() -> (Vec<GraphNode>, Vec<GraphEdge>) {
         let node = |id: &str| GraphNode {
@@ -232,7 +228,10 @@ mod tests {
     fn the_selection_labels_its_node() {
         let positions = [[0.0, 0.0], [0.5, 0.5]];
         let with = render(Rect::new(0, 0, 40, 8), &positions, Some("bb"));
-        assert!(with.contains("bb"), "selected node must be labelled: {with:?}");
+        assert!(
+            with.contains("bb"),
+            "selected node must be labelled: {with:?}"
+        );
         let without = render(Rect::new(0, 0, 40, 8), &positions, None);
         assert!(!without.contains("bb"), "no label without a selection");
     }

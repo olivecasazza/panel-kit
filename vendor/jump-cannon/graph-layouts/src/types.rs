@@ -55,7 +55,11 @@ impl Node {
         self
     }
 
-    pub fn with_metadata(mut self, key: impl Into<String>, value: impl Into<MetadataValue>) -> Self {
+    pub fn with_metadata(
+        mut self,
+        key: impl Into<String>,
+        value: impl Into<MetadataValue>,
+    ) -> Self {
         self.metadata.insert(key.into(), value.into());
         self
     }
@@ -98,7 +102,11 @@ impl Edge {
         }
     }
 
-    pub fn with_metadata(mut self, key: impl Into<String>, value: impl Into<MetadataValue>) -> Self {
+    pub fn with_metadata(
+        mut self,
+        key: impl Into<String>,
+        value: impl Into<MetadataValue>,
+    ) -> Self {
         self.metadata.insert(key.into(), value.into());
         self
     }
@@ -131,15 +139,17 @@ impl Graph {
 
     pub fn remove_node(&mut self, id: &Id) -> Option<Node> {
         // Also remove any edges connected to this node
-        let edges_to_remove: Vec<Id> = self.edges.values()
+        let edges_to_remove: Vec<Id> = self
+            .edges
+            .values()
             .filter(|e| e.source == *id || e.target == *id)
             .map(|e| e.id.clone())
             .collect();
-        
+
         for edge_id in edges_to_remove {
             self.edges.remove(&edge_id);
         }
-        
+
         self.nodes.remove(id)
     }
 
@@ -158,7 +168,7 @@ pub struct GraphFile {
 impl From<GraphFile> for Graph {
     fn from(file: GraphFile) -> Self {
         let mut graph = Graph::new();
-        
+
         // Convert nodes array to HashMap
         for mut node in file.nodes {
             // Update position from x,y coordinates if present
@@ -167,12 +177,12 @@ impl From<GraphFile> for Graph {
             }
             graph.nodes.insert(node.id.clone(), node);
         }
-        
+
         // Convert edges array to HashMap
         for edge in file.edges {
             graph.edges.insert(edge.id.clone(), edge);
         }
-        
+
         graph
     }
 }
@@ -185,9 +195,7 @@ pub struct LayoutOptions {
 
 impl Default for LayoutOptions {
     fn default() -> Self {
-        Self {
-            padding: 30,
-        }
+        Self { padding: 30 }
     }
 }
 

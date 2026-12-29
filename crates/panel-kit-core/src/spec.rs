@@ -11,11 +11,11 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::keymap::{Keymap, KeymapError, KeymapSpec};
 use crate::persist::SavePolicy;
 use crate::reducer::{ResizePolicy, Snapshot, Viewport};
 use crate::theme::ThemeTokens;
 use crate::widgets::ContentSpec;
-use crate::keymap::{Keymap, KeymapError, KeymapSpec};
 use crate::{
     ChromeMetrics, Clamp, CommandStep, Mode, PanelCatalog, PanelMeta, PanelWin, SpecPanelId,
     SurfaceCapabilities, TileMetrics, Units, WinState, TILE_H_MAX, TILE_W_MAX,
@@ -29,8 +29,8 @@ mod strict;
 pub mod component;
 
 pub use component::{
-    Capability, ComponentContract, ComponentEvent, ComponentEventKind, ComponentFallback,
-    ExternalComponentSpec, component_satisfied,
+    component_satisfied, Capability, ComponentContract, ComponentEvent, ComponentEventKind,
+    ComponentFallback, ExternalComponentSpec,
 };
 
 /// Current authored workspace-spec version.
@@ -833,7 +833,10 @@ fn validate_components(
         if !referenced.contains(component.id.as_str()) {
             errors.push(
                 format!("/components/{index}/id"),
-                format!("component {:?} is not referenced by any panel", component.id),
+                format!(
+                    "component {:?} is not referenced by any panel",
+                    component.id
+                ),
             );
         }
     }
@@ -927,16 +930,33 @@ mod tests {
 
         assert!(diagnostics(vec![layer("a", vec![rule("g g", "first")])]).is_empty());
 
-        let bad_token = diagnostics(vec![layer("a", vec![]), layer("b", vec![rule("<nope>", "x")])]);
+        let bad_token = diagnostics(vec![
+            layer("a", vec![]),
+            layer("b", vec![rule("<nope>", "x")]),
+        ]);
         assert_eq!(bad_token[0].0, "/input/keymaps/1");
-        assert!(bad_token[0].1.contains("bad token `<nope>`"), "{}", bad_token[0].1);
+        assert!(
+            bad_token[0].1.contains("bad token `<nope>`"),
+            "{}",
+            bad_token[0].1
+        );
 
         let prefix = diagnostics(vec![layer("a", vec![rule("g", "x"), rule("g g", "y")])]);
         assert_eq!(prefix[0].0, "/input/keymaps");
-        assert!(prefix[0].1.contains("`g` is a prefix of `g g`"), "{}", prefix[0].1);
+        assert!(
+            prefix[0].1.contains("`g` is a prefix of `g g`"),
+            "{}",
+            prefix[0].1
+        );
 
         let dup = diagnostics(vec![layer("a", vec![]), layer("a", vec![])]);
-        assert_eq!(dup[0], ("/input/keymaps/1/id".to_string(), "duplicate keymap id".to_string()));
+        assert_eq!(
+            dup[0],
+            (
+                "/input/keymaps/1/id".to_string(),
+                "duplicate keymap id".to_string()
+            )
+        );
     }
 
     use super::*;
@@ -1320,7 +1340,11 @@ mod tests {
         let spec = WorkspaceSpec::from_json_value(doc).expect("valid spec decodes");
         let providers = BindingManifest {
             backend: BackendKind::Web,
-            panels: spec.panels.iter().map(PanelSpec::provider_declaration).collect(),
+            panels: spec
+                .panels
+                .iter()
+                .map(PanelSpec::provider_declaration)
+                .collect(),
         };
         spec.resolve(&providers).expect("providers match spec")
     }
@@ -1352,7 +1376,9 @@ mod tests {
 
         assert_eq!(resolved.components.len(), 1);
         assert_eq!(
-            resolved.panel_component(&resolved.panels[0]).map(|c| c.id.as_str()),
+            resolved
+                .panel_component(&resolved.panels[0])
+                .map(|c| c.id.as_str()),
             Some("graph")
         );
         assert!(component_satisfied(
@@ -1404,7 +1430,10 @@ mod tests {
 
         let mut requires = spec_with_external_panel();
         requires["components"][0]["requires"] = json!(["webgl"]);
-        assert_eq!(decode_error_pointers(requires), ["/components/0/requires/0"]);
+        assert_eq!(
+            decode_error_pointers(requires),
+            ["/components/0/requires/0"]
+        );
 
         let mut events = spec_with_external_panel();
         events["components"][0]["events"] = json!(["drag"]);

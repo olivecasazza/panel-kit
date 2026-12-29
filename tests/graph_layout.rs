@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use panel_kit_graph_layout::{Tween, fibonacci_sphere, project_2d, solve};
+use panel_kit_graph_layout::{fibonacci_sphere, project_2d, solve, Tween};
 
 use panel_kit_core::widgets::graph::{
     GraphEdge, GraphLayout, GraphModel, GraphNode, LayoutAlgorithm,
@@ -105,8 +105,15 @@ fn solving_is_deterministic() {
             solve(&model, &request, None),
             "{algorithm:?} must not depend on unseeded randomness"
         );
-        let seeded = solve(&model, &request, Some(&fibonacci_sphere(model.nodes.len(), 50.0)));
-        assert_eq!(seeded, solve(&model, &request, Some(&fibonacci_sphere(5, 50.0))));
+        let seeded = solve(
+            &model,
+            &request,
+            Some(&fibonacci_sphere(model.nodes.len(), 50.0)),
+        );
+        assert_eq!(
+            seeded,
+            solve(&model, &request, Some(&fibonacci_sphere(5, 50.0)))
+        );
     }
 }
 
@@ -137,16 +144,22 @@ fn force_assembles_each_component_whole_and_apart() {
     let offset = model.nodes.len() as u32;
     let tail = chain(8, 1.0, 1.0);
     model.nodes.extend(tail.nodes);
-    model.edges.extend(tail.edges.into_iter().map(|edge| GraphEdge {
-        source: edge.source + offset,
-        target: edge.target + offset,
-        ..edge
-    }));
+    model
+        .edges
+        .extend(tail.edges.into_iter().map(|edge| GraphEdge {
+            source: edge.source + offset,
+            target: edge.target + offset,
+            ..edge
+        }));
 
     let mut request = force_layout();
     request.group_by = Some("sort".into());
     let positions = solve(&model, &request, None);
-    assert_eq!(positions, solve(&model, &force_layout(), None), "group_by must not split a force solve");
+    assert_eq!(
+        positions,
+        solve(&model, &force_layout(), None),
+        "group_by must not split a force solve"
+    );
 
     let (shell, rod) = positions.split_at(offset as usize);
     let shell_centre = centre(shell);
@@ -367,7 +380,10 @@ fn force_lays_a_closed_surface_out_as_a_shell() {
         })
         .collect();
     let mean_radius = mean(radii.iter().copied());
-    assert!(mean_radius > 1.0, "the shell must have a real radius: {radii:?}");
+    assert!(
+        mean_radius > 1.0,
+        "the shell must have a real radius: {radii:?}"
+    );
     for (index, radius) in radii.iter().enumerate() {
         assert!(
             (radius - mean_radius).abs() <= 0.25 * mean_radius,
@@ -381,7 +397,8 @@ fn force_keeps_a_chain_stretched_out() {
     let model = chain(14, 1.0, 1.0);
     let positions = solve(&model, &force_layout(), None);
     assert_eq!(positions.len(), model.nodes.len());
-    let mean_edge = mean((0..model.nodes.len() - 1).map(|i| distance(positions[i], positions[i + 1])));
+    let mean_edge =
+        mean((0..model.nodes.len() - 1).map(|i| distance(positions[i], positions[i + 1])));
     let end_to_end = distance(positions[0], positions[model.nodes.len() - 1]);
     assert!(
         end_to_end > 0.6 * (model.nodes.len() - 1) as f64 * mean_edge,
@@ -401,7 +418,10 @@ fn force_turns_a_ring_to_face_the_viewer() {
         values.clone().fold(f32::MIN, f32::max) - values.fold(f32::MAX, f32::min)
     };
     let (x, y, z) = (extent(0), extent(1), extent(2));
-    assert!(x >= y && y >= z, "extents x {x}, y {y}, z {z} must narrow towards z");
+    assert!(
+        x >= y && y >= z,
+        "extents x {x}, y {y}, z {z} must narrow towards z"
+    );
     assert!(z < 0.5 * y, "the ring stands {z} deep across a {y} face");
 }
 
@@ -485,13 +505,15 @@ fn projection_drops_the_narrowest_axis_of_a_sphere() {
     let sphere = fibonacci_sphere(24, 100.0);
     let projected = project_2d(&sphere);
     assert_eq!(projected.len(), sphere.len());
-    assert!(projected.iter().all(|p| p[0].is_finite() && p[1].is_finite()));
-    let span = projected
+    assert!(projected
         .iter()
-        .map(|p| p[0])
-        .fold(f32::MIN, f32::max)
+        .all(|p| p[0].is_finite() && p[1].is_finite()));
+    let span = projected.iter().map(|p| p[0]).fold(f32::MIN, f32::max)
         - projected.iter().map(|p| p[0]).fold(f32::MAX, f32::min);
-    assert!(span > 0.9, "a sphere seen from any axis spans the unit square");
+    assert!(
+        span > 0.9,
+        "a sphere seen from any axis spans the unit square"
+    );
 }
 
 #[test]
@@ -509,8 +531,14 @@ fn tween_hits_its_endpoints_and_eases_in_out() {
     let quarter = tween.at(200)[0][0];
     let half = tween.at(400)[0][0];
     let three_quarters = tween.at(600)[0][0];
-    assert!(quarter < half && half < three_quarters, "easing must be monotone");
-    assert!(half > 40.0 && half < 60.0, "ease-in-out is slow at the midpoint");
+    assert!(
+        quarter < half && half < three_quarters,
+        "easing must be monotone"
+    );
+    assert!(
+        half > 40.0 && half < 60.0,
+        "ease-in-out is slow at the midpoint"
+    );
 }
 
 #[test]

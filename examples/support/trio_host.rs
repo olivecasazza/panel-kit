@@ -54,9 +54,13 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use panel_kit_core::badge::Rgb;
 use panel_kit_core::spec::{ExternalComponentSpec, WorkspaceSpec};
 use panel_kit_core::theme::{Color, ColorTokens, ThemeTokens};
-use panel_kit_core::widgets::graph::{GraphEdge, GraphLayout, GraphModel, GraphNode, LayoutAlgorithm};
 use panel_kit_core::widgets::data_table::ColumnKind;
-use panel_kit_core::widgets::table::{ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TextAlign};
+use panel_kit_core::widgets::graph::{
+    GraphEdge, GraphLayout, GraphModel, GraphNode, LayoutAlgorithm,
+};
+use panel_kit_core::widgets::table::{
+    ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TextAlign,
+};
 use panel_kit_core::widgets::{ContentSpec, TextModel};
 use panel_kit_grammar::{
     assembly, AttributeMaps, BaseTopos, CompiledGrammar, ComponentInvariants, GeometricMorphism,
@@ -205,8 +209,12 @@ pub enum MorphismId {
 
 impl MorphismId {
     /// Every morphism, in the order the triangle and the square name them.
-    pub const ALL: [MorphismId; 4] =
-        [MorphismId::F, MorphismId::Psi, MorphismId::Chi, MorphismId::Omega];
+    pub const ALL: [MorphismId; 4] = [
+        MorphismId::F,
+        MorphismId::Psi,
+        MorphismId::Chi,
+        MorphismId::Omega,
+    ];
 
     /// The symbol the specs and panels use.
     pub const fn symbol(self) -> &'static str {
@@ -256,13 +264,21 @@ impl Route {
         if self.is_native() {
             return format!("{} is native here", self.native.label());
         }
-        format!("{} --{}--> {}", self.native.label(), path_text(&self.path), self.regime.label())
+        format!(
+            "{} --{}--> {}",
+            self.native.label(),
+            path_text(&self.path),
+            self.regime.label()
+        )
     }
 }
 
 /// A path as `χ then f`.
 fn path_text(path: &[MorphismId]) -> String {
-    path.iter().map(|step| step.symbol()).collect::<Vec<_>>().join(" then ")
+    path.iter()
+        .map(|step| step.symbol())
+        .collect::<Vec<_>>()
+        .join(" then ")
 }
 
 /// One grammar: its compiled parser, the data it is read against, and the
@@ -283,9 +299,18 @@ impl GrammarEntry {
         let language = parsed.source_language();
         let grammar = parsed.compile().map_err(|error| format!("{id}: {error}"))?;
         if grammar.id() != id {
-            return Err(format!("{id}: the package compiles the grammar {}", grammar.id()));
+            return Err(format!(
+                "{id}: the package compiles the grammar {}",
+                grammar.id()
+            ));
         }
-        Ok(GrammarEntry { id, grammar, data: data.to_owned(), source, language })
+        Ok(GrammarEntry {
+            id,
+            grammar,
+            data: data.to_owned(),
+            source,
+            language,
+        })
     }
 }
 
@@ -303,9 +328,16 @@ struct Regime {
 
 impl Regime {
     /// Decode, validate, and pull the tuning back from the one base.
-    fn load(base: &BaseTopos, topos: &str, p: GeometricMorphism, id: RegimeId) -> Result<Self, String> {
+    fn load(
+        base: &BaseTopos,
+        topos: &str,
+        p: GeometricMorphism,
+        id: RegimeId,
+    ) -> Result<Self, String> {
         let topos = Topos::from_json_str(topos).map_err(|error| error.to_string())?;
-        topos.validate().map_err(|error| format!("{}: {error}", topos.id))?;
+        topos
+            .validate()
+            .map_err(|error| format!("{}: {error}", topos.id))?;
         let physics =
             Physics::new(base, &p, &topos).map_err(|error| format!("{}: {error}", topos.id))?;
         let graph = Section::Text(TextModel {
@@ -333,12 +365,16 @@ impl Regime {
 
     /// The regime object sort of `kind`.
     fn sort_of<'a>(&'a self, kind: &'a str) -> &'a str {
-        self.topos.object_sorting.get(kind).map_or(kind, String::as_str)
+        self.topos
+            .object_sorting
+            .get(kind)
+            .map_or(kind, String::as_str)
     }
 
     /// The regime morphism sort of `kind`, or `None` for an untyped morphism.
     fn morphism_sort(&self, kind: Option<&str>) -> Option<&str> {
-        kind.and_then(|kind| self.topos.morphism_sorting.get(kind)).map(String::as_str)
+        kind.and_then(|kind| self.topos.morphism_sorting.get(kind))
+            .map(String::as_str)
     }
 
     /// The display label the regime gives one of its sorts.
@@ -382,7 +418,11 @@ struct Overlays {
 
 impl Overlays {
     fn empty() -> Self {
-        let blank = || Section::Text(TextModel { text: String::new() });
+        let blank = || {
+            Section::Text(TextModel {
+                text: String::new(),
+            })
+        };
         Self {
             selected: blank(),
             morphism: blank(),
@@ -440,8 +480,18 @@ impl TrioHost {
         let p_catalog = morphism("p_catalog", specs.catalog_physics)?;
         let regimes = [
             Regime::load(&base, specs.agentic, p_agentic.clone(), RegimeId::Agentic)?,
-            Regime::load(&base, specs.membrane, p_membrane.clone(), RegimeId::Membrane)?,
-            Regime::load(&base, specs.okf_catalog, p_catalog.clone(), RegimeId::OkfCatalog)?,
+            Regime::load(
+                &base,
+                specs.membrane,
+                p_membrane.clone(),
+                RegimeId::Membrane,
+            )?,
+            Regime::load(
+                &base,
+                specs.okf_catalog,
+                p_catalog.clone(),
+                RegimeId::OkfCatalog,
+            )?,
         ];
 
         // The diagram comes first. Each morphism is pinned by the two sortings
@@ -479,8 +529,16 @@ impl TrioHost {
             .map_err(|error| format!("p_catalog ∘ ω = p_agentic over the base fails: {error}"))?;
 
         let grammars = [
-            GrammarEntry::compile(GRAMMAR_LINES, specs.trace_lines_grammar, specs.trace_lines_data)?,
-            GrammarEntry::compile(GRAMMAR_JSON, specs.trace_json_grammar, specs.trace_json_data)?,
+            GrammarEntry::compile(
+                GRAMMAR_LINES,
+                specs.trace_lines_grammar,
+                specs.trace_lines_data,
+            )?,
+            GrammarEntry::compile(
+                GRAMMAR_JSON,
+                specs.trace_json_grammar,
+                specs.trace_json_data,
+            )?,
         ];
         let parsed = parse_site(&grammars[0])?;
         let site = parsed.site;
@@ -559,7 +617,12 @@ impl TrioHost {
             }
             _ => None,
         };
-        Route { native, regime, path: self.path(native, regime), composite }
+        Route {
+            native,
+            regime,
+            path: self.path(native, regime),
+            composite,
+        }
     }
 
     /// Every native regime on the site, with how many kinds and objects it
@@ -601,7 +664,10 @@ impl TrioHost {
     /// The regime that sorts `kind` natively — the one whose topos is the
     /// identity on it — or the agentic regime when no topos is.
     pub fn native_regime(&self, kind: &str) -> RegimeId {
-        native_regime_of(&[&self.regimes[0], &self.regimes[1], &self.regimes[2]], kind)
+        native_regime_of(
+            &[&self.regimes[0], &self.regimes[1], &self.regimes[2]],
+            kind,
+        )
     }
 
     /// The grammar ids that read the site, in cycle order.
@@ -691,7 +757,11 @@ impl TrioHost {
     /// The bindings of the active regime whose sheaf cannot read the site, in
     /// binding order. Empty whenever every panel resolves.
     pub fn unreadable(&self) -> Vec<&str> {
-        self.projection().unreadable.iter().map(String::as_str).collect()
+        self.projection()
+            .unreadable
+            .iter()
+            .map(String::as_str)
+            .collect()
     }
 
     /// The selected node id.
@@ -702,7 +772,9 @@ impl TrioHost {
     /// Select `node`, or clear the selection when it names no object of the
     /// site.
     pub fn select(&mut self, node: Option<&str>) {
-        let next = node.filter(|id| self.object(id).is_some()).map(str::to_owned);
+        let next = node
+            .filter(|id| self.object(id).is_some())
+            .map(str::to_owned);
         if next != self.selected {
             self.selected = next;
             self.subobject = self.selected_sorts();
@@ -781,8 +853,12 @@ impl TrioHost {
             *degree.entry(morphism.domain.as_str()).or_default() += 1;
             *degree.entry(morphism.codomain.as_str()).or_default() += 1;
         }
-        let index: BTreeMap<&str, u32> =
-            site.objects.iter().enumerate().map(|(at, object)| (object.id.as_str(), at as u32)).collect();
+        let index: BTreeMap<&str, u32> = site
+            .objects
+            .iter()
+            .enumerate()
+            .map(|(at, object)| (object.id.as_str(), at as u32))
+            .collect();
 
         let nodes = site
             .objects
@@ -807,7 +883,10 @@ impl TrioHost {
             .morphisms
             .iter()
             .map(|morphism| {
-                let kind = regime.morphism_sort(morphism.kind.as_deref()).unwrap_or_default().to_owned();
+                let kind = regime
+                    .morphism_sort(morphism.kind.as_deref())
+                    .unwrap_or_default()
+                    .to_owned();
                 let tuning = regime.physics.morphism(&kind);
                 GraphEdge {
                     source: index.get(morphism.domain.as_str()).copied().unwrap_or(0),
@@ -834,7 +913,11 @@ impl TrioHost {
     pub fn assembly(&self) -> Vec<ComponentInvariants> {
         let regime = self.regime_state();
         let bonded = self.site.restrict_morphism_kinds(&regime.assembly_kinds);
-        assembly(&bonded, &regime.topos.morphism_sorting, &regime.assembly_sorts)
+        assembly(
+            &bonded,
+            &regime.topos.morphism_sorting,
+            &regime.assembly_sorts,
+        )
     }
 
     /// The regime's own words for the stage one component assembled into.
@@ -902,7 +985,10 @@ impl TrioHost {
         let mut seen = BTreeSet::from([from]);
         while let Some((here, steps)) = queue.pop_front() {
             for id in MorphismId::ALL {
-                let (domain, codomain) = (self.morphism(id).domain.as_str(), self.morphism(id).codomain.as_str());
+                let (domain, codomain) = (
+                    self.morphism(id).domain.as_str(),
+                    self.morphism(id).codomain.as_str(),
+                );
                 if domain != here.topos_id() {
                     continue;
                 }
@@ -948,7 +1034,11 @@ impl TrioHost {
         self.site = parsed.site;
         self.grammar = grammar;
         self.unresolved_links = parsed.unresolved_links;
-        if self.selected.as_ref().is_some_and(|id| self.object(id).is_none()) {
+        if self
+            .selected
+            .as_ref()
+            .is_some_and(|id| self.object(id).is_none())
+        {
             self.selected = None;
         }
         self.subobject = self.selected_sorts();
@@ -961,7 +1051,11 @@ impl TrioHost {
     /// route's own morphisms, so the diagram's commutation is what makes them
     /// agree.
     fn transport_to(&mut self, next: RegimeId) {
-        let kind = self.selected.as_deref().and_then(|id| self.object(id)).map(|object| object.kind.clone());
+        let kind = self
+            .selected
+            .as_deref()
+            .and_then(|id| self.object(id))
+            .map(|object| object.kind.clone());
         let Some(kind) = kind else {
             return;
         };
@@ -982,11 +1076,18 @@ impl TrioHost {
     }
 
     fn recompute(&mut self) {
-        self.overlays.selected = Section::Text(TextModel { text: self.selected_text() });
-        self.overlays.morphism = Section::Text(TextModel { text: self.morphism_text() });
-        self.overlays.morphism_spec = Section::Text(TextModel { text: self.morphism_spec_text() });
-        self.overlays.grammar =
-            Section::Text(TextModel { text: self.grammars[self.grammar].source.clone() });
+        self.overlays.selected = Section::Text(TextModel {
+            text: self.selected_text(),
+        });
+        self.overlays.morphism = Section::Text(TextModel {
+            text: self.morphism_text(),
+        });
+        self.overlays.morphism_spec = Section::Text(TextModel {
+            text: self.morphism_spec_text(),
+        });
+        self.overlays.grammar = Section::Text(TextModel {
+            text: self.grammars[self.grammar].source.clone(),
+        });
         self.overlays.physics = self.physics_section();
     }
 
@@ -1006,14 +1107,23 @@ impl TrioHost {
             return lines.join("\n");
         };
         let attributes = self.attributes();
-        lines.push(format!("{}  [{} · {}]", object.id, object.kind, regime.sort_of(&object.kind)));
+        lines.push(format!(
+            "{}  [{} · {}]",
+            object.id,
+            object.kind,
+            regime.sort_of(&object.kind)
+        ));
         lines.push(format!("title: {}", object.title));
         for (key, value) in &object.fields {
             lines.push(format!("{key}: {value}"));
         }
         let transported: Vec<String> = attributes
             .get(&object.kind)
-            .map(|map| map.iter().map(|(read, from)| format!("{read} <- {from}")).collect())
+            .map(|map| {
+                map.iter()
+                    .map(|(read, from)| format!("{read} <- {from}"))
+                    .collect()
+            })
             .unwrap_or_default();
         if !transported.is_empty() {
             lines.push(format!(
@@ -1037,8 +1147,14 @@ impl TrioHost {
             lines.push(format!(
                 "  {} {} [{}]",
                 if forward { "->" } else { "<-" },
-                if forward { &morphism.codomain } else { &morphism.domain },
-                regime.morphism_sort(morphism.kind.as_deref()).unwrap_or("untyped"),
+                if forward {
+                    &morphism.codomain
+                } else {
+                    &morphism.domain
+                },
+                regime
+                    .morphism_sort(morphism.kind.as_deref())
+                    .unwrap_or("untyped"),
             ));
         }
         lines.push(format!("active sorts: {}", sort_names(&self.subobject)));
@@ -1067,7 +1183,11 @@ impl TrioHost {
                 "  {kind} [native {}] -> {} : {objects} objects{}",
                 self.regime_of(native).sort_label(&kind),
                 regime.sort_label(&sort),
-                if route.is_native() { String::new() } else { format!(" ({})", path_text(&route.path)) }
+                if route.is_native() {
+                    String::new()
+                } else {
+                    format!(" ({})", path_text(&route.path))
+                }
             ));
         }
         lines.push(String::new());
@@ -1086,7 +1206,10 @@ impl TrioHost {
         for id in MorphismId::ALL {
             let morphism = self.morphism(id);
             if morphism.attributes.is_empty() {
-                lines.push(format!("  {}: none (every field crosses unchanged)", id.name()));
+                lines.push(format!(
+                    "  {}: none (every field crosses unchanged)",
+                    id.name()
+                ));
                 continue;
             }
             let pairs: Vec<String> = morphism
@@ -1122,10 +1245,30 @@ impl TrioHost {
     fn physics_section(&self) -> Section {
         let regime = self.regime_state();
         let columns = vec![
-            column("part", "Part", TextAlign::Left, ColumnWidth::Flex { weight: 1 }),
-            column("sort", "Sort", TextAlign::Left, ColumnWidth::Flex { weight: 2 }),
-            column("engine", "Engine", TextAlign::Left, ColumnWidth::Flex { weight: 2 }),
-            column("tuning", "Tuning", TextAlign::Left, ColumnWidth::Flex { weight: 3 }),
+            column(
+                "part",
+                "Part",
+                TextAlign::Left,
+                ColumnWidth::Flex { weight: 1 },
+            ),
+            column(
+                "sort",
+                "Sort",
+                TextAlign::Left,
+                ColumnWidth::Flex { weight: 2 },
+            ),
+            column(
+                "engine",
+                "Engine",
+                TextAlign::Left,
+                ColumnWidth::Flex { weight: 2 },
+            ),
+            column(
+                "tuning",
+                "Tuning",
+                TextAlign::Left,
+                ColumnWidth::Flex { weight: 3 },
+            ),
         ];
         let mut rows = regime
             .topos
@@ -1141,7 +1284,11 @@ impl TrioHost {
                     tuning.map_or_else(
                         || "—".to_owned(),
                         |tuning| {
-                            format!("repulsion {}, mass {}", num(tuning.repulsion), num(tuning.mass))
+                            format!(
+                                "repulsion {}, mass {}",
+                                num(tuning.repulsion),
+                                num(tuning.mass)
+                            )
                         },
                     ),
                 ])
@@ -1151,15 +1298,21 @@ impl TrioHost {
             let tuning = regime.physics.morphism(sort);
             row(vec![
                 "morphism".to_owned(),
-                regime.topos.stalks.morphisms.get(sort).map_or_else(
-                    || sort.to_owned(),
-                    |stalk| stalk.label.clone(),
-                ),
+                regime
+                    .topos
+                    .stalks
+                    .morphisms
+                    .get(sort)
+                    .map_or_else(|| sort.to_owned(), |stalk| stalk.label.clone()),
                 tuning.map_or("—".to_owned(), |tuning| tuning.engine_type.clone()),
                 tuning.map_or_else(
                     || "—".to_owned(),
                     |tuning| {
-                        format!("weight {}, rest {}", num(tuning.weight), num(tuning.rest_length))
+                        format!(
+                            "weight {}, rest {}",
+                            num(tuning.weight),
+                            num(tuning.rest_length)
+                        )
                     },
                 ),
             ])
@@ -1168,8 +1321,7 @@ impl TrioHost {
             "law".to_owned(),
             "one physics section".to_owned(),
             "topos-physics".to_owned(),
-            "every path from a kind's native regime to the base agrees on its numbers"
-                .to_owned(),
+            "every path from a kind's native regime to the base agrees on its numbers".to_owned(),
         ]));
         Section::Table(TableModel { columns, rows })
     }
@@ -1213,12 +1365,18 @@ fn parse_site(entry: &GrammarEntry) -> Result<ParsedSite, String> {
         .grammar
         .parse_reported(&entry.data)
         .map_err(|error| format!("{} data: {error}", entry.id))?;
-    Ok(ParsedSite { site: report.site, unresolved_links: report.unresolved_links })
+    Ok(ParsedSite {
+        site: report.site,
+        unresolved_links: report.unresolved_links,
+    })
 }
 
 /// Every site object kind.
 fn site_kind_set(site: &Site) -> BTreeSet<String> {
-    site.objects.iter().map(|object| object.kind.clone()).collect()
+    site.objects
+        .iter()
+        .map(|object| object.kind.clone())
+        .collect()
 }
 
 /// Every site morphism kind.
@@ -1234,7 +1392,12 @@ fn site_morphism_kind_set(site: &Site) -> BTreeSet<String> {
 fn native_regime_of(regimes: &[&Regime; 3], kind: &str) -> RegimeId {
     RegimeId::ALL
         .into_iter()
-        .find(|regime| regimes[regime.index()].topos.native_object_kinds().contains(kind))
+        .find(|regime| {
+            regimes[regime.index()]
+                .topos
+                .native_object_kinds()
+                .contains(kind)
+        })
         .unwrap_or(RegimeId::Agentic)
 }
 
@@ -1242,7 +1405,12 @@ fn native_regime_of(regimes: &[&Regime; 3], kind: &str) -> RegimeId {
 fn native_morphism_regime_of(regimes: &[&Regime; 3], kind: &str) -> RegimeId {
     RegimeId::ALL
         .into_iter()
-        .find(|regime| regimes[regime.index()].topos.native_morphism_kinds().contains(kind))
+        .find(|regime| {
+            regimes[regime.index()]
+                .topos
+                .native_morphism_kinds()
+                .contains(kind)
+        })
         .unwrap_or(RegimeId::Agentic)
 }
 
@@ -1262,8 +1430,9 @@ fn path_between(
             if morphism.domain != here.topos_id() {
                 continue;
             }
-            let Some(next) =
-                RegimeId::ALL.into_iter().find(|regime| regime.topos_id() == morphism.codomain)
+            let Some(next) = RegimeId::ALL
+                .into_iter()
+                .find(|regime| regime.topos_id() == morphism.codomain)
             else {
                 continue;
             };
@@ -1322,7 +1491,10 @@ fn attribute_maps(
 
 /// `MorphismId::ALL` index of `id`.
 fn index_of(id: MorphismId) -> usize {
-    MorphismId::ALL.iter().position(|candidate| *candidate == id).unwrap_or(0)
+    MorphismId::ALL
+        .iter()
+        .position(|candidate| *candidate == id)
+        .unwrap_or(0)
 }
 
 /// One law of the diagram: `composed` (the two legs named by `name`) must be
@@ -1356,7 +1528,9 @@ fn check_diagram(
             image_of(&target.morphism_sorts, sort)
         ));
     }
-    if composed.object_sorts != target.object_sorts || composed.morphism_sorts != target.morphism_sorts {
+    if composed.object_sorts != target.object_sorts
+        || composed.morphism_sorts != target.morphism_sorts
+    {
         return Err(format!(
             "{name} fails: {legs} sorts {} objects and {} morphisms, {} sorts {} and {}",
             composed.object_sorts.len(),
@@ -1431,7 +1605,11 @@ fn engine_object(
     }
     let engine = regimes[reader.index()].engine_object(&sort)?.to_owned();
     let stalk = base.stalks.objects.get(&engine)?;
-    Some(format!("{engine} repulsion {} mass {}", num(stalk.repulsion), num(stalk.mass)))
+    Some(format!(
+        "{engine} repulsion {} mass {}",
+        num(stalk.repulsion),
+        num(stalk.mass)
+    ))
 }
 
 /// The base engine sort a site morphism kind reaches, read as [`engine_object`].
@@ -1446,11 +1624,18 @@ fn engine_morphism(
     let path = path_between(morphisms, native, reader);
     let mut sort = kind.to_owned();
     for step in &path {
-        sort = morphisms[index_of(*step)].morphism_sorts.get(&sort)?.clone();
+        sort = morphisms[index_of(*step)]
+            .morphism_sorts
+            .get(&sort)?
+            .clone();
     }
     let engine = regimes[reader.index()].engine_morphism(&sort)?.to_owned();
     let stalk = base.stalks.morphisms.get(&engine)?;
-    Some(format!("{engine} weight {} rest {}", num(stalk.weight), num(stalk.rest_length)))
+    Some(format!(
+        "{engine} weight {} rest {}",
+        num(stalk.weight),
+        num(stalk.rest_length)
+    ))
 }
 
 /// The regime's resolved panels over the site, taken as one set where it can be
@@ -1458,9 +1643,15 @@ fn engine_morphism(
 /// all-or-nothing, and a sheaf can still ask for a field the site does not
 /// carry.
 fn project(regime: &Regime, site: &Site, attributes: &AttributeMaps) -> Projection {
-    if let Ok(all) = regime.topos.global_sections_over(site, &regime.physics, attributes) {
+    if let Ok(all) = regime
+        .topos
+        .global_sections_over(site, &regime.physics, attributes)
+    {
         return Projection {
-            sections: all.iter().map(|(binding, section)| (binding.clone(), section.clone())).collect(),
+            sections: all
+                .iter()
+                .map(|(binding, section)| (binding.clone(), section.clone()))
+                .collect(),
             unreadable: BTreeSet::new(),
         };
     }
@@ -1485,7 +1676,9 @@ fn project(regime: &Regime, site: &Site, attributes: &AttributeMaps) -> Projecti
                 projection.unreadable.insert(binding.clone());
                 projection.sections.insert(
                     binding.clone(),
-                    Section::Text(TextModel { text: unreadable_text(regime, binding, &error) }),
+                    Section::Text(TextModel {
+                        text: unreadable_text(regime, binding, &error),
+                    }),
                 );
             }
         }
@@ -1511,9 +1704,13 @@ fn assembly_sorts(id: RegimeId) -> BTreeSet<String> {
     let sorts: &[&str] = match id {
         RegimeId::Agentic => &["continues", "shares"],
         RegimeId::Membrane => &["tail_bond", "lateral"],
-        RegimeId::OkfCatalog => {
-            &["derived_from", "computes", "executed_by", "attested_by", "references"]
-        }
+        RegimeId::OkfCatalog => &[
+            "derived_from",
+            "computes",
+            "executed_by",
+            "attested_by",
+            "references",
+        ],
     };
     sorts.iter().map(|sort| (*sort).to_owned()).collect()
 }
@@ -1601,7 +1798,10 @@ fn sort_names(sorts: &BTreeSet<String>) -> String {
     if sorts.is_empty() {
         "∅".to_owned()
     } else {
-        format!("{{{}}}", sorts.iter().cloned().collect::<Vec<_>>().join(", "))
+        format!(
+            "{{{}}}",
+            sorts.iter().cloned().collect::<Vec<_>>().join(", ")
+        )
     }
 }
 
@@ -1627,11 +1827,20 @@ fn num(value: f64) -> String {
 
 /// Where `sort` lands, or `nothing` when the map does not cover it.
 fn image_of(sorts: &BTreeMap<String, String>, sort: &str) -> String {
-    sorts.get(sort).cloned().unwrap_or_else(|| String::from("nothing"))
+    sorts
+        .get(sort)
+        .cloned()
+        .unwrap_or_else(|| String::from("nothing"))
 }
 
 fn column(key: &str, title: &str, align: TextAlign, width: ColumnWidth) -> TableColumn {
-    TableColumn { key: key.to_owned(), title: title.to_owned(), width, align, kind: ColumnKind::Text }
+    TableColumn {
+        key: key.to_owned(),
+        title: title.to_owned(),
+        width,
+        align,
+        kind: ColumnKind::Text,
+    }
 }
 
 fn row(cells: Vec<String>) -> TableRow {

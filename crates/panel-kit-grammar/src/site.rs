@@ -57,12 +57,18 @@ impl Site {
 
     /// Outgoing morphism count for `id`.
     pub(crate) fn out_degree(&self, id: &str) -> usize {
-        self.morphisms.iter().filter(|morphism| morphism.domain == id).count()
+        self.morphisms
+            .iter()
+            .filter(|morphism| morphism.domain == id)
+            .count()
     }
 
     /// Incoming morphism count for `id`.
     pub(crate) fn in_degree(&self, id: &str) -> usize {
-        self.morphisms.iter().filter(|morphism| morphism.codomain == id).count()
+        self.morphisms
+            .iter()
+            .filter(|morphism| morphism.codomain == id)
+            .count()
     }
 
     /// Total (incoming plus outgoing) degree for `id`.
@@ -72,18 +78,28 @@ impl Site {
 
     /// The full subsite on objects whose kind sorts into `sorts`: those objects
     /// and every morphism between two of them. Unsorted kinds are dropped.
-    pub fn restrict_objects(&self, sorting: &BTreeMap<String, String>, sorts: &BTreeSet<String>) -> Site {
+    pub fn restrict_objects(
+        &self,
+        sorting: &BTreeMap<String, String>,
+        sorts: &BTreeSet<String>,
+    ) -> Site {
         let objects: Vec<Object> = self
             .objects
             .iter()
-            .filter(|object| sorting.get(&object.kind).is_some_and(|sort| sorts.contains(sort)))
+            .filter(|object| {
+                sorting
+                    .get(&object.kind)
+                    .is_some_and(|sort| sorts.contains(sort))
+            })
             .cloned()
             .collect();
         let kept: HashSet<&str> = objects.iter().map(|object| object.id.as_str()).collect();
         let morphisms = self
             .morphisms
             .iter()
-            .filter(|morphism| kept.contains(morphism.domain.as_str()) && kept.contains(morphism.codomain.as_str()))
+            .filter(|morphism| {
+                kept.contains(morphism.domain.as_str()) && kept.contains(morphism.codomain.as_str())
+            })
             .cloned()
             .collect();
         Site { objects, morphisms }
@@ -91,7 +107,11 @@ impl Site {
 
     /// Every object, and the morphisms whose kind sorts into `sorts`. An
     /// untyped morphism has no sort and lies outside every restriction.
-    pub fn restrict_morphisms(&self, sorting: &BTreeMap<String, String>, sorts: &BTreeSet<String>) -> Site {
+    pub fn restrict_morphisms(
+        &self,
+        sorting: &BTreeMap<String, String>,
+        sorts: &BTreeSet<String>,
+    ) -> Site {
         let morphisms = self
             .morphisms
             .iter()
@@ -104,7 +124,10 @@ impl Site {
             })
             .cloned()
             .collect();
-        Site { objects: self.objects.clone(), morphisms }
+        Site {
+            objects: self.objects.clone(),
+            morphisms,
+        }
     }
 
     /// Every object, and only the morphisms of the given site kinds. The
@@ -114,18 +137,28 @@ impl Site {
             .morphisms
             .iter()
             .filter(|morphism| {
-                morphism.kind.as_ref().is_some_and(|kind| kinds.contains(kind.as_str()))
+                morphism
+                    .kind
+                    .as_ref()
+                    .is_some_and(|kind| kinds.contains(kind.as_str()))
             })
             .cloned()
             .collect();
-        Site { objects: self.objects.clone(), morphisms }
+        Site {
+            objects: self.objects.clone(),
+            morphisms,
+        }
     }
 
     /// The pushout of `self ← R → other`, where `R` is the discrete site of the
     /// objects of `along_kind` both sides present under one id. Identified
     /// objects must be equal; any other shared id is an error.
     pub fn glue(&self, other: &Site, along_kind: &str) -> Result<Site, SiteError> {
-        let mine: HashMap<&str, &Object> = self.objects.iter().map(|object| (object.id.as_str(), object)).collect();
+        let mine: HashMap<&str, &Object> = self
+            .objects
+            .iter()
+            .map(|object| (object.id.as_str(), object))
+            .collect();
         let mut objects = self.objects.clone();
         let mut identified = std::collections::HashSet::new();
         for object in &other.objects {
@@ -133,18 +166,33 @@ impl Site {
                 None => objects.push(object.clone()),
                 Some(existing) if existing.kind == along_kind && object.kind == along_kind => {
                     if *existing != object {
-                        return Err(SiteError::GlueDisagrees { id: object.id.clone() });
+                        return Err(SiteError::GlueDisagrees {
+                            id: object.id.clone(),
+                        });
                     }
                     identified.insert(object.id.as_str());
                 }
-                Some(_) => return Err(SiteError::IdCollision { id: object.id.clone() }),
+                Some(_) => {
+                    return Err(SiteError::IdCollision {
+                        id: object.id.clone(),
+                    })
+                }
             }
         }
         // R is discrete, so no morphism is identified: one present on both sides
         // between glued objects would appear twice, and is refused instead.
-        let between_glued = |m: &Morphism| identified.contains(m.domain.as_str()) && identified.contains(m.codomain.as_str());
-        if let Some(m) = other.morphisms.iter().find(|m| between_glued(m) && self.morphisms.contains(m)) {
-            return Err(SiteError::DuplicateMorphism { domain: m.domain.clone(), codomain: m.codomain.clone() });
+        let between_glued = |m: &Morphism| {
+            identified.contains(m.domain.as_str()) && identified.contains(m.codomain.as_str())
+        };
+        if let Some(m) = other
+            .morphisms
+            .iter()
+            .find(|m| between_glued(m) && self.morphisms.contains(m))
+        {
+            return Err(SiteError::DuplicateMorphism {
+                domain: m.domain.clone(),
+                codomain: m.codomain.clone(),
+            });
         }
         let mut morphisms = self.morphisms.clone();
         morphisms.extend(other.morphisms.iter().cloned());
@@ -155,6 +203,8 @@ impl Site {
 impl Object {
     /// Parse a property as `f64`, or `None` when absent or non-numeric.
     pub fn number(&self, key: &str) -> Option<f64> {
-        self.fields.get(key).and_then(|value| value.parse::<f64>().ok())
+        self.fields
+            .get(key)
+            .and_then(|value| value.parse::<f64>().ok())
     }
 }

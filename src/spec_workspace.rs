@@ -8,19 +8,22 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use dioxus::events::{KeyboardEvent, PointerEvent as DioxusPointerEvent, WheelEvent};
-use dioxus::prelude::*;
 use crate::input::{
     clear_selection, keyboard_event, pointer_event, release_pointer, tile_drag_pointer_event,
     use_tile_drag_frames, wheel_event,
 };
 use crate::store::LocalStorageLayoutStore;
 use crate::surface::{browser_capabilities, observe_viewport, viewport_size};
+use dioxus::events::{KeyboardEvent, PointerEvent as DioxusPointerEvent, WheelEvent};
+use dioxus::prelude::*;
 use panel_kit_core::frame::{
     project_into, ChromeProjectionInput, Placement, ProjectedFrame, ProjectionBuffer,
     ProjectionInput, TileLayoutMetrics,
 };
-use panel_kit_core::persist::{apply_save_decision, layout_key_for_spec, restore_snapshot, switch_layout, LayoutError, RestoreContext};
+use panel_kit_core::persist::{
+    apply_save_decision, layout_key_for_spec, restore_snapshot, switch_layout, LayoutError,
+    RestoreContext,
+};
 use panel_kit_core::reducer::{reduce, HitTarget, Snapshot, Viewport, WorkspaceEvent};
 use panel_kit_core::spec::{BackendKind, BindingManifest, ResolvedWorkspace, WorkspaceSpec};
 use panel_kit_core::{
@@ -370,10 +373,7 @@ pub fn switch_workspace_spec(
     new_spec_json: &str,
 ) -> SpecWorkspaceState {
     let new_resolved = Rc::new(resolve_workspace_spec(new_spec_json));
-    let new_key = layout_key_for_spec(
-        &new_resolved.persistence.key,
-        &new_resolved.id,
-    );
+    let new_key = layout_key_for_spec(&new_resolved.persistence.key, &new_resolved.id);
     let new_store = Rc::new(LocalStorageLayoutStore::new(new_key.clone()));
 
     let snapshot_guard = workspace.snapshot.read();
@@ -402,7 +402,9 @@ pub fn switch_workspace_spec(
         snapshot: Signal::new(new_snapshot),
         snap: workspace.snap,
         scratch: {
-            Rc::new(RefCell::new(ProjectionBuffer::with_panel_capacity(panel_count)))
+            Rc::new(RefCell::new(ProjectionBuffer::with_panel_capacity(
+                panel_count,
+            )))
         },
         store: new_store,
     }

@@ -175,24 +175,51 @@ fn form_paints_every_control_kind_with_its_semantics() {
     let html = dioxus_ssr::render_element(rsx! { FormProbe {} });
 
     assert_widget_snapshot(&html, snapshot_expectations::FORM);
-    assert!(!html.contains("inert"), "an operable form is not inert: {html}");
+    assert!(
+        !html.contains("inert"),
+        "an operable form is not inert: {html}"
+    );
     // Boolean attributes render unquoted, outside the snapshot's reach.
     let tag = |id: &str| {
-        let start = html.find(id).unwrap_or_else(|| panic!("{id} not painted: {html}"));
+        let start = html
+            .find(id)
+            .unwrap_or_else(|| panic!("{id} not painted: {html}"));
         &html[start..start + html[start..].find('>').unwrap()]
     };
-    assert!(tag(r#"id="probe-drain""#).contains("checked=true"), "the checked box");
-    assert!(tag(r#"value="warm""#).contains("checked=true"), "the chosen radio");
-    assert!(!tag(r#"value="hot""#).contains("checked=true"), "an unchosen radio");
-    assert!(tag(r#"id="probe-owner""#).contains("disabled=true"), "the disabled field");
-    assert!(!tag(r#"id="probe-host""#).contains("disabled=true"), "an enabled field");
+    assert!(
+        tag(r#"id="probe-drain""#).contains("checked=true"),
+        "the checked box"
+    );
+    assert!(
+        tag(r#"value="warm""#).contains("checked=true"),
+        "the chosen radio"
+    );
+    assert!(
+        !tag(r#"value="hot""#).contains("checked=true"),
+        "an unchosen radio"
+    );
+    assert!(
+        tag(r#"id="probe-owner""#).contains("disabled=true"),
+        "the disabled field"
+    );
+    assert!(
+        !tag(r#"id="probe-host""#).contains("disabled=true"),
+        "an enabled field"
+    );
 }
 
 #[component]
 fn InertFormProbe() -> Element {
     let model = canary_content::canary_inputs();
     let state = FormState::default();
-    content_view(ContentView::Form { model: &model, state: &state }, 0, noop_action())
+    content_view(
+        ContentView::Form {
+            model: &model,
+            state: &state,
+        },
+        0,
+        noop_action(),
+    )
 }
 
 #[test]
@@ -200,6 +227,9 @@ fn a_form_painted_without_a_handler_is_inert_and_closed() {
     let html = dioxus_ssr::render_element(rsx! { InertFormProbe {} });
 
     assert!(html.contains(r#"inert="true""#), "{html}");
-    assert!(!html.contains("pk-dropdown-popup"), "a closed select paints no list: {html}");
+    assert!(
+        !html.contains("pk-dropdown-popup"),
+        "a closed select paints no list: {html}"
+    );
     assert!(html.contains(r#"aria-expanded="false""#), "{html}");
 }

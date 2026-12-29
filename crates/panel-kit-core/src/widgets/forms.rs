@@ -8,9 +8,9 @@
 //! range input can cover orders of magnitude.
 
 mod model;
-mod state;
 #[cfg(test)]
 mod reduce_tests;
+mod state;
 
 pub use model::{ChoiceModel, ControlModel, FieldModel, FieldValue, FormModel, TextEntry, MASK};
 pub use state::{
@@ -56,7 +56,9 @@ pub fn slider_range(min: f64, max: f64, log: bool) -> (f64, f64, f64) {
 
 #[cfg(test)]
 mod tests {
-    use super::{fmt_f, log_position, log_value, parse_clamped_f64, parse_clamped_i64, slider_range};
+    use super::{
+        fmt_f, log_position, log_value, parse_clamped_f64, parse_clamped_i64, slider_range,
+    };
 
     #[test]
     fn int_entries_clamp_into_range() {
@@ -87,7 +89,10 @@ mod tests {
             let pos = log_position(value, 0.01, 1000.0);
             assert!((0.0..=1000.0).contains(&pos));
             let back = log_value(pos, 0.01, 1000.0);
-            assert!((back - value).abs() < value.abs() * 1e-3 + 1e-6, "{value} -> {pos} -> {back}");
+            assert!(
+                (back - value).abs() < value.abs() * 1e-3 + 1e-6,
+                "{value} -> {pos} -> {back}"
+            );
         }
         // Values below the minimum floor at the bottom of the range.
         assert_eq!(log_position(0.001, 0.01, 1000.0), 0.0);

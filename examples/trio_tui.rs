@@ -56,7 +56,10 @@ fn main() -> std::io::Result<()> {
             match event::read()? {
                 Event::Key(key) => {
                     if let Some(intent) = demo_key(key) {
-                        if host.handle_key(intent, elapsed_ms(start)).map_err(to_io_error)? {
+                        if host
+                            .handle_key(intent, elapsed_ms(start))
+                            .map_err(to_io_error)?
+                        {
                             break;
                         }
                     }
@@ -93,7 +96,10 @@ fn demo_key(event: crossterm::event::KeyEvent) -> Option<DemoKey> {
 /// draggable, so nothing else needs the pointer.
 fn handle_mouse(host: &mut TrioApp, event: crossterm::event::MouseEvent, now_ms: f64) {
     if event.kind == MouseEventKind::Down(MouseButton::Left) {
-        host.press(ratatui::layout::Position::new(event.column, event.row), now_ms);
+        host.press(
+            ratatui::layout::Position::new(event.column, event.row),
+            now_ms,
+        );
     }
 }
 
@@ -119,9 +125,18 @@ fn check_offscreen() -> Result<(), String> {
         diff.push("no panel bodies were painted".to_owned());
     }
     if !host.unreadable().is_empty() {
-        diff.push(format!("panels cannot read the site: {:?}", host.unreadable()));
+        diff.push(format!(
+            "panels cannot read the site: {:?}",
+            host.unreadable()
+        ));
     }
-    for control in ["[agentic]", "[membrane]", "[okf-catalog]", "[solve]", "[reset]"] {
+    for control in [
+        "[agentic]",
+        "[membrane]",
+        "[okf-catalog]",
+        "[solve]",
+        "[reset]",
+    ] {
         if !frame.text.contains(control) {
             diff.push(format!("the header strip is missing {control}"));
         }
@@ -137,7 +152,9 @@ fn check_offscreen() -> Result<(), String> {
     // `g`.
     let grammar_lines = panel_body(&host, &frame, "grammar");
     if !grammar_lines.contains(LINES_GRAMMAR_MARK) {
-        diff.push(format!("the Grammar panel does not show the pest grammar: {grammar_lines:?}"));
+        diff.push(format!(
+            "the Grammar panel does not show the pest grammar: {grammar_lines:?}"
+        ));
     }
     if host.node_ids().len() != SITE_NODES {
         diff.push(format!(
@@ -153,7 +170,8 @@ fn check_offscreen() -> Result<(), String> {
     // pullback, so no position may move and at least one colour must.
     for step in 1..=RegimeId::ALL.len() {
         let regime = RegimeId::ALL[step % RegimeId::ALL.len()];
-        host.handle_key(DemoKey::NextRegime, step as f64).map_err(host_error)?;
+        host.handle_key(DemoKey::NextRegime, step as f64)
+            .map_err(host_error)?;
         host.advance(TRANSITION_MS as f64);
         if host.regime() != regime {
             diff.push(format!("`t` did not enter {regime}"));
@@ -178,7 +196,9 @@ fn check_offscreen() -> Result<(), String> {
         }
         frame = render(&mut host)?;
         if !frame.paints.iter().all(|paint| paint.bound) {
-            diff.push(format!("a panel body painted an unbound binding in {regime}"));
+            diff.push(format!(
+                "a panel body painted an unbound binding in {regime}"
+            ));
         }
         if !frame.brailled {
             diff.push(format!("the graph panel painted no braille in {regime}"));
@@ -203,7 +223,8 @@ fn check_offscreen() -> Result<(), String> {
     // re-solved from the arrangement on screen.
     let grammar = host.grammar_id();
     let seeded_positions = host.positions_2d();
-    host.handle_key(DemoKey::Grammar, 10.0).map_err(host_error)?;
+    host.handle_key(DemoKey::Grammar, 10.0)
+        .map_err(host_error)?;
     host.advance(TRANSITION_MS as f64);
     if host.grammar_id() == grammar {
         diff.push("`g` did not re-read the site with the next grammar".to_owned());
@@ -217,7 +238,9 @@ fn check_offscreen() -> Result<(), String> {
     frame = render(&mut host)?;
     let grammar_json = panel_body(&host, &frame, "grammar");
     if !grammar_json.contains(JSON_GRAMMAR_MARK) || grammar_json.contains(LINES_GRAMMAR_MARK) {
-        diff.push(format!("the Grammar panel did not follow `g` to the json grammar: {grammar_json:?}"));
+        diff.push(format!(
+            "the Grammar panel did not follow `g` to the json grammar: {grammar_json:?}"
+        ));
     }
     if !frame.brailled {
         diff.push("the graph panel painted no braille after `g`".to_owned());
@@ -230,7 +253,8 @@ fn check_offscreen() -> Result<(), String> {
     }
 
     // `l` solves from scratch, `r` clears the selection and solves again.
-    host.handle_key(DemoKey::Selection(1), 20.0).map_err(host_error)?;
+    host.handle_key(DemoKey::Selection(1), 20.0)
+        .map_err(host_error)?;
     if host.selected().is_none() {
         diff.push("`n` selected nothing".to_owned());
     }
@@ -246,7 +270,10 @@ fn check_offscreen() -> Result<(), String> {
     if diff.is_empty() {
         return Ok(());
     }
-    Err(format!("offscreen trio canary mismatch:\n{}", diff.join("\n")))
+    Err(format!(
+        "offscreen trio canary mismatch:\n{}",
+        diff.join("\n")
+    ))
 }
 
 /// One rendered frame, kept only for what the canary asserts.
@@ -281,13 +308,26 @@ fn render(host: &mut TrioApp) -> Result<Frame, String> {
     let buffer = terminal.backend().buffer().clone();
     let brailled = body_has_braille(&buffer, host.graph_rect());
     let text = buffer_text(&buffer);
-    let status = text.lines().next().unwrap_or_default().trim_end().to_owned();
-    Ok(Frame { buffer, brailled, text, status, paints: host.paints().to_vec() })
+    let status = text
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_owned();
+    Ok(Frame {
+        buffer,
+        brailled,
+        text,
+        status,
+        paints: host.paints().to_vec(),
+    })
 }
 
 /// The text one panel's body carries in the frame the canary just rendered.
 fn panel_body(host: &TrioApp, frame: &Frame, id: &str) -> String {
-    let Some(rect) = host.body_rect(id) else { return format!("<no body for {id}>") };
+    let Some(rect) = host.body_rect(id) else {
+        return format!("<no body for {id}>");
+    };
     (rect.y..rect.bottom())
         .flat_map(|y| (rect.x..rect.right()).map(move |x| (x, y)))
         .map(|(x, y)| frame.buffer[(x, y)].symbol())

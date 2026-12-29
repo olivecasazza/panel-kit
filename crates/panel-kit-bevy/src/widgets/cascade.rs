@@ -120,7 +120,8 @@ impl CascadeModel {
             path: self.selected_path.clone(),
             value,
         });
-        self.actions.push(CascadeAction::OpenChanged { open: false });
+        self.actions
+            .push(CascadeAction::OpenChanged { open: false });
     }
 
     /// Toggle the popup, resetting navigation when opening or closing.
@@ -209,8 +210,10 @@ pub struct CascadePlugin;
 
 impl Plugin for CascadePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<CascadeModel>()
-            .add_systems(Update, (handle_cascade_interaction, rebuild_cascade_ui).chain());
+        app.init_resource::<CascadeModel>().add_systems(
+            Update,
+            (handle_cascade_interaction, rebuild_cascade_ui).chain(),
+        );
     }
 }
 
@@ -313,10 +316,19 @@ fn row_role(model: &CascadeModel, column: usize, index: usize, key: &str) -> Cas
     if is_deepest && model.state.highlighted == Some(index) {
         return CascadeRowRole::Highlighted;
     }
-    if model.state.path.get(column).is_some_and(|segment| segment == key) {
+    if model
+        .state
+        .path
+        .get(column)
+        .is_some_and(|segment| segment == key)
+    {
         return CascadeRowRole::Expanded;
     }
-    if model.selected_path.get(column).is_some_and(|segment| segment == key) {
+    if model
+        .selected_path
+        .get(column)
+        .is_some_and(|segment| segment == key)
+    {
         return CascadeRowRole::Selected;
     }
 
@@ -379,7 +391,12 @@ mod tests {
 
         let mut keyed: Vec<(usize, Entity)> = found
             .into_iter()
-            .map(|entity| (app.world().get::<CascadeColumn>(entity).unwrap().index, entity))
+            .map(|entity| {
+                (
+                    app.world().get::<CascadeColumn>(entity).unwrap().index,
+                    entity,
+                )
+            })
             .collect();
         keyed.sort_by_key(|(index, _)| *index);
         keyed.into_iter().map(|(_, entity)| entity).collect()
@@ -424,7 +441,9 @@ mod tests {
     }
 
     fn trigger_of(app: &mut App) -> Entity {
-        let mut query = app.world_mut().query_filtered::<Entity, With<CascadeToggle>>();
+        let mut query = app
+            .world_mut()
+            .query_filtered::<Entity, With<CascadeToggle>>();
         query
             .iter(app.world())
             .next()
@@ -492,10 +511,7 @@ mod tests {
         let rendered = columns_of(&mut app);
         assert_eq!(rendered.len(), 2);
         let categories = entries_in(&app, rendered[1]);
-        let keys: Vec<&str> = categories
-            .iter()
-            .map(|entry| entry.key.as_str())
-            .collect();
+        let keys: Vec<&str> = categories.iter().map(|entry| entry.key.as_str()).collect();
         assert_eq!(keys, vec!["v74", "v72"]);
         assert!(categories.iter().all(|entry| entry.has_children));
 
@@ -511,10 +527,10 @@ mod tests {
         assert_eq!(leaves.len(), 2);
         assert!(leaves.iter().all(|entry| !entry.has_children));
         assert_eq!(leaves[0].value.as_deref(), Some("spot-walk-pbt-v74-000"));
-        assert_eq!(texts_under(app.world(), rendered[2]), vec![
-            "000 — real trot",
-            "001 — no gait"
-        ]);
+        assert_eq!(
+            texts_under(app.world(), rendered[2]),
+            vec!["000 — real trot", "001 — no gait"]
+        );
     }
 
     #[test]
@@ -529,7 +545,10 @@ mod tests {
         assert_eq!(rendered.len(), 3);
         assert_eq!(entries_in(&app, rendered[2]).len(), 2);
 
-        app.world_mut().resource_mut::<CascadeModel>().state.ascend();
+        app.world_mut()
+            .resource_mut::<CascadeModel>()
+            .state
+            .ascend();
         app.update();
 
         assert_eq!(columns_of(&mut app).len(), 2);
@@ -579,24 +598,33 @@ mod tests {
         assert_eq!(columns_of(&mut app).len(), 2);
 
         press_key(&mut app, "v74");
-        assert_eq!(model_of(&app).state.path, vec!["spot".to_string(), "v74".to_string()]);
+        assert_eq!(
+            model_of(&app).state.path,
+            vec!["spot".to_string(), "v74".to_string()]
+        );
         assert_eq!(columns_of(&mut app).len(), 3);
 
         press_key(&mut app, "spot-walk-pbt-v74-001");
         let model = model_of(&app);
-        assert_eq!(model.selected_path, vec!["spot".to_string(), "v74".to_string()]);
+        assert_eq!(
+            model.selected_path,
+            vec!["spot".to_string(), "v74".to_string()]
+        );
         assert_eq!(
             model.selected_value.as_deref(),
             Some("spot-walk-pbt-v74-001")
         );
         assert!(!model.state.open);
-        assert_eq!(model.actions, vec![
-            CascadeAction::Select {
-                path: vec!["spot".to_string(), "v74".to_string()],
-                value: "spot-walk-pbt-v74-001".to_string(),
-            },
-            CascadeAction::OpenChanged { open: false },
-        ]);
+        assert_eq!(
+            model.actions,
+            vec![
+                CascadeAction::Select {
+                    path: vec!["spot".to_string(), "v74".to_string()],
+                    value: "spot-walk-pbt-v74-001".to_string(),
+                },
+                CascadeAction::OpenChanged { open: false },
+            ]
+        );
 
         assert_eq!(columns_of(&mut app).len(), 0);
         let trigger = trigger_of(&mut app);

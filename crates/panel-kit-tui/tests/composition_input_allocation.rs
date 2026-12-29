@@ -7,7 +7,7 @@ use panel_kit_core::{
     FocusContext, Key, KeyChord, Mode, PanelCommand, PointerButton, PointerEvent, PointerEventKind,
 };
 use panel_kit_tui::widgets::{self, TuiHitBuffer};
-use panel_kit_tui::{TerminalCharset, ResolvedTuiTheme};
+use panel_kit_tui::{ResolvedTuiTheme, TerminalCharset};
 use ratatui::backend::TestBackend;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};

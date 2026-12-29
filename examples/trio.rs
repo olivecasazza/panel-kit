@@ -39,11 +39,11 @@ use panel_kit_grammar::Section;
 use panel_kit::{section_view, spec_workspace};
 
 #[allow(dead_code)]
-#[path = "support/trio_host.rs"]
-mod trio_host;
-#[allow(dead_code)]
 #[path = "support/graph_component.rs"]
 mod graph_component;
+#[allow(dead_code)]
+#[path = "support/trio_host.rs"]
+mod trio_host;
 
 use graph_component::graph_layout::solve;
 use graph_component::GraphComponent;
@@ -111,7 +111,11 @@ fn main() {
 /// The browser viewport, in the units the web backend projects in.
 fn browser_viewport() -> Viewport {
     let (width, height) = panel_kit::surface::viewport_size();
-    Viewport { width, height, units: Units::CssPx }
+    Viewport {
+        width,
+        height,
+        units: Units::CssPx,
+    }
 }
 
 /// The one element every panel body comes from: the external graph component
@@ -120,11 +124,19 @@ fn browser_viewport() -> Viewport {
 ///
 /// A binding the host does not resolve names itself rather than leaving a blank
 /// body, and a host that failed to start says so in every panel.
-fn host_content(host: Host, positions: Signal<Vec<[f32; 3]>>, id: &str, content: &ContentSpec) -> Element {
+fn host_content(
+    host: Host,
+    positions: Signal<Vec<[f32; 3]>>,
+    id: &str,
+    content: &ContentSpec,
+) -> Element {
     // The graph binding is read in its own guard, so the guard ends before the
     // component below re-reads the same signal.
     let graph = host.with(|state| {
-        state.as_ref().ok().is_some_and(|state| id == state.regime().graph_binding())
+        state
+            .as_ref()
+            .ok()
+            .is_some_and(|state| id == state.regime().graph_binding())
     });
     if graph {
         return rsx! { TrioGraph { host, positions } };
@@ -143,7 +155,12 @@ fn host_content(host: Host, positions: Signal<Vec<[f32; 3]>>, id: &str, content:
             }
         };
     };
-    if let ContentSpec::Editor { multiline, placeholder, .. } = content {
+    if let ContentSpec::Editor {
+        multiline,
+        placeholder,
+        ..
+    } = content
+    {
         return editor_body(state, id, *multiline, placeholder, section);
     }
     section_view::paint(id, section, content, None, Some(on_badge(&host)))
@@ -163,7 +180,11 @@ fn editor_body(
     let Section::Text(text) = section else {
         return panel_kit::canary::editor_placeholder(id, multiline, placeholder);
     };
-    let language = if id == trio_host::GRAMMAR { state.grammar_language() } else { "json" };
+    let language = if id == trio_host::GRAMMAR {
+        state.grammar_language()
+    } else {
+        "json"
+    };
     let key = format!("{}-{}-{id}", state.regime().label(), state.grammar_id());
     rsx! {
         MonacoEditor { key: "{key}", initial: "{text.text}", language: "{language}", read_only: true }
@@ -196,13 +217,29 @@ fn on_badge(host: &Host) -> EventHandler<BadgeAction> {
 /// leaves it alone and only recolours.
 #[component]
 fn TrioGraph(host: Host, positions: Signal<Vec<[f32; 3]>>) -> Element {
-    let model = use_memo(move || host.read().as_ref().map(TrioHost::graph).unwrap_or_default());
-    let layout = use_memo(move || host.read().as_ref().map(TrioHost::graph_layout).unwrap_or_default());
+    let model = use_memo(move || {
+        host.read()
+            .as_ref()
+            .map(TrioHost::graph)
+            .unwrap_or_default()
+    });
+    let layout = use_memo(move || {
+        host.read()
+            .as_ref()
+            .map(TrioHost::graph_layout)
+            .unwrap_or_default()
+    });
     let selected = use_memo(move || {
-        host.read().as_ref().ok().and_then(|state| state.selected().map(str::to_owned))
+        host.read()
+            .as_ref()
+            .ok()
+            .and_then(|state| state.selected().map(str::to_owned))
     });
     let component = use_memo(move || {
-        host.read().as_ref().ok().and_then(|state| state.components().first().cloned())
+        host.read()
+            .as_ref()
+            .ok()
+            .and_then(|state| state.components().first().cloned())
     });
     let on_event = EventHandler::new(move |event: ComponentEvent| {
         if let ComponentEvent::Select { node } = event {
@@ -244,7 +281,11 @@ fn retarget(host: &mut Host, positions: &mut Signal<Vec<[f32; 3]>>, seeded: bool
         Ok(state) => {
             let model = state.graph();
             let layout = state.graph_layout();
-            Some(solve(&model, &layout, if seeded { Some(&seed) } else { None }))
+            Some(solve(
+                &model,
+                &layout,
+                if seeded { Some(&seed) } else { None },
+            ))
         }
         Err(_) => None,
     });
@@ -319,13 +360,16 @@ fn App() -> Element {
     // The viewport observer captures the workspace it mounted with; a regime
     // switch installs a new one, so the signal is read per event instead.
     let observed = workspace;
-    let _viewport = panel_kit::surface::observe_viewport(EventHandler::new(move |size: Viewport| {
-        let current = observed.read();
-        spec_workspace::workspace_event_handler(&current).call(WorkspaceEvent::ViewportChanged {
-            size,
-            policy: current.resolved.surface.resize_policy,
-        });
-    }));
+    let _viewport =
+        panel_kit::surface::observe_viewport(EventHandler::new(move |size: Viewport| {
+            let current = observed.read();
+            spec_workspace::workspace_event_handler(&current).call(
+                WorkspaceEvent::ViewportChanged {
+                    size,
+                    policy: current.resolved.surface.resize_policy,
+                },
+            );
+        }));
 
     let mut switch_regime = move |regime: RegimeId| {
         let crossed = host.with_mut(|state| match state {
@@ -349,7 +393,9 @@ fn App() -> Element {
             if let Key::Character(character) = event.key() {
                 match character.as_str() {
                     "t" => {
-                        let next = host.with(|state| state.as_ref().ok().map(|state| next_regime(state.regime())));
+                        let next = host.with(|state| {
+                            state.as_ref().ok().map(|state| next_regime(state.regime()))
+                        });
                         if let Some(regime) = next {
                             switch_regime(regime);
                         }
@@ -421,8 +467,14 @@ fn App() -> Element {
         .unwrap_or_default();
 
     let header = host.with(|state| match state {
-        Ok(state) => Header { regime: state.regime(), status: state.status_line() },
-        Err(error) => Header { regime: RegimeId::Agentic, status: error.clone() },
+        Ok(state) => Header {
+            regime: state.regime(),
+            status: state.status_line(),
+        },
+        Err(error) => Header {
+            regime: RegimeId::Agentic,
+            status: error.clone(),
+        },
     });
 
     // rsx cannot nest iterator combinators producing rsx inside a for-loop.
@@ -445,7 +497,8 @@ fn App() -> Element {
         })
         .collect();
 
-    let binding_content = move |id: &str, content: &ContentSpec| host_content(host, positions, id, content);
+    let binding_content =
+        move |id: &str, content: &ContentSpec| host_content(host, positions, id, content);
 
     rsx! {
         style { {CSS} }

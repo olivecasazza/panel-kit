@@ -58,7 +58,10 @@ fn push_tsv(out: &mut String, text: &str) {
 
 /// A cell for CSV: quoted when it holds a comma, quote or line break.
 fn push_csv(out: &mut String, text: &str) {
-    if !text.bytes().any(|b| matches!(b, b',' | b'"' | b'\n' | b'\r')) {
+    if !text
+        .bytes()
+        .any(|b| matches!(b, b',' | b'"' | b'\n' | b'\r'))
+    {
         out.push_str(text);
         return;
     }
@@ -251,7 +254,13 @@ mod tests {
         let data = data_of(rows, width);
         let columns: Vec<usize> = (0..width).collect();
         let mut out = String::new();
-        write(&mut out, &data, headers, (0..rows.len()).collect(), &columns);
+        write(
+            &mut out,
+            &data,
+            headers,
+            (0..rows.len()).collect(),
+            &columns,
+        );
         out
     }
 

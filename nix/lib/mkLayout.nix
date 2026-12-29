@@ -57,8 +57,8 @@ let
   # Schema version this DSL emits; must track `LAYOUT_SCHEMA_VERSION`.
   schemaVersion = 2;
 
-  # Field bounds from panel-kit-core: tile_w in 1..=4, tile_h in 1..=6.
-  tileWMax = 4;
+  # Field bounds from panel-kit-core: tile_w in 1..=8, tile_h in 1..=6.
+  tileWMax = 8;
   tileHMax = 6;
 
   clamp = lo: hi: n: lib.max lo (lib.min hi n);

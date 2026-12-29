@@ -29,8 +29,8 @@ use panel_kit_core::widgets::charts::{five_num, BoxItemView, SeriesView};
 use panel_kit_core::widgets::table::TableView;
 use panel_kit_core::widgets::ContentSpec;
 use panel_kit_core::{
-    ChromeSpec, Charset as SpecCharset, FocusContext, Key, KeyChord, PanelCommand,
-    SnapPolicy, SpecPanelId, SurfaceCapabilities, SurfaceProfile,
+    Charset as SpecCharset, ChromeSpec, FocusContext, Key, KeyChord, PanelCommand, SnapPolicy,
+    SpecPanelId, SurfaceCapabilities, SurfaceProfile,
 };
 use panel_kit_tui::badge;
 use panel_kit_tui::charts::{boxplot, flame, gauges, time_series};
@@ -39,7 +39,7 @@ use panel_kit_tui::scroll::PanelScroll;
 #[cfg(not(target_arch = "wasm32"))]
 use panel_kit_tui::store::JsonFileLayoutStore;
 use panel_kit_tui::widgets::{self, TuiHitBuffer};
-use panel_kit_tui::{rect_from_region, TerminalCharset, ResolvedTuiTheme};
+use panel_kit_tui::{rect_from_region, ResolvedTuiTheme, TerminalCharset};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -522,7 +522,10 @@ impl ToposHost {
             widgets::panel::draw_resize_grip(frame, panel, None, &self.theme, &mut self.hits);
             let body = body.intersection(workspace);
             if body.width > 0 && body.height > 0 {
-                self.jobs.push(BodyJob { body, key: panel.key });
+                self.jobs.push(BodyJob {
+                    body,
+                    key: panel.key,
+                });
             }
         }
         widgets::dock::draw_dock(
@@ -538,13 +541,9 @@ impl ToposHost {
             &mut self.hits,
         );
 
-
         widgets::root::draw_workspace_scrollbar(frame, &projected, &self.theme);
         self.paint_bodies(frame);
-        self.draw_header(
-            frame,
-            Rect::new(area.x, area.y, area.width, HEADER_ROWS),
-        );
+        self.draw_header(frame, Rect::new(area.x, area.y, area.width, HEADER_ROWS));
         Ok(())
     }
 
@@ -617,11 +616,7 @@ impl ToposHost {
             };
         }
 
-        let mut shown: u16 = self
-            .header_items
-            .iter()
-            .map(|item| item.width + 1)
-            .sum();
+        let mut shown: u16 = self.header_items.iter().map(|item| item.width + 1).sum();
         let mut first = 0;
         while shown > area.width && first < self.header_items.len() {
             shown -= self.header_items[first].width + 1;
@@ -725,10 +720,7 @@ impl ToposHost {
     }
 }
 
-fn build_header_items(
-    toposes: Vec<&'static str>,
-    grammars: Vec<&'static str>,
-) -> Vec<HeaderItem> {
+fn build_header_items(toposes: Vec<&'static str>, grammars: Vec<&'static str>) -> Vec<HeaderItem> {
     let mut items = Vec::with_capacity(toposes.len() + grammars.len() + 3);
     for spec_id in toposes {
         items.push(HeaderItem::new(
@@ -868,7 +860,10 @@ fn wrapped_lines(text: &str, width: u16, theme: &ResolvedTuiTheme) -> Vec<Line<'
                     let space = usize::from(filled > 0 && index == 0);
                     let cells = piece.chars().count();
                     if filled > 0 && filled + space + cells > limit {
-                        lines.push(Line::from(Span::styled(std::mem::take(&mut current), style)));
+                        lines.push(Line::from(Span::styled(
+                            std::mem::take(&mut current),
+                            style,
+                        )));
                         current.clone_from(&indent);
                         filled = 0;
                     }
@@ -920,9 +915,8 @@ fn restored(
             resolved.initial.viewport.height,
         ),
     };
-    restore_snapshot(store, defaults, &resolved.catalog, context).unwrap_or_else(|_| {
-        resolved.initial.clone()
-    })
+    restore_snapshot(store, defaults, &resolved.catalog, context)
+        .unwrap_or_else(|_| resolved.initial.clone())
 }
 
 #[cfg(not(target_arch = "wasm32"))]

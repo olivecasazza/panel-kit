@@ -13,11 +13,18 @@ OUT_DIR defaults to target/visual-parity. Run inside `nix develop`.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+    let result = match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
         ["check"] => check(&workspace_root().join("target/visual-parity")),
         ["check", out] => check(Path::new(out)),
-        ["compare", web, bevy, out] => compare_files(Path::new(web), Path::new(bevy), Path::new(out))
-            .map(|comparison| verdict(&comparison, Path::new(out))),
+        ["compare", web, bevy, out] => {
+            compare_files(Path::new(web), Path::new(bevy), Path::new(out))
+                .map(|comparison| verdict(&comparison, Path::new(out)))
+        }
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -55,7 +62,10 @@ fn verdict(comparison: &Comparison, out: &Path) -> bool {
         pass += p;
         fail += f;
     }
-    println!("pass {pass} fail {fail} -> {}", out.join("report.md").display());
+    println!(
+        "pass {pass} fail {fail} -> {}",
+        out.join("report.md").display()
+    );
     for row in comparison.failures() {
         println!(
             "  FAIL {} | {} | {}: web {} bevy {} ({})",

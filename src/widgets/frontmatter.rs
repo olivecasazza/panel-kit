@@ -41,8 +41,7 @@ pub fn fm_value_cell(value: &Value) -> Element {
         Value::String(s) => rsx! { div { class: "pk-fmtext", "{s}" } },
         Value::Null => rsx! { span { class: "pk-pill-note", "—" } },
         Value::Object(_) | Value::Array(_) => {
-            let pretty =
-                serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string());
+            let pretty = serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string());
             rsx! { pre { class: "pk-fmjson", "{pretty}" } }
         }
         // Scalars are chip-walker territory — unreachable under normal flow.

@@ -225,7 +225,9 @@ mod tests {
 
     #[test]
     fn a_blank_agent_is_not_a_fact() {
-        let e = Event::new("l:1", 0, EventKind::Note).agent("  ").summary(" ");
+        let e = Event::new("l:1", 0, EventKind::Note)
+            .agent("  ")
+            .summary(" ");
         let labels: Vec<_> = event_facts(&e, 40).iter().map(|f| f.label).collect();
         assert!(!labels.contains(&"agent") && !labels.contains(&"text"));
     }

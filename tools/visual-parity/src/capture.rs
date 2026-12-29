@@ -58,13 +58,22 @@ pub fn capture_bevy(png: &Path) -> Result<()> {
     require_spec_env()?;
     let mut command = cargo();
     command
-        .args(["run", "--quiet", "-p", "panel-kit-bevy", "--example", "workspace"])
+        .args([
+            "run",
+            "--quiet",
+            "-p",
+            "panel-kit-bevy",
+            "--example",
+            "workspace",
+        ])
         .env("PANEL_KIT_BEVY_SCREENSHOT", png);
     run(command, "Bevy capture")?;
     [png.to_path_buf(), png.with_extension("png.nodes.jsonl")]
         .iter()
         .find(|path| !path.exists())
-        .map_or(Ok(()), |path| Err(format!("Bevy capture wrote no {}", path.display())))
+        .map_or(Ok(()), |path| {
+            Err(format!("Bevy capture wrote no {}", path.display()))
+        })
 }
 
 /// Build the web canary into `site` as a static site: wasm-bindgen output
@@ -91,7 +100,14 @@ pub fn build_web(site: &Path) -> Result<()> {
     let wasm = target.join("wasm32-unknown-unknown/release/examples/workspace.wasm");
     let mut bindgen = Command::new("wasm-bindgen");
     bindgen
-        .args(["--target", "web", "--no-typescript", "--out-name", "app", "--out-dir"])
+        .args([
+            "--target",
+            "web",
+            "--no-typescript",
+            "--out-name",
+            "app",
+            "--out-dir",
+        ])
         .arg(site)
         .arg(&wasm);
     run(bindgen, "wasm-bindgen (from `nix develop`)")?;
@@ -118,10 +134,16 @@ pub fn capture_web(site: &Path, png: &Path) -> Result<()> {
         "Emulation.setEmulatedMedia",
         json!({ "features": [{ "name": "prefers-reduced-motion", "value": "reduce" }] }),
     )?;
-    page.call("Page.navigate", json!({ "url": format!("http://{address}/index.html") }))?;
+    page.call(
+        "Page.navigate",
+        json!({ "url": format!("http://{address}/index.html") }),
+    )?;
 
     let deadline = Instant::now() + Duration::from_secs(60);
-    while page.evaluate("document.querySelectorAll('.panel').length")?.as_u64() == Some(0)
+    while page
+        .evaluate("document.querySelectorAll('.panel').length")?
+        .as_u64()
+        == Some(0)
         || page.evaluate("document.readyState")?.as_str() != Some("complete")
     {
         if Instant::now() > deadline {
@@ -145,12 +167,14 @@ pub fn capture_web(site: &Path, png: &Path) -> Result<()> {
     let dump = page.evaluate(DUMP_JS)?;
     let dump = dump.as_str().ok_or("DOM dump returned no text")?;
     let path = png.with_extension("png.nodes.jsonl");
-    std::fs::write(&path, format!("{dump}\n")).map_err(|error| format!("{}: {error}", path.display()))
+    std::fs::write(&path, format!("{dump}\n"))
+        .map_err(|error| format!("{}: {error}", path.display()))
 }
 
 /// Serve `root` on an ephemeral loopback port for the life of the process.
 fn serve(root: PathBuf) -> Result<String> {
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(|error| format!("static server: {error}"))?;
+    let listener =
+        TcpListener::bind("127.0.0.1:0").map_err(|error| format!("static server: {error}"))?;
     let address = listener
         .local_addr()
         .map_err(|error| format!("static server: {error}"))?
@@ -175,7 +199,11 @@ fn respond(mut stream: TcpStream, root: &Path) -> std::io::Result<()> {
         header.clear();
     }
     let path = request.split_whitespace().nth(1).unwrap_or("/");
-    let path = path.split('?').next().unwrap_or(path).trim_start_matches('/');
+    let path = path
+        .split('?')
+        .next()
+        .unwrap_or(path)
+        .trim_start_matches('/');
     let file = root.join(if path.is_empty() { "index.html" } else { path });
     let body = if path.split('/').any(|part| part == "..") {
         None
@@ -183,7 +211,9 @@ fn respond(mut stream: TcpStream, root: &Path) -> std::io::Result<()> {
         std::fs::read(&file).ok()
     };
     let Some(body) = body else {
-        return stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        return stream.write_all(
+            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
     };
     let mime = match file.extension().and_then(|ext| ext.to_str()) {
         Some("html") => "text/html; charset=utf-8",
@@ -218,15 +248,23 @@ impl Chrome {
             return Ok(mac.into());
         }
         let path = std::env::var_os("PATH").unwrap_or_default();
-        ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]
-            .iter()
-            .flat_map(|name| std::env::split_paths(&path).map(move |dir| dir.join(name)))
-            .find(|candidate| candidate.exists())
-            .ok_or_else(|| "no Chrome found: set PANEL_KIT_CHROME to a Chrome or Chromium binary".into())
+        [
+            "google-chrome",
+            "google-chrome-stable",
+            "chromium",
+            "chromium-browser",
+        ]
+        .iter()
+        .flat_map(|name| std::env::split_paths(&path).map(move |dir| dir.join(name)))
+        .find(|candidate| candidate.exists())
+        .ok_or_else(|| {
+            "no Chrome found: set PANEL_KIT_CHROME to a Chrome or Chromium binary".into()
+        })
     }
 
     fn launch() -> Result<Self> {
-        let profile = std::env::temp_dir().join(format!("visual-parity-chrome-{}", std::process::id()));
+        let profile =
+            std::env::temp_dir().join(format!("visual-parity-chrome-{}", std::process::id()));
         let mut child = Command::new(Self::executable()?)
             .args([
                 "--headless=new",
@@ -246,7 +284,11 @@ impl Chrome {
         let mut line = String::new();
         let endpoint = loop {
             line.clear();
-            if stderr.read_line(&mut line).map_err(|error| format!("Chrome stderr: {error}"))? == 0 {
+            if stderr
+                .read_line(&mut line)
+                .map_err(|error| format!("Chrome stderr: {error}"))?
+                == 0
+            {
                 let _ = child.kill();
                 return Err("Chrome exited before printing its DevTools endpoint".into());
             }
@@ -255,7 +297,10 @@ impl Chrome {
             }
         };
         std::thread::spawn(move || {
-            let _ = std::io::copy(&mut stderr.into_inner().take(u64::MAX), &mut std::io::sink());
+            let _ = std::io::copy(
+                &mut stderr.into_inner().take(u64::MAX),
+                &mut std::io::sink(),
+            );
         });
         Ok(Self {
             child,
@@ -265,8 +310,8 @@ impl Chrome {
     }
 
     fn open_page(&self) -> Result<Page> {
-        let (socket, _) =
-            tungstenite::connect(self.endpoint.as_str()).map_err(|error| format!("DevTools connect: {error}"))?;
+        let (socket, _) = tungstenite::connect(self.endpoint.as_str())
+            .map_err(|error| format!("DevTools connect: {error}"))?;
         if let MaybeTlsStream::Plain(stream) = socket.get_ref() {
             let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
         }
@@ -281,7 +326,9 @@ impl Chrome {
             json!({ "targetId": target["targetId"], "flatten": true }),
         )?;
         page.session = attached["sessionId"].as_str().map(str::to_owned);
-        page.session.as_ref().ok_or("DevTools attach returned no session")?;
+        page.session
+            .as_ref()
+            .ok_or("DevTools attach returned no session")?;
         Ok(page)
     }
 }
@@ -313,11 +360,15 @@ impl Page {
             .send(Message::Text(message.to_string()))
             .map_err(|error| format!("{method}: {error}"))?;
         loop {
-            let reply = self.socket.read().map_err(|error| format!("{method}: {error}"))?;
+            let reply = self
+                .socket
+                .read()
+                .map_err(|error| format!("{method}: {error}"))?;
             let Message::Text(text) = reply else {
                 continue;
             };
-            let value: Value = serde_json::from_str(&text).map_err(|error| format!("{method}: {error}"))?;
+            let value: Value =
+                serde_json::from_str(&text).map_err(|error| format!("{method}: {error}"))?;
             if value["id"].as_u64() != Some(id) {
                 continue;
             }

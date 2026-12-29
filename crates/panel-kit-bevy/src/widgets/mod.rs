@@ -19,6 +19,7 @@ pub mod graph;
 mod raster;
 pub mod scroll;
 pub mod spinner;
+pub mod statechart;
 pub mod text;
 pub mod time_series;
 pub mod trace;
@@ -27,11 +28,11 @@ use crate::fonts::{fallback_font, BOLD_FONT};
 use crate::theme::BevyTheme;
 use bevy::text::LineHeight;
 use panel_kit_core::badge::{display_label, BadgeKind, BadgeSpec};
-use panel_kit_core::widgets::badge::{perceived_brightness, tint_over};
 use panel_kit_core::theme::ThemeColor;
+use panel_kit_core::widgets::badge::{perceived_brightness, tint_over};
+use panel_kit_core::widgets::data_table::TableDefaults;
 use panel_kit_core::widgets::meter::MeterModel;
 use panel_kit_core::widgets::status::StatusModel;
-use panel_kit_core::widgets::data_table::TableDefaults;
 use panel_kit_core::widgets::table::TableModel;
 
 /// The badge stroke colour (`--badge-c`). A community tint strokes with its
@@ -49,7 +50,9 @@ fn badge_color(spec: &BadgeSpec, theme: &BevyTheme) -> Color {
         BadgeKind::Folder => theme.text_muted,
         BadgeKind::Entity { .. } | BadgeKind::Date => theme.tertiary,
         BadgeKind::Wikilink { resolved: true, .. } => theme.info,
-        BadgeKind::Wikilink { resolved: false, .. } => theme.error,
+        BadgeKind::Wikilink {
+            resolved: false, ..
+        } => theme.error,
         BadgeKind::Url { .. } | BadgeKind::Status => theme.success,
         BadgeKind::Generic => theme.border,
     }
@@ -287,7 +290,10 @@ pub fn row(parent: &mut ChildSpawnerCommands, build: impl FnOnce(&mut ChildSpawn
 
 /// A row whose children sit side by side from the left, like inline spans in
 /// a TUI line or web text.
-pub fn inline_row(parent: &mut ChildSpawnerCommands, build: impl FnOnce(&mut ChildSpawnerCommands)) {
+pub fn inline_row(
+    parent: &mut ChildSpawnerCommands,
+    build: impl FnOnce(&mut ChildSpawnerCommands),
+) {
     parent
         .spawn(Node {
             flex_direction: FlexDirection::Row,
@@ -378,7 +384,10 @@ impl TextStyle {
 
     /// With a line height of `line_height` times the size.
     pub fn line_height(self, line_height: f32) -> Self {
-        Self { line_height, ..self }
+        Self {
+            line_height,
+            ..self
+        }
     }
 
     /// In the bold face.
@@ -694,7 +703,10 @@ mod tests {
     }
 
     fn border_color(world: &World, chip: Entity) -> Color {
-        world.get::<BorderColor>(chip).expect("chip border colour").0
+        world
+            .get::<BorderColor>(chip)
+            .expect("chip border colour")
+            .0
     }
 
     /// Each kind strokes in its `.badge-*` slot (CSS L452-460); wikilink and
@@ -756,7 +768,10 @@ mod tests {
         for (index, chip) in chips.iter().enumerate() {
             assert_color(border_color(&world, *chip), stroke[index]);
             assert_color(background(&world, *chip), theme.background);
-            assert_color(painted_text_color(&world, chip_text(&world, *chip)), ink[index]);
+            assert_color(
+                painted_text_color(&world, chip_text(&world, *chip)),
+                ink[index],
+            );
         }
     }
 
@@ -770,7 +785,10 @@ mod tests {
         let (world, chips) = chips_with(theme.clone(), world_specs);
         assert_eq!(chips.len(), 2);
 
-        let strip = world.get::<ChildOf>(chips[0]).expect("chip has a strip").parent();
+        let strip = world
+            .get::<ChildOf>(chips[0])
+            .expect("chip has a strip")
+            .parent();
         let strip_node = node(&world, strip);
         assert_eq!(strip_node.flex_direction, FlexDirection::Row);
         assert_eq!(strip_node.flex_wrap, FlexWrap::Wrap);
@@ -820,8 +838,14 @@ mod tests {
 
         let (world, chips) = chips_with(theme.clone(), vec![dark, light]);
         assert_color(background(&world, chips[0]), Color::srgb_u8(203, 77, 93));
-        assert_color(border_color(&world, chips[0]), Color::srgb_u8(219, 130, 142));
-        assert_color(painted_text_color(&world, chip_text(&world, chips[0])), theme.text);
+        assert_color(
+            border_color(&world, chips[0]),
+            Color::srgb_u8(219, 130, 142),
+        );
+        assert_color(
+            painted_text_color(&world, chip_text(&world, chips[0])),
+            theme.text,
+        );
         assert_color(
             painted_text_color(&world, chip_text(&world, chips[1])),
             theme.background,
@@ -902,7 +926,10 @@ mod tests {
 
             let row_labels = children(&world, labels);
             assert_eq!(
-                row_labels.iter().map(|e| label(&world, *e)).collect::<Vec<_>>(),
+                row_labels
+                    .iter()
+                    .map(|e| label(&world, *e))
+                    .collect::<Vec<_>>(),
                 ["cpu", "42%"]
             );
             assert_eq!(font_size(&world, row_labels[0]), 11.0);
@@ -977,5 +1004,4 @@ mod tests {
             assert_color(painted_text_color(&world, parts[2]), theme.text_muted);
         }
     }
-
 }

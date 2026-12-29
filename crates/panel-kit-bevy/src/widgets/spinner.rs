@@ -55,8 +55,10 @@ fn ring_image(top_only: bool) -> Image {
             let mut covered = 0;
             for sy in 0..SAMPLES {
                 for sx in 0..SAMPLES {
-                    let px = (x as f32 + (sx as f32 + 0.5) / SAMPLES as f32) / RING_TEXELS as f32 - outer;
-                    let py = (y as f32 + (sy as f32 + 0.5) / SAMPLES as f32) / RING_TEXELS as f32 - outer;
+                    let px = (x as f32 + (sx as f32 + 0.5) / SAMPLES as f32) / RING_TEXELS as f32
+                        - outer;
+                    let py = (y as f32 + (sy as f32 + 0.5) / SAMPLES as f32) / RING_TEXELS as f32
+                        - outer;
                     let r = (px * px + py * py).sqrt();
                     let top = py < 0.0 && px.abs() <= -py;
                     if r <= outer && r >= inner && (!top_only || top) {
@@ -236,7 +238,10 @@ mod tests {
         let (app, root) = render("indexing", 10);
         let texts = drawn_texts(&app, spinner_row(&app, root));
         assert_eq!(
-            texts.iter().map(|text| text.content.as_str()).collect::<Vec<_>>(),
+            texts
+                .iter()
+                .map(|text| text.content.as_str())
+                .collect::<Vec<_>>(),
             vec!["⠋", "indexing"]
         );
     }

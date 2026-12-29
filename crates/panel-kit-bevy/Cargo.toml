@@ -1,6 +1,6 @@
 [package]
 name = "panel-kit-bevy"
-version = "0.1.0"
+version = "2.5.0"
 edition = "2021"
 license = "MIT"
 description = "First-class Bevy binding for panel-kit: the renderer-agnostic panel-workspace state machine as a Bevy resource"
@@ -12,9 +12,9 @@ categories = ["gui", "game-development"]
 autoexamples = false
 
 [dependencies]
-panel-kit-core = { version = "1.1.1", path = "../panel-kit-core", features = ["spec-json"] }
+panel-kit-core = { version = "2.5.0", path = "../panel-kit-core", features = ["spec-json"] }
 # Solves positions for inline graph bodies (`widgets::graph`).
-panel-kit-graph-layout = { version = "0.1.0", path = "../panel-kit-graph-layout" }
+panel-kit-graph-layout = { version = "2.5.0", path = "../panel-kit-graph-layout" }
 # Lean Bevy surface: the ECS/app core plus the UI rendering stack. Rendering
 # (the `render` module) activates `bevy_ui`, which pulls bevy_render (wgpu),
 # bevy_text, bevy_asset, and bevy_core_pipeline transitively; `default_font`

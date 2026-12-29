@@ -19,7 +19,9 @@ use serde::{Deserialize, Serialize};
 use wgpu::util::DeviceExt;
 
 use crate::layout::algorithms::gpu_force::{futures_channel, CsrInput};
-use crate::layout::layout_trait::{LayoutDescriptor, LayoutKind, LayoutRequirements, PhysicsLayout};
+use crate::layout::layout_trait::{
+    LayoutDescriptor, LayoutKind, LayoutRequirements, PhysicsLayout,
+};
 use crate::types::Graph;
 
 /// Particle species of the coarse-grained lipid model.
@@ -73,11 +75,7 @@ impl Default for AmphiphileOptions {
             temperature: 6.0,
             cutoff: 100.0,
             sigma: 40.0,
-            epsilon: [
-                [40.0, -1.0, 20.0],
-                [-1.0, 160.0, -1.0],
-                [20.0, -1.0, 8.0],
-            ],
+            epsilon: [[40.0, -1.0, 20.0], [-1.0, 160.0, -1.0], [20.0, -1.0, 8.0]],
             bond_k: 0.0,
             bond_len: 40.0,
             gravity: 0.02,
@@ -137,7 +135,11 @@ pub struct AmphiphileLayout {
 
 impl AmphiphileLayout {
     pub fn new(options: AmphiphileOptions) -> Self {
-        Self { options, state: None, halted: false }
+        Self {
+            options,
+            state: None,
+            halted: false,
+        }
     }
 
     pub fn options(&self) -> &AmphiphileOptions {
@@ -160,9 +162,17 @@ impl AmphiphileLayout {
             return Err("layout not initialised".to_string());
         };
         if species.len() != state.n_nodes as usize {
-            return Err(format!("set_species: got {} entries, expected {}", species.len(), state.n_nodes));
+            return Err(format!(
+                "set_species: got {} entries, expected {}",
+                species.len(),
+                state.n_nodes
+            ));
         }
-        queue.write_buffer(&state.species, 0, bytemuck::cast_slice(&species_words(species)));
+        queue.write_buffer(
+            &state.species,
+            0,
+            bytemuck::cast_slice(&species_words(species)),
+        );
         self.halted = false;
         Ok(())
     }
@@ -182,7 +192,10 @@ impl AmphiphileLayout {
         }
         if let Some(p) = input.positions {
             if p.len() != n * 3 {
-                return Err(format!("amphiphile: {} positions for {n} nodes", p.len() / 3));
+                return Err(format!(
+                    "amphiphile: {} positions for {n} nodes",
+                    p.len() / 3
+                ));
             }
             let mut padded = vec![0.0_f32; n * 4];
             for i in 0..n {
@@ -198,14 +211,24 @@ impl AmphiphileLayout {
         };
         let (offsets, neighbors) = csr(n, input.edges);
         let rng: Vec<u32> = (0..n as u64)
-            .map(|i| (self.options.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(i.wrapping_mul(0x632B_E59B_D9B4_E019)) >> 11) as u32 | 1)
+            .map(|i| {
+                (self
+                    .options
+                    .seed
+                    .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                    .wrapping_add(i.wrapping_mul(0x632B_E59B_D9B4_E019))
+                    >> 11) as u32
+                    | 1
+            })
             .collect();
 
         let storage = |label: &str, bytes: &[u8]| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some(label),
                 contents: bytes,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_DST
+                    | wgpu::BufferUsages::COPY_SRC,
             })
         };
         let zero4 = vec![0.0_f32; n * 4];
@@ -213,7 +236,10 @@ impl AmphiphileLayout {
         let forces = storage("amphiphile/forces", bytemuck::cast_slice(&zero4));
         let species_buf = storage("amphiphile/species", bytemuck::cast_slice(&species));
         let edge_offsets = storage("amphiphile/edge_offsets", bytemuck::cast_slice(&offsets));
-        let edge_neighbors = storage("amphiphile/edge_neighbors", bytemuck::cast_slice(&nonempty(&neighbors)));
+        let edge_neighbors = storage(
+            "amphiphile/edge_neighbors",
+            bytemuck::cast_slice(&nonempty(&neighbors)),
+        );
         let rng_buf = storage("amphiphile/rng", bytemuck::cast_slice(&rng));
         let energy = storage("amphiphile/energy", bytemuck::cast_slice(&vec![0.0_f32; n]));
         let params = device.create_buffer(&wgpu::BufferDescriptor {
@@ -228,7 +254,9 @@ impl AmphiphileLayout {
                 binding,
                 visibility: wgpu::ShaderStages::COMPUTE,
                 ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: matches!(binding, 3 | 4 | 5) },
+                    ty: wgpu::BufferBindingType::Storage {
+                        read_only: matches!(binding, 3 | 4 | 5),
+                    },
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
@@ -287,7 +315,10 @@ impl AmphiphileLayout {
             integrate_pipeline,
             bind_group: device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: None,
-                layout: &device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[] }),
+                layout: &device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: None,
+                    entries: &[],
+                }),
                 entries: &[],
             }),
             step_index: 0,
@@ -306,7 +337,9 @@ impl AmphiphileLayout {
         encoder: &mut wgpu::CommandEncoder,
         _positions_buf: &wgpu::Buffer,
     ) {
-        let Some(state) = self.state.as_mut() else { return };
+        let Some(state) = self.state.as_mut() else {
+            return;
+        };
         if self.halted {
             return;
         }
@@ -361,7 +394,9 @@ impl AmphiphileLayout {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("amphiphile/readback") });
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("amphiphile/readback"),
+        });
         encoder.copy_buffer_to_buffer(positions_buf, 0, &staging, 0, state.pos_buf_size);
         queue.submit(Some(encoder.finish()));
         let slice = staging.slice(..);
@@ -369,7 +404,10 @@ impl AmphiphileLayout {
         slice.map_async(wgpu::MapMode::Read, move |res| tx.send(res));
         #[cfg(not(target_arch = "wasm32"))]
         device.poll(wgpu::Maintain::Wait);
-        rx.recv().await.map_err(|_| "map channel dropped".to_string())?.map_err(|e| format!("buffer map failed: {e:?}"))?;
+        rx.recv()
+            .await
+            .map_err(|_| "map channel dropped".to_string())?
+            .map_err(|e| format!("buffer map failed: {e:?}"))?;
         let data = slice.get_mapped_range();
         let floats = bytemuck::cast_slice::<u8, f32>(&data).to_vec();
         drop(data);
@@ -383,7 +421,11 @@ fn species_words(species: &[Species]) -> Vec<u32> {
 }
 
 fn nonempty(words: &[u32]) -> Vec<u32> {
-    if words.is_empty() { vec![0] } else { words.to_vec() }
+    if words.is_empty() {
+        vec![0]
+    } else {
+        words.to_vec()
+    }
 }
 
 /// Undirected CSR from `[s0, t0, s1, t1, ...]`; out-of-range endpoints are dropped.
@@ -416,7 +458,10 @@ fn csr(n: usize, edges: &[u32]) -> (Vec<u32>, Vec<u32>) {
 
 fn bind_group(device: &wgpu::Device, state: &State, positions: &wgpu::Buffer) -> wgpu::BindGroup {
     fn entry(binding: u32, buffer: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
-        wgpu::BindGroupEntry { binding, resource: buffer.as_entire_binding() }
+        wgpu::BindGroupEntry {
+            binding,
+            resource: buffer.as_entire_binding(),
+        }
     }
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("amphiphile_bg"),
@@ -546,7 +591,9 @@ mod tests {
                 &wgpu::DeviceDescriptor {
                     label: Some("test/amphiphile"),
                     required_features: wgpu::Features::empty(),
-                    required_limits: crate::layout::algorithms::gpu_force::gpu_force_device_limits(&adapter.limits()),
+                    required_limits: crate::layout::algorithms::gpu_force::gpu_force_device_limits(
+                        &adapter.limits(),
+                    ),
                     memory_hints: wgpu::MemoryHints::Performance,
                 },
                 None,
@@ -571,7 +618,9 @@ mod tests {
         device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("test/positions"),
             size: (n * 16) as u64,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_SRC
+                | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         })
     }
@@ -587,20 +636,34 @@ mod tests {
         let n = species.len();
         let positions = positions_buffer(&device, n);
         let seed = random_box(n, (n as f32).cbrt() * options.sigma * 1.6, 7);
-        let input = CsrInput { n_nodes: n as u32, edges, positions: Some(&seed), node_physics: None, edge_physics: None, species: Some(species) };
+        let input = CsrInput {
+            n_nodes: n as u32,
+            edges,
+            positions: Some(&seed),
+            node_physics: None,
+            edge_physics: None,
+            species: Some(species),
+        };
         let mut layout = AmphiphileLayout::new(options);
-        layout.init_with_device_csr(&device, &queue, &input, &positions).expect("init");
+        layout
+            .init_with_device_csr(&device, &queue, &input, &positions)
+            .expect("init");
         for call in 0..calls {
             if let Some((at, ref table)) = retune {
                 if call == at {
                     layout.set_species(&queue, table).expect("retune");
                 }
             }
-            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("test/step") });
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("test/step"),
+            });
             layout.step_with_encoder(&device, &queue, &mut encoder, &positions);
             queue.submit(Some(encoder.finish()));
         }
-        let flat = layout.read_back_positions(&device, &queue, &positions).await.ok()?;
+        let flat = layout
+            .read_back_positions(&device, &queue, &positions)
+            .await
+            .ok()?;
         Some(flat.chunks_exact(4).map(|c| [c[0], c[1], c[2]]).collect())
     }
 
@@ -622,7 +685,12 @@ mod tests {
     fn mean_nn(points: &[[f32; 3]]) -> f32 {
         let mut total = 0.0;
         for (i, a) in points.iter().enumerate() {
-            let nn = points.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, b)| dist(*a, *b)).fold(f32::INFINITY, f32::min);
+            let nn = points
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| *j != i)
+                .map(|(_, b)| dist(*a, *b))
+                .fold(f32::INFINITY, f32::min);
             total += nn;
         }
         total / points.len() as f32
@@ -666,19 +734,34 @@ mod tests {
     #[test]
     fn tails_cluster_and_heads_stay_out() {
         let species = mixture(60, 60, 200);
-        let Some(points) = pollster::block_on(run(&species, &[], AmphiphileOptions::default(), 400, None)) else { return };
+        let Some(points) =
+            pollster::block_on(run(&species, &[], AmphiphileOptions::default(), 400, None))
+        else {
+            return;
+        };
         let sigma = AmphiphileOptions::default().sigma;
         let tails: Vec<_> = points[..60].to_vec();
         let heads: Vec<_> = points[60..120].to_vec();
         let nn = mean_nn(&tails);
         let head_to_tail = heads
             .iter()
-            .map(|h| tails.iter().map(|t| dist(*h, *t)).fold(f32::INFINITY, f32::min))
+            .map(|h| {
+                tails
+                    .iter()
+                    .map(|t| dist(*h, *t))
+                    .fold(f32::INFINITY, f32::min)
+            })
             .sum::<f32>()
             / heads.len() as f32;
         println!("tail nn {nn:.1}, head->nearest tail {head_to_tail:.1} (sigma {sigma})");
-        assert!(nn < 1.5 * sigma, "tails gather: nearest-neighbour {nn} vs sigma {sigma}");
-        assert!(head_to_tail > nn, "heads keep out of the tail aggregates: {head_to_tail} vs tail spacing {nn}");
+        assert!(
+            nn < 1.5 * sigma,
+            "tails gather: nearest-neighbour {nn} vs sigma {sigma}"
+        );
+        assert!(
+            head_to_tail > nn,
+            "heads keep out of the tail aggregates: {head_to_tail} vs tail spacing {nn}"
+        );
     }
 
     #[test]
@@ -692,9 +775,14 @@ mod tests {
             edges.extend([2 * i as u32, 2 * i as u32 + 1]);
         }
         species.extend(std::iter::repeat(Species::Solvent).take(150));
-        let options = AmphiphileOptions { bond_k: 30.0, ..AmphiphileOptions::default() };
+        let options = AmphiphileOptions {
+            bond_k: 30.0,
+            ..AmphiphileOptions::default()
+        };
         let sigma = options.sigma;
-        let Some(points) = pollster::block_on(run(&species, &edges, options, 600, None)) else { return };
+        let Some(points) = pollster::block_on(run(&species, &edges, options, 600, None)) else {
+            return;
+        };
         let tails: Vec<[f32; 3]> = (0..n).map(|i| points[2 * i + 1]).collect();
         let heads: Vec<[f32; 3]> = (0..n).map(|i| points[2 * i]).collect();
         let groups = clusters(&tails, 1.3 * sigma);
@@ -704,11 +792,18 @@ mod tests {
             let c = centroid(&members);
             let tail_r = members.iter().map(|p| dist(*p, c)).sum::<f32>() / members.len() as f32;
             let head_r = g.iter().map(|i| dist(heads[*i], c)).sum::<f32>() / g.len() as f32;
-            println!("cluster of {} tails: tail radius {tail_r:.1}, head radius {head_r:.1}", g.len());
+            println!(
+                "cluster of {} tails: tail radius {tail_r:.1}, head radius {head_r:.1}",
+                g.len()
+            );
             assert!(head_r > tail_r, "heads outside their cluster");
         }
         println!("{} clusters, {} with 10+ tails", groups.len(), big.len());
-        assert!(!big.is_empty() && big.len() <= 3, "tails coalesce into at most 3 aggregates: {}", big.len());
+        assert!(
+            !big.is_empty() && big.len() <= 3,
+            "tails coalesce into at most 3 aggregates: {}",
+            big.len()
+        );
     }
 
     #[test]
@@ -718,17 +813,31 @@ mod tests {
         for s in flipped.iter_mut().skip(80).take(120) {
             *s = Species::Tail;
         }
-        let opts = AmphiphileOptions { temperature: 0.0, ..AmphiphileOptions::default() };
-        let Some(control) = pollster::block_on(run(&species, &[], opts.clone(), 300, None)) else { return };
-        let Some(retuned) = pollster::block_on(run(&species, &[], opts, 300, Some((100, flipped)))) else { return };
+        let opts = AmphiphileOptions {
+            temperature: 0.0,
+            ..AmphiphileOptions::default()
+        };
+        let Some(control) = pollster::block_on(run(&species, &[], opts.clone(), 300, None)) else {
+            return;
+        };
+        let Some(retuned) = pollster::block_on(run(&species, &[], opts, 300, Some((100, flipped))))
+        else {
+            return;
+        };
         let flipped_control = mean_nn(&control[80..200]);
         let flipped_retuned = mean_nn(&retuned[80..200]);
         println!("former solvent nn: control {flipped_control:.1}, retuned {flipped_retuned:.1}");
-        assert!(flipped_retuned < 0.8 * flipped_control, "retuned particles gather like tails");
+        assert!(
+            flipped_retuned < 0.8 * flipped_control,
+            "retuned particles gather like tails"
+        );
     }
 
     #[test]
     fn amphiphile_pipeline_layout_fits_ten_storage_buffers() {
-        assert!(STORAGE_BUFFERS <= 10, "{STORAGE_BUFFERS} storage buffers exceed Chrome's per-stage cap");
+        assert!(
+            STORAGE_BUFFERS <= 10,
+            "{STORAGE_BUFFERS} storage buffers exceed Chrome's per-stage cap"
+        );
     }
 }

@@ -29,9 +29,8 @@ use serde::{Deserialize, Serialize};
 
 use panel_kit::workspace::{
     handle_key, handle_pointer_cancel, handle_pointer_move, handle_pointer_up, handle_wheel,
-    mount_viewport_observer,
-    project_workspace, use_panel_workspace, workspace_area_class, workspace_event_handler,
-    WorkspaceOptions,
+    mount_viewport_observer, project_workspace, use_panel_workspace, workspace_area_class,
+    workspace_event_handler, WorkspaceOptions,
 };
 use panel_kit_core::PanelCatalog;
 use std::rc::Rc;
@@ -205,8 +204,12 @@ fn main() {
 
 #[component]
 fn App() -> Element {
-    let workspace =
-        use_panel_workspace(STORAGE_KEY, default_layout, catalog, WorkspaceOptions::default());
+    let workspace = use_panel_workspace(
+        STORAGE_KEY,
+        default_layout,
+        catalog,
+        WorkspaceOptions::default(),
+    );
     mount_viewport_observer(&workspace);
     let emit = workspace_event_handler(&workspace);
     let mut theme = use_signal(|| Theme::Default);

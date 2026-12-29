@@ -221,6 +221,30 @@ pub enum ChangePhase {
     Transient,
 }
 
+/// Why one [`crate::reducer::reduce`] call refused its input instead of
+/// silently no-oping.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "spec-schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum RefusalReason {
+    /// The input targets chrome the current surface class does not offer.
+    ControlAbsent,
+    /// The input names a panel that is not in the layout.
+    UnknownPanel,
+    /// The command acts on the focused panel and nothing is focused.
+    NothingFocused,
+}
+
+/// One refused input and why, for hosts to surface (status lines, console).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "spec-schema", derive(schemars::JsonSchema))]
+pub struct Refusal {
+    /// The category of refusal.
+    pub reason: RefusalReason,
+    /// Human-readable explanation.
+    pub message: String,
+}
+
 /// What one [`crate::reducer::reduce`] call did — reported, never performed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reduction<K: PanelKey> {
@@ -233,6 +257,10 @@ pub struct Reduction<K: PanelKey> {
     /// Panel whose chrome or dock representation should receive input focus
     /// next, if the reduction requests it.
     pub focus_request: Option<K>,
+    /// Input the reducer refused rather than applied. A refusal never
+    /// coincides with `changed: true` — refused input leaves the snapshot
+    /// untouched. Valid inputs that change nothing are not refusals.
+    pub refused: Option<Refusal>,
 }
 
 impl<K: PanelKey> Reduction<K> {
@@ -242,6 +270,7 @@ impl<K: PanelKey> Reduction<K> {
             changed: false,
             phase: None,
             focus_request: None,
+            refused: None,
         }
     }
 }

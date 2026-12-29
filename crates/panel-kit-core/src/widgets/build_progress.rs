@@ -104,19 +104,45 @@ mod tests {
 
     #[test]
     fn display_lines_cover_every_event_kind() {
-        assert_eq!(event_line(&ProgressEvent::Start { group: "fetch".into(), label: "page 1".into() }), Some("fetch: page 1".into()));
-        assert_eq!(event_line(&ProgressEvent::UpdateLabel { label: "indexing".into() }), Some("indexing".into()));
-        assert_eq!(event_line(&ProgressEvent::SetProgress { progress: 0.42 }), Some("42%".into()));
+        assert_eq!(
+            event_line(&ProgressEvent::Start {
+                group: "fetch".into(),
+                label: "page 1".into()
+            }),
+            Some("fetch: page 1".into())
+        );
+        assert_eq!(
+            event_line(&ProgressEvent::UpdateLabel {
+                label: "indexing".into()
+            }),
+            Some("indexing".into())
+        );
+        assert_eq!(
+            event_line(&ProgressEvent::SetProgress { progress: 0.42 }),
+            Some("42%".into())
+        );
         assert_eq!(event_line(&ProgressEvent::Finish), Some("done".into()));
-        assert_eq!(event_line(&ProgressEvent::Fail { reason: "disk full".into() }), Some("failed: disk full".into()));
-        assert_eq!(event_line(&ProgressEvent::Log { message: "  ".into() }), None);
+        assert_eq!(
+            event_line(&ProgressEvent::Fail {
+                reason: "disk full".into()
+            }),
+            Some("failed: disk full".into())
+        );
+        assert_eq!(
+            event_line(&ProgressEvent::Log {
+                message: "  ".into()
+            }),
+            None
+        );
     }
 
     #[test]
     fn fold_keeps_a_short_tail_and_advances_the_cursor() {
         let mut feed = BuildFeed::default();
         let events: Vec<ProgressEvent> = (0..12)
-            .map(|i| ProgressEvent::UpdateLabel { label: format!("step {i}") })
+            .map(|i| ProgressEvent::UpdateLabel {
+                label: format!("step {i}"),
+            })
             .collect();
         feed.fold(77, &events);
         assert_eq!(feed.since, 77);

@@ -25,14 +25,16 @@ use serde::{Deserialize, Serialize};
 
 use panel_kit_core::badge::{BadgeKind, BadgeSpec, Rgb};
 use panel_kit_core::widgets::charts::{BoxItemModel, FlameSpanModel, GaugeModel, SeriesModel};
+use panel_kit_core::widgets::data_table::ColumnKind;
 use panel_kit_core::widgets::meter::MeterModel;
 use panel_kit_core::widgets::status::{StatusModel, StatusState};
-use panel_kit_core::widgets::data_table::ColumnKind;
-use panel_kit_core::widgets::table::{ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TextAlign};
+use panel_kit_core::widgets::table::{
+    ColumnWidth, TableCell, TableColumn, TableModel, TableRow, TextAlign,
+};
 use panel_kit_core::widgets::TextModel;
 
-use crate::error::SheafError;
 use crate::edit::{object_row_id, RowEdits};
+use crate::error::SheafError;
 use crate::site::{Morphism, Object, Site};
 use crate::topos::{Resolver, Stages};
 
@@ -46,7 +48,10 @@ pub struct GlobalSections {
 
 impl GlobalSections {
     /// Build from resolved content and per-table row edits.
-    pub(crate) fn from_parts(map: BTreeMap<String, Section>, rows: BTreeMap<String, Vec<RowEdits>>) -> Self {
+    pub(crate) fn from_parts(
+        map: BTreeMap<String, Section>,
+        rows: BTreeMap<String, Vec<RowEdits>>,
+    ) -> Self {
         Self { map, rows }
     }
 
@@ -176,7 +181,8 @@ impl Sheaf {
     /// Γ over this sheaf's subobject: the site restricted to `restrict` (when
     /// set) and then evaluated.
     pub(crate) fn evaluate(&self, resolver: &Resolver, site: &Site) -> Result<Section, SheafError> {
-        let restricted = self.restricted_site(resolver.object_sorting, resolver.morphism_sorting, site);
+        let restricted =
+            self.restricted_site(resolver.object_sorting, resolver.morphism_sorting, site);
         let site = restricted.as_ref().unwrap_or(site);
         match self {
             Self::Text(sheaf) => sheaf.evaluate(resolver),
@@ -191,7 +197,9 @@ impl Sheaf {
             Self::Assembly(sheaf) => sheaf.evaluate_table(resolver, site),
             Self::AssemblyBadges(sheaf) => sheaf.evaluate_badges(resolver, site),
             Self::Physics(sheaf) => sheaf.evaluate(resolver, site),
-            Self::Morphism => Ok(Section::Text(TextModel { text: "Morphism".to_owned() })),
+            Self::Morphism => Ok(Section::Text(TextModel {
+                text: "Morphism".to_owned(),
+            })),
             Self::Invariants => Ok(Section::Table(TableModel {
                 columns: vec![TableColumn {
                     key: "invariant".to_owned(),
@@ -232,7 +240,9 @@ impl Sheaf {
             }),
             Self::Badges(BadgesSheaf { restrict, .. })
             | Self::Flamegraph(FlamegraphSheaf { restrict, .. })
-            | Self::Status(StatusSheaf { restrict, .. }) => restrict.as_ref().map(|sorts| (sorts, SortSpace::Objects)),
+            | Self::Status(StatusSheaf { restrict, .. }) => {
+                restrict.as_ref().map(|sorts| (sorts, SortSpace::Objects))
+            }
             _ => None,
         }
     }
@@ -270,7 +280,10 @@ pub fn status_table(checks_title: &str, holds_title: &str, rows: &[(String, bool
                 tags: Vec::new(),
                 cells: vec![
                     TableCell::Text(label.clone()),
-                    TableCell::Status { label: word.to_owned(), color },
+                    TableCell::Status {
+                        label: word.to_owned(),
+                        color,
+                    },
                 ],
             }
         })
@@ -427,7 +440,11 @@ impl BadgesSheaf {
                 }
                 for value in order {
                     let (count, badge) = &tally[&value];
-                    badges.push(BadgeSpec::new("value", format!("{value} {count}"), parse_badge(badge)?));
+                    badges.push(BadgeSpec::new(
+                        "value",
+                        format!("{value} {count}"),
+                        parse_badge(badge)?,
+                    ));
                 }
             }
         }
@@ -563,7 +580,8 @@ pub(crate) fn derived_kind(cell: &CellSpec) -> ColumnKind {
         CellSpec::Meter { .. } => ColumnKind::Number,
         CellSpec::Status { .. } => ColumnKind::Enum,
         CellSpec::Text { expr } => match expr.as_str() {
-            "degree" | "in_degree" | "out_degree" | "repulsion" | "mass" | "weight" | "rest_length" => ColumnKind::Number,
+            "degree" | "in_degree" | "out_degree" | "repulsion" | "mass" | "weight"
+            | "rest_length" => ColumnKind::Number,
             "kind" | "edge_kind" => ColumnKind::Enum,
             _ if expr.starts_with("weighted:") => ColumnKind::Number,
             _ => ColumnKind::Text,
@@ -591,7 +609,10 @@ impl TableSheaf {
                     key: column.key.clone(),
                     title: column.title.clone(),
                     width: column.width.to_core(),
-                    align: column.align.unwrap_or_else(|| derived_align(kind)).to_core(),
+                    align: column
+                        .align
+                        .unwrap_or_else(|| derived_align(kind))
+                        .to_core(),
                     kind,
                 }
             })
@@ -614,7 +635,11 @@ impl TableSheaf {
                 }
             }
             RowScope::Morphisms => {
-                let ids = unique_row_ids(site.morphisms.iter().map(|morphism| morphism_row_id("morphism", morphism)));
+                let ids = unique_row_ids(
+                    site.morphisms
+                        .iter()
+                        .map(|morphism| morphism_row_id("morphism", morphism)),
+                );
                 for (morphism, id) in site.morphisms.iter().zip(ids) {
                     let cells = self
                         .columns
@@ -633,9 +658,16 @@ impl TableSheaf {
     }
 }
 
-fn object_cell(cell: &CellSpec, object: &Object, site: &Site, resolver: &Resolver) -> Result<TableCell, SheafError> {
+fn object_cell(
+    cell: &CellSpec,
+    object: &Object,
+    site: &Site,
+    resolver: &Resolver,
+) -> Result<TableCell, SheafError> {
     match cell {
-        CellSpec::Text { expr } => Ok(TableCell::Text(object_value(expr, object, site, resolver)?.into_text())),
+        CellSpec::Text { expr } => Ok(TableCell::Text(
+            object_value(expr, object, site, resolver)?.into_text(),
+        )),
         CellSpec::Status { from } => {
             let word = object_value(from, object, site, resolver)?.into_text();
             let (_, color) = status_of(&word);
@@ -649,9 +681,15 @@ fn object_cell(cell: &CellSpec, object: &Object, site: &Site, resolver: &Resolve
     }
 }
 
-fn morphism_cell(cell: &CellSpec, morphism: &Morphism, resolver: &Resolver) -> Result<TableCell, SheafError> {
+fn morphism_cell(
+    cell: &CellSpec,
+    morphism: &Morphism,
+    resolver: &Resolver,
+) -> Result<TableCell, SheafError> {
     match cell {
-        CellSpec::Text { expr } => Ok(TableCell::Text(morphism_value(expr, morphism, resolver)?.into_text())),
+        CellSpec::Text { expr } => Ok(TableCell::Text(
+            morphism_value(expr, morphism, resolver)?.into_text(),
+        )),
         CellSpec::Meter { value, scale, text } => Ok(TableCell::Meter {
             ratio: morphism_value(value, morphism, resolver)?.into_number(value)? / scale,
             text: morphism_value(text, morphism, resolver)?.into_text(),
@@ -713,7 +751,12 @@ impl TimeSeriesSheaf {
         Ok(Section::TimeSeries(series))
     }
 
-    fn point(&self, object: &Object, site: &Site, resolver: &Resolver) -> Result<(f64, f64), SheafError> {
+    fn point(
+        &self,
+        object: &Object,
+        site: &Site,
+        resolver: &Resolver,
+    ) -> Result<(f64, f64), SheafError> {
         Ok((
             object_value(&self.x, object, site, resolver)?.into_number(&self.x)?,
             object_value(&self.y, object, site, resolver)?.into_number(&self.y)?,
@@ -756,7 +799,8 @@ impl GaugesSheaf {
         match self.scope {
             GroupScope::Objects => {
                 for object in &site.objects {
-                    let raw = object_value(&self.value, object, site, resolver)?.into_number(&self.value)?;
+                    let raw = object_value(&self.value, object, site, resolver)?
+                        .into_number(&self.value)?;
                     let label = if self.label.is_empty() {
                         object.title.clone()
                     } else {
@@ -782,7 +826,8 @@ impl GaugesSheaf {
                         .iter()
                         .filter(|object| resolver.object_sort(&object.kind) == Some(sort.as_str()))
                     {
-                        sum += object_value(&self.value, object, site, resolver)?.into_number(&self.value)?;
+                        sum += object_value(&self.value, object, site, resolver)?
+                            .into_number(&self.value)?;
                     }
                     gauges.push(GaugeModel {
                         label: resolver.sort_object_label(&sort),
@@ -826,13 +871,21 @@ struct FlameIndex<'a> {
 
 impl FlamegraphSheaf {
     fn evaluate(&self, resolver: &Resolver, site: &Site) -> Result<Section, SheafError> {
-        let followed = |morphism: &Morphism| morphism.kind.as_deref() == Some(self.morphism_kind.as_str());
-        let mut index = FlameIndex { objects: HashMap::with_capacity(site.objects.len()), children: HashMap::new() };
+        let followed =
+            |morphism: &Morphism| morphism.kind.as_deref() == Some(self.morphism_kind.as_str());
+        let mut index = FlameIndex {
+            objects: HashMap::with_capacity(site.objects.len()),
+            children: HashMap::new(),
+        };
         for object in &site.objects {
             index.objects.entry(object.id.as_str()).or_insert(object);
         }
         for morphism in site.morphisms.iter().filter(|morphism| followed(morphism)) {
-            index.children.entry(morphism.domain.as_str()).or_default().push(morphism.codomain.as_str());
+            index
+                .children
+                .entry(morphism.domain.as_str())
+                .or_default()
+                .push(morphism.codomain.as_str());
         }
 
         let roots: Vec<&str> = match &self.root {
@@ -875,7 +928,10 @@ impl FlamegraphSheaf {
         site: &Site,
         resolver: &Resolver,
     ) -> Result<f64, SheafError> {
-        let object = index.objects.get(id).ok_or_else(|| SheafError::MissingRoot(id.to_owned()))?;
+        let object = index
+            .objects
+            .get(id)
+            .ok_or_else(|| SheafError::MissingRoot(id.to_owned()))?;
         let own = object_value(&self.value, object, site, resolver)?.into_number(&self.value)?;
         let slot = spans.len();
         spans.push(FlameSpanModel {
@@ -900,7 +956,11 @@ impl FlamegraphSheaf {
 
     /// The pre-index algorithm, quadratic in the site: the oracle `evaluate` must equal.
     #[cfg(test)]
-    pub(crate) fn evaluate_reference(&self, resolver: &Resolver, site: &Site) -> Result<Section, SheafError> {
+    pub(crate) fn evaluate_reference(
+        &self,
+        resolver: &Resolver,
+        site: &Site,
+    ) -> Result<Section, SheafError> {
         let roots = match &self.root {
             Some(id) => {
                 if !site.has_object(id) {
@@ -953,16 +1013,15 @@ impl FlamegraphSheaf {
             color: None,
         });
         let mut total = own;
-        for morphism in site
-            .morphisms
-            .iter()
-            .filter(|morphism| morphism.domain == id && morphism.kind.as_deref() == Some(self.morphism_kind.as_str()))
-        {
+        for morphism in site.morphisms.iter().filter(|morphism| {
+            morphism.domain == id && morphism.kind.as_deref() == Some(self.morphism_kind.as_str())
+        }) {
             if path.contains(&morphism.codomain) {
                 continue;
             }
             path.push(morphism.codomain.clone());
-            total += self.walk_reference(&morphism.codomain, depth + 1, spans, path, site, resolver)?;
+            total +=
+                self.walk_reference(&morphism.codomain, depth + 1, spans, path, site, resolver)?;
             path.pop();
         }
         // Summation noise (7240.000000000005) would leak into painted labels.
@@ -990,7 +1049,10 @@ impl BoxplotSheaf {
                 .iter()
                 .filter(|object| resolver.object_sort(&object.kind) == Some(sort.as_str()))
             {
-                samples.push(object_value(&self.sample, object, site, resolver)?.into_number(&self.sample)?);
+                samples.push(
+                    object_value(&self.sample, object, site, resolver)?
+                        .into_number(&self.sample)?,
+                );
             }
             boxes.push(BoxItemModel {
                 label: resolver.sort_object_label(&sort),
@@ -1039,7 +1101,10 @@ impl FieldFilter {
     /// attribute map when the regime reads the object's kind by transport.
     fn matches(&self, object: &Object, resolver: &Resolver) -> bool {
         let field = resolver.field_of(&object.kind, &self.field);
-        object.fields.get(field).is_some_and(|value| value == &self.equals)
+        object
+            .fields
+            .get(field)
+            .is_some_and(|value| value == &self.equals)
     }
 }
 
@@ -1062,21 +1127,29 @@ pub enum Agg {
 impl MeterSheaf {
     fn evaluate(&self, resolver: &Resolver, site: &Site) -> Result<Section, SheafError> {
         let aggregate = match self.agg {
-            Agg::Count => {
-                site.objects
-                    .iter()
-                    .filter(|object| {
-                        self.filter.as_ref().is_none_or(|filter| filter.matches(object, resolver))
-                    })
-                    .count() as f64
-            }
+            Agg::Count => site
+                .objects
+                .iter()
+                .filter(|object| {
+                    self.filter
+                        .as_ref()
+                        .is_none_or(|filter| filter.matches(object, resolver))
+                })
+                .count() as f64,
             _ => {
                 let mut values = Vec::new();
                 for object in &site.objects {
-                    if self.filter.as_ref().is_some_and(|filter| !filter.matches(object, resolver)) {
+                    if self
+                        .filter
+                        .as_ref()
+                        .is_some_and(|filter| !filter.matches(object, resolver))
+                    {
                         continue;
                     }
-                    values.push(object_value(&self.value, object, site, resolver)?.into_number(&self.value)?);
+                    values.push(
+                        object_value(&self.value, object, site, resolver)?
+                            .into_number(&self.value)?,
+                    );
                 }
                 match self.agg {
                     Agg::Sum => values.iter().sum(),
@@ -1093,7 +1166,11 @@ impl MeterSheaf {
                 }
             }
         };
-        let aggregate = if aggregate.is_finite() { aggregate } else { 0.0 };
+        let aggregate = if aggregate.is_finite() {
+            aggregate
+        } else {
+            0.0
+        };
         let text = if self.unit.is_empty() {
             fmt_num(aggregate)
         } else {
@@ -1162,7 +1239,9 @@ impl AssemblySheaf {
 
     /// The site whose bonds are the declared kinds, else the site as it is.
     fn bonded(&self, site: &Site) -> Option<Site> {
-        self.kinds.as_ref().map(|kinds| site.restrict_morphism_kinds(kinds))
+        self.kinds
+            .as_ref()
+            .map(|kinds| site.restrict_morphism_kinds(kinds))
     }
 
     fn evaluate_table(&self, resolver: &Resolver, site: &Site) -> Result<Section, SheafError> {
@@ -1198,7 +1277,10 @@ impl AssemblySheaf {
         let components = assembly(site, resolver.morphism_sorting, &self.selected());
         let mut badges = Vec::new();
         for stage in STAGE_ORDER {
-            let count = components.iter().filter(|component| component.stage == stage).count();
+            let count = components
+                .iter()
+                .filter(|component| component.stage == stage)
+                .count();
             if count == 0 {
                 continue;
             }
@@ -1233,17 +1315,29 @@ impl PhysicsSheaf {
         // Rows name objects as every other panel does: by title, with the
         // regime's own label for the sort.
         let title = |id: &str| {
-            site.objects.iter().find(|object| object.id == id).map_or_else(|| id.to_owned(), |o| o.title.clone())
+            site.objects
+                .iter()
+                .find(|object| object.id == id)
+                .map_or_else(|| id.to_owned(), |o| o.title.clone())
         };
         let sort_label = |sort: &str| {
-            if sort.is_empty() { "—".to_owned() } else { resolver.sort_object_label(sort) }
+            if sort.is_empty() {
+                "—".to_owned()
+            } else {
+                resolver.sort_object_label(sort)
+            }
         };
         let (columns, rows) = match self.scope {
             PhysicsScope::Objects => {
                 let columns = vec![
                     physics_column("object", "Object", TextAlign::Left, ColumnKind::Text),
                     physics_column("sort", "Sort", TextAlign::Left, ColumnKind::Enum),
-                    physics_column("repulsion", "Repulsion", TextAlign::Right, ColumnKind::Number),
+                    physics_column(
+                        "repulsion",
+                        "Repulsion",
+                        TextAlign::Right,
+                        ColumnKind::Number,
+                    ),
                     physics_column("mass", "Mass", TextAlign::Right, ColumnKind::Number),
                 ];
                 let rows = section
@@ -1270,7 +1364,11 @@ impl PhysicsSheaf {
                     physics_column("k", "k", TextAlign::Right, ColumnKind::Number),
                     physics_column("rest", "Rest", TextAlign::Right, ColumnKind::Number),
                 ];
-                let ids = unique_row_ids(site.morphisms.iter().map(|morphism| morphism_row_id("bond", morphism)));
+                let ids = unique_row_ids(
+                    site.morphisms
+                        .iter()
+                        .map(|morphism| morphism_row_id("bond", morphism)),
+                );
                 let rows = section
                     .morphisms
                     .iter()
@@ -1281,7 +1379,11 @@ impl PhysicsSheaf {
                         cells: vec![
                             TableCell::Text(title(from)),
                             TableCell::Text(title(to)),
-                            TableCell::Text(if sort.is_empty() { "—".to_owned() } else { resolver.sort_morphism_label(sort) }),
+                            TableCell::Text(if sort.is_empty() {
+                                "—".to_owned()
+                            } else {
+                                resolver.sort_morphism_label(sort)
+                            }),
                             TableCell::Text(fmt_num(*weight)),
                             TableCell::Text(fmt_num(*rest_length)),
                         ],
@@ -1362,7 +1464,11 @@ pub fn assembly(
     let mut adj: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
     let mut vertices: BTreeSet<usize> = BTreeSet::new();
     for morphism in &site.morphisms {
-        let sort = match morphism.kind.as_deref().and_then(|kind| morphism_sorting.get(kind)) {
+        let sort = match morphism
+            .kind
+            .as_deref()
+            .and_then(|kind| morphism_sorting.get(kind))
+        {
             Some(sort) => sort,
             None => continue,
         };
@@ -1467,8 +1573,9 @@ fn component_invariants(
     let max_degree = verts
         .iter()
         .map(|vertex| {
-            adj.get(vertex)
-                .map_or(0, |neighbors| neighbors.iter().filter(|n| component.contains(n)).count())
+            adj.get(vertex).map_or(0, |neighbors| {
+                neighbors.iter().filter(|n| component.contains(n)).count()
+            })
         })
         .max()
         .unwrap_or(0);
@@ -1481,7 +1588,17 @@ fn component_invariants(
         .id
         .clone();
 
-    ComponentInvariants { representative, v, e, f, b0, b1, chi, boundary, stage }
+    ComponentInvariants {
+        representative,
+        v,
+        e,
+        f,
+        b0,
+        b1,
+        chi,
+        boundary,
+        stage,
+    }
 }
 
 fn classify_stage(f: usize, b1: i64, chi: i64, boundary: usize, max_degree: usize) -> Stage {
@@ -1567,7 +1684,12 @@ impl Value {
     }
 }
 
-fn object_value(expr: &str, object: &Object, site: &Site, resolver: &Resolver) -> Result<Value, SheafError> {
+fn object_value(
+    expr: &str,
+    object: &Object,
+    site: &Site,
+    resolver: &Resolver,
+) -> Result<Value, SheafError> {
     match expr {
         "id" => Ok(Value::Str(object.id.clone())),
         "title" => Ok(Value::Str(object.title.clone())),
@@ -1582,10 +1704,14 @@ fn object_value(expr: &str, object: &Object, site: &Site, resolver: &Resolver) -
                 let index: usize = index
                     .parse()
                     .map_err(|_| SheafError::BadExpression(expr.to_owned()))?;
-                Ok(Value::Str(object.tags.get(index).cloned().unwrap_or_default()))
+                Ok(Value::Str(
+                    object.tags.get(index).cloned().unwrap_or_default(),
+                ))
             } else if let Some(name) = expr.strip_prefix("field?:") {
                 let name = resolver.field_of(&object.kind, name);
-                Ok(Value::Str(object.fields.get(name).cloned().unwrap_or_default()))
+                Ok(Value::Str(
+                    object.fields.get(name).cloned().unwrap_or_default(),
+                ))
             } else if let Some(name) = expr.strip_prefix("field:") {
                 let value = object
                     .fields
@@ -1596,12 +1722,12 @@ fn object_value(expr: &str, object: &Object, site: &Site, resolver: &Resolver) -
                     })?;
                 Ok(Value::Str(value.clone()))
             } else if let Some(name) = expr.strip_prefix("weighted:") {
-                let base = object.number(resolver.field_of(&object.kind, name)).ok_or_else(|| {
-                    SheafError::MissingField {
+                let base = object
+                    .number(resolver.field_of(&object.kind, name))
+                    .ok_or_else(|| SheafError::MissingField {
                         object: object.id.clone(),
                         field: name.to_owned(),
-                    }
-                })?;
+                    })?;
                 Ok(Value::Num(base * resolver.object_repulsion(&object.kind)?))
             } else {
                 Err(SheafError::BadExpression(expr.to_owned()))
@@ -1610,13 +1736,23 @@ fn object_value(expr: &str, object: &Object, site: &Site, resolver: &Resolver) -
     }
 }
 
-fn morphism_value(expr: &str, morphism: &Morphism, resolver: &Resolver) -> Result<Value, SheafError> {
+fn morphism_value(
+    expr: &str,
+    morphism: &Morphism,
+    resolver: &Resolver,
+) -> Result<Value, SheafError> {
     match expr {
         "source" => Ok(Value::Str(morphism.domain.clone())),
         "target" => Ok(Value::Str(morphism.codomain.clone())),
-        "edge_kind" => Ok(Value::Str(resolver.morphism_label(morphism.kind.as_deref()))),
-        "weight" => Ok(Value::Num(resolver.morphism_weight(morphism.kind.as_deref())?)),
-        "rest_length" => Ok(Value::Num(resolver.morphism_rest_length(morphism.kind.as_deref())?)),
+        "edge_kind" => Ok(Value::Str(
+            resolver.morphism_label(morphism.kind.as_deref()),
+        )),
+        "weight" => Ok(Value::Num(
+            resolver.morphism_weight(morphism.kind.as_deref())?,
+        )),
+        "rest_length" => Ok(Value::Num(
+            resolver.morphism_rest_length(morphism.kind.as_deref())?,
+        )),
         _ => Err(SheafError::BadExpression(expr.to_owned())),
     }
 }
@@ -1702,18 +1838,31 @@ mod tests {
     }
 
     fn call(source: &str, target: &str) -> Morphism {
-        Morphism { domain: source.to_owned(), codomain: target.to_owned(), kind: Some("continues".to_owned()) }
+        Morphism {
+            domain: source.to_owned(),
+            codomain: target.to_owned(),
+            kind: Some("continues".to_owned()),
+        }
     }
 
     #[test]
     fn flamegraph_spans_are_inclusive_of_their_subtree() {
         let site = Site {
-            objects: vec![object("root", "1"), object("a", "2"), object("b", "4"), object("leaf", "8")],
+            objects: vec![
+                object("root", "1"),
+                object("a", "2"),
+                object("b", "4"),
+                object("leaf", "8"),
+            ],
             morphisms: vec![call("root", "a"), call("root", "b"), call("a", "leaf")],
         };
         let object_sorting = BTreeMap::new();
         let morphism_sorting = BTreeMap::new();
-        let stalks = Stalks { objects: BTreeMap::new(), morphisms: BTreeMap::new(), stages: Stages::default() };
+        let stalks = Stalks {
+            objects: BTreeMap::new(),
+            morphisms: BTreeMap::new(),
+            stages: Stages::default(),
+        };
         let physics = Physics::empty();
         let resolver = Resolver {
             object_sorting: &object_sorting,
@@ -1731,17 +1880,34 @@ mod tests {
         let Section::Flamegraph(spans) = sheaf.evaluate(&resolver, &site).unwrap() else {
             panic!("not a flamegraph");
         };
-        let frames: Vec<(&str, u16, f64)> =
-            spans.iter().map(|span| (span.label.as_str(), span.depth, span.value)).collect();
-        assert_eq!(frames, [("root", 0, 15.0), ("a", 1, 10.0), ("leaf", 2, 8.0), ("b", 1, 4.0)]);
+        let frames: Vec<(&str, u16, f64)> = spans
+            .iter()
+            .map(|span| (span.label.as_str(), span.depth, span.value))
+            .collect();
+        assert_eq!(
+            frames,
+            [
+                ("root", 0, 15.0),
+                ("a", 1, 10.0),
+                ("leaf", 2, 8.0),
+                ("b", 1, 4.0)
+            ]
+        );
     }
 
     /// Evaluate `sheaf` over `site` with the indexed algorithm and with the
     /// pre-index reference, through an empty resolver.
-    fn flame_both(sheaf: &FlamegraphSheaf, site: &Site) -> (Result<Section, SheafError>, Result<Section, SheafError>) {
+    fn flame_both(
+        sheaf: &FlamegraphSheaf,
+        site: &Site,
+    ) -> (Result<Section, SheafError>, Result<Section, SheafError>) {
         let object_sorting = BTreeMap::new();
         let morphism_sorting = BTreeMap::new();
-        let stalks = Stalks { objects: BTreeMap::new(), morphisms: BTreeMap::new(), stages: Stages::default() };
+        let stalks = Stalks {
+            objects: BTreeMap::new(),
+            morphisms: BTreeMap::new(),
+            stages: Stages::default(),
+        };
         let physics = Physics::empty();
         let attributes = BTreeMap::new();
         let resolver = Resolver {
@@ -1751,7 +1917,10 @@ mod tests {
             physics: &physics,
             attributes: &attributes,
         };
-        (sheaf.evaluate(&resolver, site), sheaf.evaluate_reference(&resolver, site))
+        (
+            sheaf.evaluate(&resolver, site),
+            sheaf.evaluate_reference(&resolver, site),
+        )
     }
 
     fn flame(value: &str, root: Option<&str>) -> FlamegraphSheaf {
@@ -1769,33 +1938,48 @@ mod tests {
     fn arb_flame_site() -> impl proptest::strategy::Strategy<Value = (Site, Option<String>)> {
         use proptest::prelude::*;
         const COSTS: [&str; 6] = ["1", "2.5", "0.1", "0.2", "7240.000000000005", "3"];
-        const KINDS: [Option<&str>; 4] = [Some("continues"), Some("continues"), Some("shares"), None];
+        const KINDS: [Option<&str>; 4] =
+            [Some("continues"), Some("continues"), Some("shares"), None];
         (1usize..7).prop_flat_map(|pool| {
-            let id = move |at: usize| if at == pool { "ghost".to_owned() } else { format!("n{at}") };
-            let objects = prop::collection::vec((0..pool, prop::option::weighted(0.9, 0..COSTS.len())), 0..10);
+            let id = move |at: usize| {
+                if at == pool {
+                    "ghost".to_owned()
+                } else {
+                    format!("n{at}")
+                }
+            };
+            let objects = prop::collection::vec(
+                (0..pool, prop::option::weighted(0.9, 0..COSTS.len())),
+                0..10,
+            );
             let morphisms = prop::collection::vec((0..=pool, 0..=pool, 0..KINDS.len()), 0..16);
-            (objects, morphisms, prop::option::of(0..=pool)).prop_map(move |(objects, morphisms, root)| {
-                let objects = objects
-                    .into_iter()
-                    .enumerate()
-                    .map(|(at, (object, cost))| Object {
-                        id: id(object),
-                        title: format!("t{at}"),
-                        kind: "planner".to_owned(),
-                        tags: Vec::new(),
-                        fields: cost.map(|cost| ("cost".to_owned(), COSTS[cost].to_owned())).into_iter().collect(),
-                    })
-                    .collect();
-                let morphisms = morphisms
-                    .into_iter()
-                    .map(|(from, to, kind)| Morphism {
-                        domain: id(from),
-                        codomain: id(to),
-                        kind: KINDS[kind].map(str::to_owned),
-                    })
-                    .collect();
-                (Site { objects, morphisms }, root.map(id))
-            })
+            (objects, morphisms, prop::option::of(0..=pool)).prop_map(
+                move |(objects, morphisms, root)| {
+                    let objects = objects
+                        .into_iter()
+                        .enumerate()
+                        .map(|(at, (object, cost))| Object {
+                            id: id(object),
+                            title: format!("t{at}"),
+                            kind: "planner".to_owned(),
+                            tags: Vec::new(),
+                            fields: cost
+                                .map(|cost| ("cost".to_owned(), COSTS[cost].to_owned()))
+                                .into_iter()
+                                .collect(),
+                        })
+                        .collect();
+                    let morphisms = morphisms
+                        .into_iter()
+                        .map(|(from, to, kind)| Morphism {
+                            domain: id(from),
+                            codomain: id(to),
+                            kind: KINDS[kind].map(str::to_owned),
+                        })
+                        .collect();
+                    (Site { objects, morphisms }, root.map(id))
+                },
+            )
         })
     }
 
@@ -1825,8 +2009,19 @@ mod tests {
         let mut duplicate = object("a", "100");
         duplicate.title = "second a".to_owned();
         let site = Site {
-            objects: vec![object("root", "1"), object("a", "2"), object("b", "4"), duplicate],
-            morphisms: vec![call("root", "a"), call("a", "b"), call("b", "a"), call("b", "b"), call("b", "root")],
+            objects: vec![
+                object("root", "1"),
+                object("a", "2"),
+                object("b", "4"),
+                duplicate,
+            ],
+            morphisms: vec![
+                call("root", "a"),
+                call("a", "b"),
+                call("b", "a"),
+                call("b", "b"),
+                call("b", "root"),
+            ],
         };
         let (indexed, reference) = flame_both(&flame("field:cost", None), &site);
         // Every id is called by another object, so none is a root.
@@ -1834,18 +2029,42 @@ mod tests {
         assert_eq!(indexed, Ok(Section::Flamegraph(Vec::new())));
         let (indexed, reference) = flame_both(&flame("field:cost", Some("root")), &site);
         assert_eq!(indexed, reference);
-        let Ok(Section::Flamegraph(spans)) = indexed else { panic!("evaluates") };
-        let frames: Vec<(&str, u16, f64)> =
-            spans.iter().map(|span| (span.label.as_str(), span.depth, span.value)).collect();
+        let Ok(Section::Flamegraph(spans)) = indexed else {
+            panic!("evaluates")
+        };
+        let frames: Vec<(&str, u16, f64)> = spans
+            .iter()
+            .map(|span| (span.label.as_str(), span.depth, span.value))
+            .collect();
         assert_eq!(frames, [("root", 0, 7.0), ("a", 1, 6.0), ("b", 2, 4.0)]);
     }
 
     #[test]
     fn a_columns_kind_derives_from_its_cell() {
-        let text = |expr: &str| CellSpec::Text { expr: expr.to_owned() };
-        let numeric = ["degree", "in_degree", "out_degree", "repulsion", "mass", "weighted:cost", "weight", "rest_length"];
+        let text = |expr: &str| CellSpec::Text {
+            expr: expr.to_owned(),
+        };
+        let numeric = [
+            "degree",
+            "in_degree",
+            "out_degree",
+            "repulsion",
+            "mass",
+            "weighted:cost",
+            "weight",
+            "rest_length",
+        ];
         let categorical = ["kind", "edge_kind"];
-        let plain = ["id", "title", "source", "target", "tag:0", "field:cost", "field?:cost", "unknown"];
+        let plain = [
+            "id",
+            "title",
+            "source",
+            "target",
+            "tag:0",
+            "field:cost",
+            "field?:cost",
+            "unknown",
+        ];
         for expr in numeric {
             assert_eq!(derived_kind(&text(expr)), ColumnKind::Number, "{expr}");
         }
@@ -1855,8 +2074,17 @@ mod tests {
         for expr in plain {
             assert_eq!(derived_kind(&text(expr)), ColumnKind::Text, "{expr}");
         }
-        let meter = CellSpec::Meter { value: "field:cost".to_owned(), scale: 1.0, text: "field:cost".to_owned() };
+        let meter = CellSpec::Meter {
+            value: "field:cost".to_owned(),
+            scale: 1.0,
+            text: "field:cost".to_owned(),
+        };
         assert_eq!(derived_kind(&meter), ColumnKind::Number);
-        assert_eq!(derived_kind(&CellSpec::Status { from: "kind".to_owned() }), ColumnKind::Enum);
+        assert_eq!(
+            derived_kind(&CellSpec::Status {
+                from: "kind".to_owned()
+            }),
+            ColumnKind::Enum
+        );
     }
 }

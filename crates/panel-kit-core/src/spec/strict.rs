@@ -18,7 +18,13 @@ pub(super) fn walk_workspace(value: &serde_json::Value, pointer: &str, errors: &
     let Some(object) = object_at(value, pointer, errors) else {
         return;
     };
-    check_fields_with_optional(object, pointer, WORKSPACE_FIELDS, WORKSPACE_OPTIONAL_FIELDS, errors);
+    check_fields_with_optional(
+        object,
+        pointer,
+        WORKSPACE_FIELDS,
+        WORKSPACE_OPTIONAL_FIELDS,
+        errors,
+    );
     walk_number_field(object, pointer, "spec_version", errors);
     walk_string_field(object, pointer, "id", errors);
     if let Some(value) = object.get("layout") {
@@ -152,7 +158,10 @@ fn walk_keymaps(value: &serde_json::Value, pointer: &str, errors: &mut ErrorSink
         };
         check_fields(object, &item, KEYMAP_FIELDS, errors);
         let rules_pointer = format!("{item}/rules");
-        let Some(rules) = object.get("rules").and_then(|r| array_at(r, &rules_pointer, errors)) else {
+        let Some(rules) = object
+            .get("rules")
+            .and_then(|r| array_at(r, &rules_pointer, errors))
+        else {
             continue;
         };
         for (rule_index, rule) in rules.iter().enumerate() {
@@ -532,12 +541,7 @@ fn walk_finite_numbers(value: &serde_json::Value, pointer: &str, errors: &mut Er
     }
 }
 
-fn walk_finite_field(
-    object: &JsonMap,
-    pointer: &str,
-    field: &str,
-    errors: &mut ErrorSink,
-) {
+fn walk_finite_field(object: &JsonMap, pointer: &str, field: &str, errors: &mut ErrorSink) {
     match object.get(field) {
         Some(value) if value.as_f64().is_some_and(f64::is_finite) => {}
         Some(_) => errors.push(format!("{pointer}/{field}"), "expected finite number"),
@@ -573,7 +577,10 @@ fn check_enum_array(
     errors: &mut ErrorSink,
 ) {
     let item = join(pointer, field);
-    let Some(values) = object.get(field).and_then(|value| array_at(value, &item, errors)) else {
+    let Some(values) = object
+        .get(field)
+        .and_then(|value| array_at(value, &item, errors))
+    else {
         return;
     };
     for (index, value) in values.iter().enumerate() {
@@ -1079,22 +1086,8 @@ const COMPONENT_FIELDS: &[&str] = &[
     "fallback",
 ];
 const GRAPH_MODEL_FIELDS: &[&str] = &["nodes", "edges"];
-const GRAPH_NODE_FIELDS: &[&str] = &[
-    "id",
-    "label",
-    "sort",
-    "color",
-    "size",
-    "mass",
-    "repulsion",
-];
-const GRAPH_EDGE_FIELDS: &[&str] = &[
-    "source",
-    "target",
-    "kind",
-    "weight",
-    "rest_length",
-];
+const GRAPH_NODE_FIELDS: &[&str] = &["id", "label", "sort", "color", "size", "mass", "repulsion"];
+const GRAPH_EDGE_FIELDS: &[&str] = &["source", "target", "kind", "weight", "rest_length"];
 const GRAPH_LAYOUT_FIELDS: &[&str] = &["algorithm", "group_by", "params"];
 const COMPONENT_CONTRACTS: &[&str] = &["graph"];
 const CAPABILITIES: &[&str] = &["webgpu"];

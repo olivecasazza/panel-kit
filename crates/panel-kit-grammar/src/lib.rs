@@ -22,43 +22,43 @@
 
 #![forbid(unsafe_code)]
 
-pub mod error;
-pub mod morphism;
-pub mod nav;
-pub mod site;
 pub mod edit;
 mod emitter;
+pub mod error;
 mod json_engine;
+pub mod morphism;
+pub mod nav;
 mod okf;
 pub mod package;
 mod pest_engine;
 pub mod sheaf;
+pub mod site;
 pub mod topos;
 
 pub use edit::{EditInput, FieldType, RowEdits, SectionEdit, SiteRevision, WriteIntent};
 pub use error::{EditError, GrammarError, MorphismError, SheafError, SiteError, ToposError};
 pub use morphism::{
-    BaseStalks, BaseTopos, EngineMorphismStalk, EngineObjectStalk, GeometricMorphism,
-    MorphismSide, MorphismTuning, ObjectTuning, Physics,
+    BaseStalks, BaseTopos, EngineMorphismStalk, EngineObjectStalk, GeometricMorphism, MorphismSide,
+    MorphismTuning, ObjectTuning, Physics,
 };
-pub use package::{
-    CaptureRules, CompiledGrammar, EmitterSpec, GrammarPackage, JsonEdgeMap, JsonEmitter, JsonNodeMap,
-    JsonSpec, Limits, Metadata, OkfSpec, ParseReport, ParserSpec, PestEmitter, PestSpec,
-    FORMAT_VERSION, HARD_LIMITS,
-};
-pub use site::{Morphism, Object, Site};
 pub use nav::{sort_map, SiteIndex, UNTYPED_KIND};
+pub use package::{
+    CaptureRules, CompiledGrammar, EmitterSpec, GrammarPackage, JsonEdgeMap, JsonEmitter,
+    JsonNodeMap, JsonSpec, Limits, Metadata, OkfSpec, ParseReport, ParserSpec, PestEmitter,
+    PestSpec, FORMAT_VERSION, HARD_LIMITS,
+};
 pub use sheaf::{
     assembly, status_table, Agg, AssemblySheaf, BadgeGroup, BadgesSheaf, BoxplotSheaf, CellAlign,
     CellSpec, ColWidth, ColumnSpec, ComponentInvariants, FieldFilter, FlamegraphSheaf, GaugesSheaf,
     GlobalSections, GroupScope, MeterSheaf, PhysicsScope, PhysicsSheaf, RowScope, Section, Sheaf,
     Stage, StatusSheaf, TableSheaf, TextSheaf, TimeSeriesSheaf,
 };
+pub use site::{Morphism, Object, Site};
 pub use topos::{
     AttributeMaps, MorphismStalk, ObjectStalk, PhysicsSection, Stages, Stalks, Topos, SPEC_VERSION,
 };
 
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod okf_tests;
+#[cfg(test)]
+mod tests;

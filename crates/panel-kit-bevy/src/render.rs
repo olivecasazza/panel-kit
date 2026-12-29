@@ -39,8 +39,8 @@ use panel_kit_core::frame::{
     project_into, ChromeProjectionInput, PanelProjection, ProjectionBuffer, ProjectionInput,
     TileLayoutMetrics,
 };
-use panel_kit_core::tile_drag::{lift_opacity, lift_scale, TileRole};
 use panel_kit_core::theme::{PanelPaint, GRIP_PX};
+use panel_kit_core::tile_drag::{lift_opacity, lift_scale, TileRole};
 use panel_kit_core::{ChromeMetrics, PanelKey, Region, WinState};
 
 use crate::theme::BevyTheme;
@@ -170,7 +170,10 @@ impl<K: BevyPanelKey> Plugin for PanelUiPlugin<K> {
         app.init_resource::<BevyTheme>();
         app.add_systems(
             Startup,
-            (insert_grip_image, crate::widgets::spinner::insert_ring_images),
+            (
+                insert_grip_image,
+                crate::widgets::spinner::insert_ring_images,
+            ),
         );
         app.add_systems(Update, render_workspace::<K>);
         app.configure_sets(PostUpdate, BodyPaint.before(bevy::ui::UiSystem::Prepare));
@@ -527,15 +530,8 @@ pub fn render_workspace<K: BevyPanelKey>(
                 }
             }
             if let Some(entity) = dock_entity {
-                if let Ok((
-                    _,
-                    mut node,
-                    _,
-                    _,
-                    _,
-                    Some(mut background),
-                    Some(mut border),
-                )) = shell.get_mut(entity)
+                if let Ok((_, mut node, _, _, _, Some(mut background), Some(mut border))) =
+                    shell.get_mut(entity)
                 {
                     place(
                         &mut node,
@@ -740,7 +736,11 @@ pub fn render_workspace<K: BevyPanelKey>(
             ));
         }
         let title = title_of(&kit, panel.kind);
-        let mut slot = commands.spawn((PanelTitle(title.clone()), title_node(&paint), ChildOf(chrome)));
+        let mut slot = commands.spawn((
+            PanelTitle(title.clone()),
+            title_node(&paint),
+            ChildOf(chrome),
+        ));
         spawn_title(&mut slot, &title, &theme);
         commands.spawn((
             ResizeGrip,
@@ -1282,14 +1282,22 @@ mod tests {
         assert_eq!(titles.len(), 2);
         for title in titles {
             let mut glyphs = 0;
-            for glyph in world.iter_entities().filter(|entity| entity.contains::<TextColor>()) {
+            for glyph in world
+                .iter_entities()
+                .filter(|entity| entity.contains::<TextColor>())
+            {
                 if !world.get::<ChildOf>(glyph.id()).is_some_and(|parent| {
-                    world.get::<ChildOf>(parent.0).is_some_and(|row| row.0 == title)
+                    world
+                        .get::<ChildOf>(parent.0)
+                        .is_some_and(|row| row.0 == title)
                 }) {
                     continue;
                 }
                 glyphs += 1;
-                assert_eq!(glyph.get::<TextColor>().map(|tint| tint.0), Some(theme.text));
+                assert_eq!(
+                    glyph.get::<TextColor>().map(|tint| tint.0),
+                    Some(theme.text)
+                );
             }
             assert!(glyphs > 0, "title glyphs carry the theme's text colour");
         }
@@ -1327,7 +1335,11 @@ mod tests {
         }
         let mut titles = world.query_filtered::<&Node, With<PanelTitle>>();
         for title in titles.iter(&world) {
-            assert_eq!(title.margin.left, Val::Px(3.0), "title gap less the light gap");
+            assert_eq!(
+                title.margin.left,
+                Val::Px(3.0),
+                "title gap less the light gap"
+            );
         }
         let mut bodies = world.query_filtered::<&Node, With<PanelBody>>();
         for body in bodies.iter(&world) {

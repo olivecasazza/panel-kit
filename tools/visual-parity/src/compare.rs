@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use image::RgbImage;
 
-use crate::dump::{inside, overlaps, Rect, BevyNode, Rgba, WebNode};
+use crate::dump::{inside, overlaps, BevyNode, Rect, Rgba, WebNode};
 
 /// Geometry tolerance, logical px.
 pub const GEOMETRY_TOLERANCE: f64 = 1.0;
@@ -49,13 +49,16 @@ impl Comparison {
             .iter()
             .map(|panel| {
                 let rows = self.rows.iter().filter(|row| &row.panel == panel);
-                let (pass, fail) = rows.fold((0, 0), |(p, f), row| {
-                    if row.ok {
-                        (p + 1, f)
-                    } else {
-                        (p, f + 1)
-                    }
-                });
+                let (pass, fail) = rows.fold(
+                    (0, 0),
+                    |(p, f), row| {
+                        if row.ok {
+                            (p + 1, f)
+                        } else {
+                            (p, f + 1)
+                        }
+                    },
+                );
                 (panel.clone(), pass, fail)
             })
             .collect()
@@ -137,7 +140,12 @@ fn compare_panel(
     bp: &BevyNode,
     panels: &[&WebNode],
 ) {
-    for (key, w, b) in [("x", wp.x, bp.x), ("y", wp.y, bp.y), ("w", wp.w, bp.w), ("h", wp.h, bp.h)] {
+    for (key, w, b) in [
+        ("x", wp.x, bp.x),
+        ("y", wp.y, bp.y),
+        ("w", wp.w, bp.w),
+        ("h", wp.h, bp.h),
+    ] {
         out.geo("frame", key, Some(w), Some(b));
     }
 
@@ -148,18 +156,50 @@ fn compare_panel(
         )
     };
     let samples = [
-        ("frame", "border colour (left edge, mid)", 0.25, wp.h / 2.0, true),
-        ("frame", "border colour (top edge, title zone)", 80.0, 0.25, true),
+        (
+            "frame",
+            "border colour (left edge, mid)",
+            0.25,
+            wp.h / 2.0,
+            true,
+        ),
+        (
+            "frame",
+            "border colour (top edge, title zone)",
+            80.0,
+            0.25,
+            true,
+        ),
         ("frame", "corner pixel (radius 0)", 0.25, 0.25, true),
-        ("frame", "surface (header, right of title)", wp.w - 30.0, 11.0, false),
-        ("grip", "triangle ink (corner -3,-3)", wp.w - 3.0, wp.h - 3.0, true),
-        ("grip", "open half (corner -13,-13)", wp.w - 13.0, wp.h - 13.0, true),
+        (
+            "frame",
+            "surface (header, right of title)",
+            wp.w - 30.0,
+            11.0,
+            false,
+        ),
+        (
+            "grip",
+            "triangle ink (corner -3,-3)",
+            wp.w - 3.0,
+            wp.h - 3.0,
+            true,
+        ),
+        (
+            "grip",
+            "open half (corner -13,-13)",
+            wp.w - 13.0,
+            wp.h - 13.0,
+            true,
+        ),
     ];
     // A sample within a pixel of a neighbouring panel measures that panel or
     // the sub-pixel overlap rounding, not this panel's chrome.
     let occluded = |dx: f64, dy: f64| {
         let point = (wp.x + dx - 1.0, wp.y + dy - 1.0, 2.0, 2.0);
-        panels.iter().any(|other| !std::ptr::eq(*other, wp) && overlaps(&point, *other))
+        panels
+            .iter()
+            .any(|other| !std::ptr::eq(*other, wp) && overlaps(&point, *other))
     };
     for (part, property, dx, dy, exact) in samples {
         if occluded(dx, dy) {
@@ -253,7 +293,9 @@ fn web_runs(nodes: &[WebNode], title: &str, wp: &WebNode) -> Vec<Run> {
             || node.cls.contains("dock")
             || node.cls.contains("snap")
             || node.cls.contains("pk-dt-menu")
-            || menus.iter().any(|menu| !std::ptr::eq(*menu, node) && inside(node, *menu, 0.5))
+            || menus
+                .iter()
+                .any(|menu| !std::ptr::eq(*menu, node) && inside(node, *menu, 0.5))
         {
             continue;
         }
@@ -291,7 +333,9 @@ fn web_runs(nodes: &[WebNode], title: &str, wp: &WebNode) -> Vec<Run> {
             continue;
         }
         // A wrapped run's rect spans (lines - 1) line boxes plus one glyph box.
-        let lines = ((th - node.font * 1.15) / line_height + 1.0).round_ties_even().max(1.0);
+        let lines = ((th - node.font * 1.15) / line_height + 1.0)
+            .round_ties_even()
+            .max(1.0);
         let glyph_h = th - (lines - 1.0) * line_height;
         out.push(Run {
             text: normalise(&text),
@@ -436,7 +480,8 @@ fn compare_text(
         if candidates.is_empty() {
             candidates = matching(false);
         }
-        let offset = |b: &Run| ((b.x - bp.x) - (w.x - wp.x)).abs() + ((b.y - bp.y) - (w.y - wp.y)).abs();
+        let offset =
+            |b: &Run| ((b.x - bp.x) - (w.x - wp.x)).abs() + ((b.y - bp.y) - (w.y - wp.y)).abs();
         let Some(index) = candidates
             .into_iter()
             .min_by(|a, b| offset(&bevy_runs[*a]).total_cmp(&offset(&bevy_runs[*b])))
@@ -450,10 +495,20 @@ fn compare_text(
         out.geo(&label, "line top", Some(w.y - wp.y), Some(b.y - bp.y));
         out.geo(&label, "width", Some(w.w), Some(b.w));
         // A Bevy text node wraps in one box; compare its per-line height.
-        let bevy_line = if b.lines > 1.0 { b.line_height } else { b.line_height / w.lines };
+        let bevy_line = if b.lines > 1.0 {
+            b.line_height
+        } else {
+            b.line_height / w.lines
+        };
         out.geo(&label, "line height", Some(w.line_height), Some(bevy_line));
         out.geo(&label, "font size", Some(w.font), Some(b.font));
-        out.same(&label, "bold", &w.bold.to_string(), &b.bold.to_string(), w.bold == b.bold);
+        out.same(
+            &label,
+            "bold",
+            &w.bold.to_string(),
+            &b.bold.to_string(),
+            w.bold == b.bold,
+        );
         out.colour(&label, "colour", w.color.map(rgb), b.color.map(rgb), true);
     }
 }
@@ -518,16 +573,39 @@ fn compare_toolbar(
         out.geo(&part, "y", Some(w.y - wp.y), b.map(|b| b.y - bp.y));
         out.geo(&part, "w", Some(w.w), b.map(|b| b.w));
         out.geo(&part, "h", Some(w.h), b.map(|b| b.h));
-        out.colour(&part, "border colour", w.border.map(rgb), b.and_then(|b| b.border).map(rgb), true);
-        out.colour(&part, "background", w.bg.map(rgb), b.and_then(|b| b.bg).map(rgb), true);
+        out.colour(
+            &part,
+            "border colour",
+            w.border.map(rgb),
+            b.and_then(|b| b.border).map(rgb),
+            true,
+        );
+        out.colour(
+            &part,
+            "background",
+            w.bg.map(rgb),
+            b.and_then(|b| b.bg).map(rgb),
+            true,
+        );
     }
-    if let Some(tally) = web.iter().filter(in_panel).find(|n| n.cls.contains("pk-dt-tally")) {
+    if let Some(tally) = web
+        .iter()
+        .filter(in_panel)
+        .find(|n| n.cls.contains("pk-dt-tally"))
+    {
         let bevy_edge = bevy
             .iter()
-            .filter(|n| !n.text.is_empty() && inside(*n, bp, 0.5) && top <= n.y && n.y <= top + bar.h)
+            .filter(|n| {
+                !n.text.is_empty() && inside(*n, bp, 0.5) && top <= n.y && n.y <= top + bar.h
+            })
             .map(|n| n.x + n.w - bp.x)
             .max_by(f64::total_cmp);
-        out.geo("toolbar row count", "right edge", Some(tally.x + tally.w - wp.x), bevy_edge);
+        out.geo(
+            "toolbar row count",
+            "right edge",
+            Some(tally.x + tally.w - wp.x),
+            bevy_edge,
+        );
     }
 }
 
@@ -551,7 +629,12 @@ fn compare_graph(
 ) {
     let in_panel = |n: &&WebNode| n.panel.as_deref() == Some(title);
     let has = |n: &&WebNode, class: &str| n.cls.split_whitespace().any(|c| c == class);
-    let Some(host) = web.nodes.iter().filter(in_panel).find(|n| has(n, "pk-graph")) else {
+    let Some(host) = web
+        .nodes
+        .iter()
+        .filter(in_panel)
+        .find(|n| has(n, "pk-graph"))
+    else {
         return;
     };
     let rel = |n: &WebNode| (n.x - wp.x, n.y - wp.y);
@@ -563,7 +646,9 @@ fn compare_graph(
         .nodes
         .iter()
         .filter(|n| inside(*n, bp, 0.5) && n.bg.is_some_and(|bg| bg[3] > 0.99))
-        .filter(|n| (n.w - host.w).abs() <= GEOMETRY_TOLERANCE && (n.h - host.h).abs() <= GEOMETRY_TOLERANCE)
+        .filter(|n| {
+            (n.w - host.w).abs() <= GEOMETRY_TOLERANCE && (n.h - host.h).abs() <= GEOMETRY_TOLERANCE
+        })
         .min_by(|a, b| {
             let near = |n: &&BevyNode| (n.x - bp.x - hx).abs() + (n.y - bp.y - hy).abs();
             near(a).total_cmp(&near(b))
@@ -602,7 +687,8 @@ fn compare_graph(
             })
             .min_by(|a, b| {
                 let far = |n: &&BevyNode| {
-                    (n.x + n.w / 2.0 - bp.x - (centre.0 - wp.x)).hypot(n.y + n.h / 2.0 - bp.y - (centre.1 - wp.y))
+                    (n.x + n.w / 2.0 - bp.x - (centre.0 - wp.x))
+                        .hypot(n.y + n.h / 2.0 - bp.y - (centre.1 - wp.y))
                 };
                 far(a).total_cmp(&far(b))
             });
@@ -626,7 +712,11 @@ fn compare_graph(
         );
     }
 
-    let edges = web.nodes.iter().filter(in_panel).filter(|n| has(n, "pk-graph-edge"));
+    let edges = web
+        .nodes
+        .iter()
+        .filter(in_panel)
+        .filter(|n| has(n, "pk-graph-edge"));
     for (index, w) in edges.enumerate() {
         let part = format!("graph edge {index}");
         let middle = (w.x + w.w / 2.0, w.y + w.h / 2.0);
@@ -650,7 +740,9 @@ fn closest_to(image: &RgbImage, at: (f64, f64), target: [u8; 3]) -> [u8; 3] {
     let reach = SCALE as i64;
     (cy - reach..=cy + reach)
         .flat_map(|y| (cx - reach..=cx + reach).map(move |x| (x, y)))
-        .filter(|&(x, y)| x >= 0 && y >= 0 && (x as u32) < image.width() && (y as u32) < image.height())
+        .filter(|&(x, y)| {
+            x >= 0 && y >= 0 && (x as u32) < image.width() && (y as u32) < image.height()
+        })
         .map(|(x, y)| image.get_pixel(x as u32, y as u32).0)
         .min_by(|a, b| delta_e(*a, target).total_cmp(&delta_e(*b, target)))
         .unwrap_or([0, 0, 0])
@@ -798,9 +890,7 @@ fn compare_ribbon<'a>(
         .nodes
         .iter()
         .filter(|n| {
-            in_frame(n)
-                && (n.w - 13.0).abs() < 0.1
-                && n.bg.is_some_and(|bg| is_tag_fill(bg))
+            in_frame(n) && (n.w - 13.0).abs() < 0.1 && n.bg.is_some_and(|bg| is_tag_fill(bg))
         })
         .collect();
     let is_tail_text = |text: &str| {
@@ -844,8 +934,7 @@ fn compare_ribbon<'a>(
     );
     let web_rows = ribbon_rows(web_segments);
     let bevy_rows = ribbon_rows(bevy_segments);
-    for ((row, at, w), (_, _, b)) in web_rows.iter().zip(bevy_rows.iter())
-    {
+    for ((row, at, w), (_, _, b)) in web_rows.iter().zip(bevy_rows.iter()) {
         let part = format!("ribbon row {row} segment {at}");
         out.geo(&part, "x", Some(w.x - wp.x), Some(b.x - bp.x));
         out.geo(&part, "y", Some(w.y - wp.y), Some(b.y - bp.y));
@@ -867,15 +956,19 @@ fn compare_ribbon<'a>(
             );
         }
     }
-    for ((row, _, w), (_, _, b)) in
-        ribbon_rows(web_tails).into_iter().zip(ribbon_rows(bevy_tails))
+    for ((row, _, w), (_, _, b)) in ribbon_rows(web_tails)
+        .into_iter()
+        .zip(ribbon_rows(bevy_tails))
     {
         let part = format!("ribbon row {row} tail");
         out.geo(&part, "x", Some(w.x - wp.x), Some(b.x - bp.x));
         out.geo(&part, "y", Some(w.y - wp.y), Some(b.y - bp.y));
         out.geo(&part, "w", Some(w.w), Some(b.w));
         out.geo(&part, "h", Some(w.h), Some(b.h));
-        let label = tail_labels.get(&b.id).map(String::as_str).unwrap_or_default();
+        let label = tail_labels
+            .get(&b.id)
+            .map(String::as_str)
+            .unwrap_or_default();
         out.same(&part, "count", &w.text, label, w.text == label);
     }
     Some((web_rows, bevy_rows))
@@ -911,7 +1004,12 @@ fn compare_window<'a>(
     );
     match (web_rows.first(), bevy_rows.first()) {
         (Some((_, _, w)), Some((_, _, b))) => {
-            out.geo("window", "first mounted row y", Some(w.y - wp.y), Some(b.y - bp.y));
+            out.geo(
+                "window",
+                "first mounted row y",
+                Some(w.y - wp.y),
+                Some(b.y - bp.y),
+            );
         }
         (w, b) => {
             let show = |present: bool| if present { "mounted" } else { "absent" };
@@ -929,9 +1027,7 @@ fn compare_window<'a>(
         .nodes
         .iter()
         .filter(|n| {
-            in_panel(n)
-                && n.tag == "tr"
-                && n.cls.split_whitespace().any(|c| c == "pk-dt-spacer")
+            in_panel(n) && n.tag == "tr" && n.cls.split_whitespace().any(|c| c == "pk-dt-spacer")
         })
         .collect();
     let in_frame = |n: &BevyNode| tree.descends_from(n, bp.id);
@@ -951,10 +1047,22 @@ fn compare_window<'a>(
         .collect();
     // A spacer above every mounted row tops the window; one below every row
     // closes it.
-    let web_top = web_spacers.iter().find(|s| above_rows(s.y, s.h, &web_rows)).map(|n| n.h);
-    let bevy_top = bevy_spacers.iter().find(|s| above_rows(s.y, s.h, &bevy_rows)).map(|n| n.h);
-    let web_bottom = web_spacers.iter().find(|s| below_rows(s.y, &web_rows)).map(|n| (n.h, n.y - wp.y));
-    let bevy_bottom = bevy_spacers.iter().find(|s| below_rows(s.y, &bevy_rows)).map(|n| (n.h, n.y - bp.y));
+    let web_top = web_spacers
+        .iter()
+        .find(|s| above_rows(s.y, s.h, &web_rows))
+        .map(|n| n.h);
+    let bevy_top = bevy_spacers
+        .iter()
+        .find(|s| above_rows(s.y, s.h, &bevy_rows))
+        .map(|n| n.h);
+    let web_bottom = web_spacers
+        .iter()
+        .find(|s| below_rows(s.y, &web_rows))
+        .map(|n| (n.h, n.y - wp.y));
+    let bevy_bottom = bevy_spacers
+        .iter()
+        .find(|s| below_rows(s.y, &bevy_rows))
+        .map(|n| (n.h, n.y - bp.y));
     optional_geo(out, "window", "top spacer height", web_top, bevy_top);
     optional_geo(
         out,
@@ -979,7 +1087,8 @@ fn above_rows<N: Rect>(y: f64, h: f64, rows: &[(usize, usize, &N)]) -> bool {
 
 /// Whether a band at `y` lies entirely below every grouped row.
 fn below_rows<N: Rect>(y: f64, rows: &[(usize, usize, &N)]) -> bool {
-    rows.iter().all(|(_, _, n)| y >= n.rect().1 + n.rect().3 - 0.5)
+    rows.iter()
+        .all(|(_, _, n)| y >= n.rect().1 + n.rect().3 - 0.5)
 }
 
 /// The `--color-focus-ring` ink both backends paint the cursor ring with.
@@ -1020,10 +1129,26 @@ fn compare_ring<'a>(
         return;
     };
     let samples = [
-        ("top edge", (wr.x + 20.0, wr.y + 0.5), (br.x + 20.0, br.y + 0.5)),
-        ("bottom edge", (wr.x + 20.0, wr.y + wr.h - 0.5), (br.x + 20.0, br.y + br.h - 0.5)),
-        ("left edge", (wr.x + 0.5, wr.y + wr.h / 2.0), (br.x + 0.5, br.y + br.h / 2.0)),
-        ("right edge", (wr.x + wr.w - 0.5, wr.y + wr.h / 2.0), (br.x + br.w - 0.5, br.y + br.h / 2.0)),
+        (
+            "top edge",
+            (wr.x + 20.0, wr.y + 0.5),
+            (br.x + 20.0, br.y + 0.5),
+        ),
+        (
+            "bottom edge",
+            (wr.x + 20.0, wr.y + wr.h - 0.5),
+            (br.x + 20.0, br.y + br.h - 0.5),
+        ),
+        (
+            "left edge",
+            (wr.x + 0.5, wr.y + wr.h / 2.0),
+            (br.x + 0.5, br.y + br.h / 2.0),
+        ),
+        (
+            "right edge",
+            (wr.x + wr.w - 0.5, wr.y + wr.h / 2.0),
+            (br.x + br.w - 0.5, br.y + br.h / 2.0),
+        ),
     ];
     for (property, (wx, wy), (bx, by)) in samples {
         // The backends snap a fractional row's 1px ink to different device
@@ -1082,7 +1207,10 @@ fn near_fill(bg: Rgba, fill: &[u8; 3]) -> bool {
 /// height starts a new row.
 fn ribbon_rows<'a, N: Rect>(mut nodes: Vec<&'a N>) -> Vec<(usize, usize, &'a N)> {
     nodes.sort_by(|a, b| {
-        a.rect().1.total_cmp(&b.rect().1).then(a.rect().0.total_cmp(&b.rect().0))
+        a.rect()
+            .1
+            .total_cmp(&b.rect().1)
+            .then(a.rect().0.total_cmp(&b.rect().0))
     });
     let mut rows: Vec<Vec<&'a N>> = Vec::new();
     for node in nodes {
@@ -1107,7 +1235,9 @@ pub fn pixel(image: &RgbImage, x: f64, y: f64) -> [u8; 3] {
     let clamp = |value: f64, size: u32| {
         ((value * SCALE).round_ties_even().max(0.0) as u32).min(size.saturating_sub(1))
     };
-    image.get_pixel(clamp(x, image.width()), clamp(y, image.height())).0
+    image
+        .get_pixel(clamp(x, image.width()), clamp(y, image.height()))
+        .0
 }
 
 fn rgb(color: Rgba) -> [u8; 3] {
@@ -1131,11 +1261,25 @@ pub fn delta_e(a: [u8; 3], b: [u8; 3]) -> f64 {
         let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
         let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
         let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
-        let f = |t: f64| if t > 0.008856 { t.cbrt() } else { 7.787 * t + 16.0 / 116.0 };
-        [116.0 * f(y) - 16.0, 500.0 * (f(x) - f(y)), 200.0 * (f(y) - f(z))]
+        let f = |t: f64| {
+            if t > 0.008856 {
+                t.cbrt()
+            } else {
+                7.787 * t + 16.0 / 116.0
+            }
+        };
+        [
+            116.0 * f(y) - 16.0,
+            500.0 * (f(x) - f(y)),
+            200.0 * (f(y) - f(z)),
+        ]
     }
     let (a, b) = (lab(a), lab(b));
-    a.iter().zip(b).map(|(p, q)| (p - q).powi(2)).sum::<f64>().sqrt()
+    a.iter()
+        .zip(b)
+        .map(|(p, q)| (p - q).powi(2))
+        .sum::<f64>()
+        .sqrt()
 }
 
 fn hex(color: [u8; 3]) -> String {
@@ -1146,7 +1290,11 @@ fn number(value: f64) -> String {
     let rounded = (value * 100.0).round() / 100.0;
     let text = format!("{rounded:.2}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text == "-0" { "0".to_owned() } else { text.to_owned() }
+    if text == "-0" {
+        "0".to_owned()
+    } else {
+        text.to_owned()
+    }
 }
 
 #[derive(Default)]
@@ -1162,7 +1310,15 @@ impl Rows {
         self.panels.push(title.to_owned());
     }
 
-    fn push(&mut self, part: &str, property: &str, web: String, bevy: String, delta: String, ok: bool) {
+    fn push(
+        &mut self,
+        part: &str,
+        property: &str,
+        web: String,
+        bevy: String,
+        delta: String,
+        ok: bool,
+    ) {
         self.rows.push(Row {
             panel: self.panel.clone(),
             part: part.to_owned(),
@@ -1183,28 +1339,67 @@ impl Rows {
             }
             (w, b) => {
                 let show = |v: Option<f64>| v.map_or_else(|| "missing".to_owned(), number);
-                self.push(part, property, show(w), show(b), "missing".to_owned(), false);
+                self.push(
+                    part,
+                    property,
+                    show(w),
+                    show(b),
+                    "missing".to_owned(),
+                    false,
+                );
             }
         }
     }
 
     /// `exact`: identical sRGB; otherwise within [`DELTA_E_TOLERANCE`].
-    fn colour(&mut self, part: &str, property: &str, web: Option<[u8; 3]>, bevy: Option<[u8; 3]>, exact: bool) {
+    fn colour(
+        &mut self,
+        part: &str,
+        property: &str,
+        web: Option<[u8; 3]>,
+        bevy: Option<[u8; 3]>,
+        exact: bool,
+    ) {
         match (web, bevy) {
             (Some(w), Some(b)) => {
                 let distance = delta_e(w, b);
-                let ok = if exact { w == b } else { distance < DELTA_E_TOLERANCE };
-                self.push(part, property, hex(w), hex(b), format!("ΔE {distance:.2}"), ok);
+                let ok = if exact {
+                    w == b
+                } else {
+                    distance < DELTA_E_TOLERANCE
+                };
+                self.push(
+                    part,
+                    property,
+                    hex(w),
+                    hex(b),
+                    format!("ΔE {distance:.2}"),
+                    ok,
+                );
             }
             (w, b) => {
                 let show = |v: Option<[u8; 3]>| v.map_or_else(|| "missing".to_owned(), hex);
-                self.push(part, property, show(w), show(b), "missing".to_owned(), false);
+                self.push(
+                    part,
+                    property,
+                    show(w),
+                    show(b),
+                    "missing".to_owned(),
+                    false,
+                );
             }
         }
     }
 
     fn same(&mut self, part: &str, property: &str, web: &str, bevy: &str, ok: bool) {
-        self.push(part, property, web.to_owned(), bevy.to_owned(), String::new(), ok);
+        self.push(
+            part,
+            property,
+            web.to_owned(),
+            bevy.to_owned(),
+            String::new(),
+            ok,
+        );
     }
 
     fn finish(self) -> Comparison {
@@ -1255,8 +1450,14 @@ mod tests {
         let (web_image, bevy_image) = (canvas(BORDER), canvas(bevy_border));
         let (web, bevy) = (web_nodes(web_title_x), bevy_nodes());
         compare(
-            Capture { image: &web_image, nodes: &web },
-            Capture { image: &bevy_image, nodes: &bevy },
+            Capture {
+                image: &web_image,
+                nodes: &web,
+            },
+            Capture {
+                image: &bevy_image,
+                nodes: &bevy,
+            },
         )
         .0
     }
@@ -1265,7 +1466,10 @@ mod tests {
     fn identical_captures_have_no_failures() {
         let comparison = run(40.0, BORDER);
         assert_eq!(comparison.panels, ["Notes"]);
-        assert!(comparison.rows.iter().any(|row| row.part.starts_with("text")));
+        assert!(comparison
+            .rows
+            .iter()
+            .any(|row| row.part.starts_with("text")));
         assert_eq!(comparison.failures().count(), 0, "{:#?}", comparison.rows);
     }
 
@@ -1274,7 +1478,10 @@ mod tests {
         let shifted = run(41.5, BORDER);
         let failing: Vec<_> = shifted.failures().collect();
         assert_eq!(failing.len(), 1, "{failing:#?}");
-        assert_eq!((failing[0].part.as_str(), failing[0].property.as_str()), ("text \"NOTES\"", "x"));
+        assert_eq!(
+            (failing[0].part.as_str(), failing[0].property.as_str()),
+            ("text \"NOTES\"", "x")
+        );
         assert_eq!(run(40.9, BORDER).failures().count(), 0);
     }
 
@@ -1284,7 +1491,10 @@ mod tests {
             .failures()
             .map(|row| row.property.clone())
             .collect();
-        assert!(failing.contains(&"border colour (left edge, mid)".to_owned()), "{failing:?}");
+        assert!(
+            failing.contains(&"border colour (left edge, mid)".to_owned()),
+            "{failing:?}"
+        );
     }
 
     /// A grip sample under a neighbouring panel is not compared; the same
@@ -1294,11 +1504,20 @@ mod tests {
         let image = canvas(BORDER);
         let bevy = bevy_nodes();
         let open_half = |web: &[WebNode]| {
-            compare(Capture { image: &image, nodes: web }, Capture { image: &image, nodes: &bevy })
-                .0
-                .rows
-                .iter()
-                .any(|row| row.panel == "Notes" && row.property.starts_with("open half"))
+            compare(
+                Capture {
+                    image: &image,
+                    nodes: web,
+                },
+                Capture {
+                    image: &image,
+                    nodes: &bevy,
+                },
+            )
+            .0
+            .rows
+            .iter()
+            .any(|row| row.panel == "Notes" && row.property.starts_with("open half"))
         };
         let mut web = web_nodes(40.0);
         assert!(open_half(&web));
@@ -1313,8 +1532,14 @@ mod tests {
         let image = canvas(BORDER);
         let web = web_nodes(40.0);
         let comparison = compare(
-            Capture { image: &image, nodes: &web },
-            Capture { image: &image, nodes: &[] },
+            Capture {
+                image: &image,
+                nodes: &web,
+            },
+            Capture {
+                image: &image,
+                nodes: &[],
+            },
         )
         .0;
         let failing: Vec<_> = comparison.failures().collect();
@@ -1338,8 +1563,10 @@ mod tests {
             )
         };
         web.extend(
-            parse_lines::<WebNode>(&[th(20.0, 60.0), zone(76.0), th(80.0, 50.0), zone(126.0)].join("\n"))
-                .expect("header fixture parses"),
+            parse_lines::<WebNode>(
+                &[th(20.0, 60.0), zone(76.0), th(80.0, 50.0), zone(126.0)].join("\n"),
+            )
+            .expect("header fixture parses"),
         );
         let handle = |id: u32, parent: u32, x: f64| {
             format!(
@@ -1364,19 +1591,32 @@ mod tests {
             )
             .expect("bevy header fixture parses"),
         );
-        compare(Capture { image: &image, nodes: &web }, Capture { image: &image, nodes: &bevy })
-            .0
-            .rows
-            .into_iter()
-            .filter(|row| row.part.starts_with("header"))
-            .collect()
+        compare(
+            Capture {
+                image: &image,
+                nodes: &web,
+            },
+            Capture {
+                image: &image,
+                nodes: &bevy,
+            },
+        )
+        .0
+        .rows
+        .into_iter()
+        .filter(|row| row.part.starts_with("header"))
+        .collect()
     }
 
     #[test]
     fn header_cells_and_resize_zones_are_compared_per_column() {
         let rows = header_rows(60.0, 76.0);
-        assert!(rows.iter().any(|r| r.part == "header column 2" && r.property == "w"));
-        assert!(rows.iter().any(|r| r.part == "header resize zone 1" && r.property == "x"));
+        assert!(rows
+            .iter()
+            .any(|r| r.part == "header column 2" && r.property == "w"));
+        assert!(rows
+            .iter()
+            .any(|r| r.part == "header resize zone 1" && r.property == "x"));
         assert!(rows.iter().all(|r| r.ok), "{rows:#?}");
     }
 
@@ -1435,12 +1675,17 @@ mod tests {
             r#"{"id":6,"parent":5,"x":59.0,"y":53.5,"w":13,"h":11,"tw":13.0,"text":"+2","font":11,"bold":false,"color":null,"bg":null,"border":null,"border_w":0}"#.to_owned(),
         );
         bevy.extend(
-            parse_lines::<BevyNode>(&bevy_lines.join("\n"))
-                .expect("bevy ribbon fixture parses"),
+            parse_lines::<BevyNode>(&bevy_lines.join("\n")).expect("bevy ribbon fixture parses"),
         );
         compare(
-            Capture { image: &web_image, nodes: &web },
-            Capture { image: &bevy_image, nodes: &bevy },
+            Capture {
+                image: &web_image,
+                nodes: &web,
+            },
+            Capture {
+                image: &bevy_image,
+                nodes: &bevy,
+            },
         )
         .0
         .rows
@@ -1486,7 +1731,10 @@ mod tests {
     #[test]
     fn a_header_width_or_resize_zone_drift_fails_its_own_row() {
         let failing = |rows: Vec<Row>| -> Vec<(String, String)> {
-            rows.into_iter().filter(|r| !r.ok).map(|r| (r.part, r.property)).collect()
+            rows.into_iter()
+                .filter(|r| !r.ok)
+                .map(|r| (r.part, r.property))
+                .collect()
         };
         assert_eq!(
             failing(header_rows(63.0, 76.0)),
@@ -1530,12 +1778,14 @@ mod tests {
         };
         let mut web = web_nodes(40.0);
         web.extend(
-            parse_lines::<WebNode>(&[
-                host("pk-graph", 20.0, 40.0, 100.0, 50.0),
-                host("pk-graph-node", 50.0, 55.0, 10.0, 10.0),
-                host("pk-graph-edge", 60.0, 60.0, 40.0, 0.0),
-            ]
-            .join("\n"))
+            parse_lines::<WebNode>(
+                &[
+                    host("pk-graph", 20.0, 40.0, 100.0, 50.0),
+                    host("pk-graph-node", 50.0, 55.0, 10.0, 10.0),
+                    host("pk-graph-edge", 60.0, 60.0, 40.0, 0.0),
+                ]
+                .join("\n"),
+            )
             .expect("web graph fixture parses"),
         );
         let bevy_node = |x: f64, y: f64, w: f64, h: f64, bg: &str| {
@@ -1548,11 +1798,18 @@ mod tests {
             extra.push(bevy_node(50.0, 55.0, 10.0, 10.0, "[40,50,60,1]"));
         }
         let mut nodes = bevy_nodes();
-        nodes.extend(parse_lines::<BevyNode>(&extra.join("\n")).expect("bevy graph fixture parses"));
+        nodes
+            .extend(parse_lines::<BevyNode>(&extra.join("\n")).expect("bevy graph fixture parses"));
         let (web_image, bevy_image) = (paint(true, true), paint(bevy_disc, bevy_edge));
         compare(
-            Capture { image: &web_image, nodes: &web },
-            Capture { image: &bevy_image, nodes: &nodes },
+            Capture {
+                image: &web_image,
+                nodes: &web,
+            },
+            Capture {
+                image: &bevy_image,
+                nodes: &nodes,
+            },
         )
         .0
     }
@@ -1560,18 +1817,30 @@ mod tests {
     #[test]
     fn a_matching_graph_has_host_node_and_edge_rows_and_no_failures() {
         let comparison = graph_run(true, true);
-        let parts: Vec<&str> = comparison.rows.iter().map(|row| row.part.as_str()).collect();
+        let parts: Vec<&str> = comparison
+            .rows
+            .iter()
+            .map(|row| row.part.as_str())
+            .collect();
         for part in ["graph host", "graph node 0", "graph edge 0"] {
             assert!(parts.contains(&part), "{part} missing from {parts:?}");
         }
-        assert_eq!(comparison.failures().count(), 0, "{:#?}", comparison.failures().collect::<Vec<_>>());
+        assert_eq!(
+            comparison.failures().count(),
+            0,
+            "{:#?}",
+            comparison.failures().collect::<Vec<_>>()
+        );
     }
 
     #[test]
     fn a_node_disc_the_bevy_side_does_not_draw_fails() {
         let comparison = graph_run(false, true);
         let failing: Vec<&str> = comparison.failures().map(|row| row.part.as_str()).collect();
-        assert!(failing.iter().all(|part| *part == "graph node 0"), "{failing:?}");
+        assert!(
+            failing.iter().all(|part| *part == "graph node 0"),
+            "{failing:?}"
+        );
         assert!(failing.contains(&"graph node 0"));
     }
 

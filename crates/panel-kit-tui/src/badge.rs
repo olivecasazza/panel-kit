@@ -94,16 +94,16 @@ mod tests {
 
         assert_eq!(
             clicked.primary_action(),
-            BadgeAction::Clicked {
+            Some(BadgeAction::Clicked {
                 field: "tag".into(),
                 value: "alpha".into()
-            }
+            })
         );
         assert_eq!(
             link.primary_action(),
-            BadgeAction::Navigate {
+            Some(BadgeAction::Navigate {
                 target: "PanelCatalog".into()
-            }
+            })
         );
     }
 }

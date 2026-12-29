@@ -11,9 +11,9 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::layout::algorithms::amphiphile::Species;
 use crate::layout::algorithms::gpu_force::CsrInput;
 use crate::layout::algorithms::gpu_force::{EdgePhysics, NodePhysics};
-use crate::layout::algorithms::amphiphile::Species;
 use crate::types::Graph;
 
 /// Stable string identifier for a registered layout. Used as the registry
@@ -118,13 +118,21 @@ pub trait PhysicsLayout: Send + Sync {
 
     /// Replace the live per-node physics (in place, no re-init). Layouts
     /// without per-node physics keep the default no-op.
-    fn set_node_physics(&mut self, queue: &wgpu::Queue, physics: &[NodePhysics]) -> Result<(), String> {
+    fn set_node_physics(
+        &mut self,
+        queue: &wgpu::Queue,
+        physics: &[NodePhysics],
+    ) -> Result<(), String> {
         let _ = (queue, physics);
         Ok(())
     }
 
     /// Replace the live per-edge physics (in place, no re-init).
-    fn set_edge_physics(&mut self, queue: &wgpu::Queue, physics: &[EdgePhysics]) -> Result<(), String> {
+    fn set_edge_physics(
+        &mut self,
+        queue: &wgpu::Queue,
+        physics: &[EdgePhysics],
+    ) -> Result<(), String> {
         let _ = (queue, physics);
         Ok(())
     }
@@ -136,8 +144,12 @@ pub trait PhysicsLayout: Send + Sync {
         Err("this layout has no particle species".into())
     }
 
-    fn is_halted(&self) -> bool { false }
-    fn last_max_ke(&self) -> f32 { 0.0 }
+    fn is_halted(&self) -> bool {
+        false
+    }
+    fn last_max_ke(&self) -> f32 {
+        0.0
+    }
     fn wake(&mut self) {}
 }
 
@@ -180,8 +192,16 @@ pub trait DynPhysicsLayout: Send + Sync {
     fn settings_json(&self) -> Value;
     fn default_settings_json(&self) -> Value;
 
-    fn set_node_physics(&mut self, queue: &wgpu::Queue, physics: &[NodePhysics]) -> Result<(), String>;
-    fn set_edge_physics(&mut self, queue: &wgpu::Queue, physics: &[EdgePhysics]) -> Result<(), String>;
+    fn set_node_physics(
+        &mut self,
+        queue: &wgpu::Queue,
+        physics: &[NodePhysics],
+    ) -> Result<(), String>;
+    fn set_edge_physics(
+        &mut self,
+        queue: &wgpu::Queue,
+        physics: &[EdgePhysics],
+    ) -> Result<(), String>;
     fn set_species(&mut self, queue: &wgpu::Queue, species: &[Species]) -> Result<(), String>;
 
     fn is_halted(&self) -> bool;
@@ -206,11 +226,15 @@ impl<T: StaticLayout + 'static> BoxedStatic<T> {
 }
 
 impl<T: StaticLayout + 'static> Default for BoxedStatic<T> {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl<T: StaticLayout + 'static> DynStaticLayout for BoxedStatic<T> {
-    fn descriptor(&self) -> &LayoutDescriptor { &self.descriptor }
+    fn descriptor(&self) -> &LayoutDescriptor {
+        &self.descriptor
+    }
 
     fn solve_dyn(&self, settings: &Value, graph: &Graph) -> Result<Vec<f32>, String> {
         let typed: T::Settings = serde_json::from_value(settings.clone())
@@ -238,7 +262,9 @@ impl<T: PhysicsLayout + 'static> BoxedPhysics<T> {
 }
 
 impl<T: PhysicsLayout + 'static> DynPhysicsLayout for BoxedPhysics<T> {
-    fn descriptor(&self) -> &LayoutDescriptor { &self.descriptor }
+    fn descriptor(&self) -> &LayoutDescriptor {
+        &self.descriptor
+    }
 
     fn init_with_device(
         &mut self,
@@ -247,7 +273,8 @@ impl<T: PhysicsLayout + 'static> DynPhysicsLayout for BoxedPhysics<T> {
         graph: &Graph,
         positions_buf: &wgpu::Buffer,
     ) -> Result<(), String> {
-        self.inner.init_with_device(device, queue, graph, positions_buf)
+        self.inner
+            .init_with_device(device, queue, graph, positions_buf)
     }
 
     fn init_with_device_csr(
@@ -257,7 +284,8 @@ impl<T: PhysicsLayout + 'static> DynPhysicsLayout for BoxedPhysics<T> {
         input: &CsrInput<'_>,
         positions_buf: &wgpu::Buffer,
     ) -> Result<(), String> {
-        self.inner.init_with_device_csr(device, queue, input, positions_buf)
+        self.inner
+            .init_with_device_csr(device, queue, input, positions_buf)
     }
 
     fn step_with_encoder(
@@ -267,7 +295,8 @@ impl<T: PhysicsLayout + 'static> DynPhysicsLayout for BoxedPhysics<T> {
         encoder: &mut wgpu::CommandEncoder,
         positions_buf: &wgpu::Buffer,
     ) {
-        self.inner.step_with_encoder(device, queue, encoder, positions_buf)
+        self.inner
+            .step_with_encoder(device, queue, encoder, positions_buf)
     }
 
     fn set_settings_json(&mut self, settings: &Value) -> Result<(), String> {
@@ -285,11 +314,19 @@ impl<T: PhysicsLayout + 'static> DynPhysicsLayout for BoxedPhysics<T> {
         serde_json::to_value(T::Settings::default()).unwrap_or(Value::Null)
     }
 
-    fn set_node_physics(&mut self, queue: &wgpu::Queue, physics: &[NodePhysics]) -> Result<(), String> {
+    fn set_node_physics(
+        &mut self,
+        queue: &wgpu::Queue,
+        physics: &[NodePhysics],
+    ) -> Result<(), String> {
         self.inner.set_node_physics(queue, physics)
     }
 
-    fn set_edge_physics(&mut self, queue: &wgpu::Queue, physics: &[EdgePhysics]) -> Result<(), String> {
+    fn set_edge_physics(
+        &mut self,
+        queue: &wgpu::Queue,
+        physics: &[EdgePhysics],
+    ) -> Result<(), String> {
         self.inner.set_edge_physics(queue, physics)
     }
 
@@ -297,7 +334,13 @@ impl<T: PhysicsLayout + 'static> DynPhysicsLayout for BoxedPhysics<T> {
         self.inner.set_species(queue, species)
     }
 
-    fn is_halted(&self) -> bool { self.inner.is_halted() }
-    fn last_max_ke(&self) -> f32 { self.inner.last_max_ke() }
-    fn wake(&mut self) { self.inner.wake() }
+    fn is_halted(&self) -> bool {
+        self.inner.is_halted()
+    }
+    fn last_max_ke(&self) -> f32 {
+        self.inner.last_max_ke()
+    }
+    fn wake(&mut self) {
+        self.inner.wake()
+    }
 }

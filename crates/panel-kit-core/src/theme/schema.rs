@@ -123,10 +123,18 @@ pub struct ThemeTokens {
 impl ThemeTokens {
     /// The shipped dark theme.
     pub fn dark() -> Self {
-        Self { colors: dark_colors(), typography: typography(), density: density() }
+        Self {
+            colors: dark_colors(),
+            typography: typography(),
+            density: density(),
+        }
     }
     /// The shipped paper (light) theme.
     pub fn paper() -> Self {
-        Self { colors: paper_colors(), typography: typography(), density: density() }
+        Self {
+            colors: paper_colors(),
+            typography: typography(),
+            density: density(),
+        }
     }
 }

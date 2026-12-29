@@ -32,12 +32,11 @@ use bevy::ui::IsDefaultUiCamera;
 use bevy::window::{ExitCondition, PrimaryWindow, WindowPlugin};
 
 use panel_kit_bevy::fonts::{install_theme_font, BOLD_FONT};
+use panel_kit_bevy::widgets::data_table::DataTableExport;
 use panel_kit_bevy::widgets::forms::Form;
 use panel_kit_bevy::widgets::graph::{GraphPlugin, GraphSelectEvent};
 use panel_kit_bevy::widgets::scroll::ScrollPlugin;
-use panel_kit_bevy::widgets::data_table::DataTableExport;
 use panel_kit_bevy::widgets::time_series::TimeSeriesPlugin;
-use panel_kit_core::widgets::data_table::ExportFormat;
 use panel_kit_bevy::{
     restore_layout, save_layout, BevyPanelKit, BevyTheme, BodyPaint, FileLayoutStore,
     PanelBodyHandles, PanelUiPlugin,
@@ -45,13 +44,14 @@ use panel_kit_bevy::{
 use panel_kit_core::reducer::{ResizePolicy, Viewport, WorkspaceEvent};
 use panel_kit_core::spec::{BackendKind, ResolvedWorkspace, WorkspaceSpec};
 use panel_kit_core::theme::ThemeTokens;
+use panel_kit_core::widgets::data_table::ExportFormat;
 use panel_kit_core::widgets::ContentSpec;
 use panel_kit_core::{SpecPanelId, SurfaceProfile, Units, WinState};
 
-#[path = "workspace_canary.rs"]
-mod workspace_canary;
 #[path = "dock_controls.rs"]
 mod dock_controls;
+#[path = "workspace_canary.rs"]
+mod workspace_canary;
 
 use dock_controls::{paint_dock_controls, press_dock_controls, CanaryDefaults, CanaryStore};
 use workspace_canary::{CanaryData, WorkspaceFacts, LIVE_BINDINGS};
@@ -95,7 +95,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for panel in &panels {
         if let Some(entry) = catalog.get_by_stable_id(&panel.id) {
             let binding = panel.content.binding_id().unwrap_or_default().to_owned();
-            bodies.panels.insert(entry.key, (binding, panel.content.clone()));
+            bodies
+                .panels
+                .insert(entry.key, (binding, panel.content.clone()));
         }
     }
 
@@ -122,9 +124,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // be resized to fit the display and rescale the workspace away from
     // `WINDOW_PX`, and the operator's saved layout is neither read nor written.
     let capturing = capture_path().is_some();
-    let store = FileLayoutStore::new(
-        std::env::temp_dir().join(format!("{}-bevy.json", persistence.key)),
-    );
+    let store =
+        FileLayoutStore::new(std::env::temp_dir().join(format!("{}-bevy.json", persistence.key)));
     if persistence.enabled && persistence.restore && !capturing {
         restore_layout(&mut kit, &store)?;
     }
@@ -158,7 +159,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .insert_resource(CanaryStore(store))
         .insert_resource(bodies)
         .init_resource::<CanaryData>()
-        .insert_resource(TickTimer(Timer::new(CanaryData::TICK, TimerMode::Repeating)))
+        .insert_resource(TickTimer(Timer::new(
+            CanaryData::TICK,
+            TimerMode::Repeating,
+        )))
         .add_systems(Startup, (setup_camera, install_font))
         .add_systems(
             Update,
@@ -521,9 +525,11 @@ fn capture_then_exit(
     commands
         .spawn(Screenshot(target.0.clone()))
         .observe(save_to_disk(path))
-        .observe(|_captured: Trigger<ScreenshotCaptured>, mut commands: Commands| {
-            commands.insert_resource(ExitCountdown(EXIT_DELAY_FRAMES));
-        });
+        .observe(
+            |_captured: Trigger<ScreenshotCaptured>, mut commands: Commands| {
+                commands.insert_resource(ExitCountdown(EXIT_DELAY_FRAMES));
+            },
+        );
 }
 
 /// Text and paint of one UI node, in logical pixels, for the parity report.
@@ -569,7 +575,9 @@ fn dump_ui_nodes(
         )
     };
     let mut out = String::new();
-    for (entity, node, transform, visible, text, font, color, background, border, parent, layout) in &nodes {
+    for (entity, node, transform, visible, text, font, color, background, border, parent, layout) in
+        &nodes
+    {
         if !visible.get() {
             continue;
         }

@@ -16,8 +16,8 @@ use dioxus::events::{KeyboardEvent, PointerEvent as DioxusPointerEvent};
 use dioxus::prelude::*;
 use gloo_storage::{LocalStorage, Storage};
 use panel_kit::input::{
-    clear_selection, keyboard_event, pointer_event, tile_drag_pointer_event,
-    use_tile_drag_frames, wheel_event,
+    clear_selection, keyboard_event, pointer_event, tile_drag_pointer_event, use_tile_drag_frames,
+    wheel_event,
 };
 use panel_kit::store::LocalStorageLayoutStore;
 use panel_kit::surface::{observe_viewport, surface_profile, viewport_size};

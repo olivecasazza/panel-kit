@@ -119,13 +119,7 @@ impl ScrollState {
     ///
     /// Returns whether clamping moved either offset, which happens when a panel
     /// shrank since the previous measurement.
-    pub fn set_extent(
-        &mut self,
-        content_w: u16,
-        content_h: u16,
-        view_w: u16,
-        view_h: u16,
-    ) -> bool {
+    pub fn set_extent(&mut self, content_w: u16, content_h: u16, view_w: u16, view_h: u16) -> bool {
         self.viewport = (view_w, view_h);
         self.scroll.set_extent(content_w, content_h, view_w, view_h)
     }
@@ -134,15 +128,15 @@ impl ScrollState {
     ///
     /// Content width is the widest line in characters and height is the line
     /// count — the same measurement the TUI text painter records.
-    pub fn measure_lines<S: AsRef<str>>(
-        &mut self,
-        lines: &[S],
-        view_w: u16,
-        view_h: u16,
-    ) -> bool {
+    pub fn measure_lines<S: AsRef<str>>(&mut self, lines: &[S], view_w: u16, view_h: u16) -> bool {
         let content_w = lines.iter().map(|line| line.as_ref().chars().count()).max();
         let content_h = lines.len();
-        self.set_extent(cells(content_w.unwrap_or(0)), cells(content_h), view_w, view_h)
+        self.set_extent(
+            cells(content_w.unwrap_or(0)),
+            cells(content_h),
+            view_w,
+            view_h,
+        )
     }
 
     /// Apply integer line and column steps from keyboard or page scrolling.
@@ -249,9 +243,7 @@ pub fn spawn<S: Into<String>>(
             ScrollPosition::from(state.offset_px()),
             RelativeCursorPosition::default(),
         ))
-        .with_children(|viewport| {
-            spawn_content(viewport, theme, state.line_height(), lines)
-        })
+        .with_children(|viewport| spawn_content(viewport, theme, state.line_height(), lines))
         .id()
 }
 
@@ -703,7 +695,9 @@ mod tests {
         assert_eq!(world.get::<ScrollState>(viewport), Some(&state));
         assert!(world.get::<RelativeCursorPosition>(viewport).is_some());
 
-        let position = world.get::<ScrollPosition>(viewport).expect("scroll position");
+        let position = world
+            .get::<ScrollPosition>(viewport)
+            .expect("scroll position");
         assert_eq!(position.offset_x, 0.0);
         assert_eq!(position.offset_y, 2.0 * LINE_HEIGHT);
 
@@ -741,7 +735,10 @@ mod tests {
             .scroll_lines(3));
         app.update();
 
-        let position = app.world().get::<ScrollPosition>(viewport).expect("position");
+        let position = app
+            .world()
+            .get::<ScrollPosition>(viewport)
+            .expect("position");
         assert_eq!(position.offset_x, 0.0);
         assert_eq!(position.offset_y, 3.0 * LINE_HEIGHT);
     }
@@ -767,10 +764,11 @@ mod tests {
         let world = app.world();
         let moved = world.get::<ScrollState>(under_cursor).expect("state");
         assert_eq!(moved.offset(), (0, 3));
-        assert_eq!(world.get::<ScrollState>(elsewhere).expect("state").offset(), (0, 0));
-        let position = world
-            .get::<ScrollPosition>(under_cursor)
-            .expect("position");
+        assert_eq!(
+            world.get::<ScrollState>(elsewhere).expect("state").offset(),
+            (0, 0)
+        );
+        let position = world.get::<ScrollPosition>(under_cursor).expect("position");
         assert_eq!(position.offset_y, 3.0 * LINE_HEIGHT);
     }
 

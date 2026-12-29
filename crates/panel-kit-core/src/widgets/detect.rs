@@ -109,7 +109,10 @@ pub fn parse_ticket_id(s: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{host_from_url, is_iso_date, is_url, parse_ticket_id, parse_wikilink, status_color, StatusColor};
+    use super::{
+        host_from_url, is_iso_date, is_url, parse_ticket_id, parse_wikilink, status_color,
+        StatusColor,
+    };
 
     #[test]
     fn status_palette() {
@@ -139,7 +142,10 @@ mod tests {
         assert!(is_url("http://luna.local:3000/d/x"));
         assert!(!is_url("example.com"));
         assert!(!is_url("not a url"));
-        assert_eq!(host_from_url("http://luna.local:3000/d/x"), Some("luna.local".into()));
+        assert_eq!(
+            host_from_url("http://luna.local:3000/d/x"),
+            Some("luna.local".into())
+        );
     }
 
     #[test]

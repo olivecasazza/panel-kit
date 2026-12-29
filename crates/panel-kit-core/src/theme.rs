@@ -31,12 +31,12 @@ pub use emitter::{
     css_root_block, design_token_region, replace_generated_region, CSS_THEME_REGION_BEGIN,
     CSS_THEME_REGION_END, DESIGN_THEME_REGION_BEGIN, DESIGN_THEME_REGION_END,
 };
+pub use paint::{PanelPaint, GRIP_PX, LIGHT_GAP_PX, LIGHT_PX, PANEL_BORDER_PX};
 pub use schema::{ColorTokens, DensityTokens, ThemeTokens, TypographyTokens};
 pub use semantic::{ColorRef, ThemeColor};
-pub use paint::{PanelPaint, GRIP_PX, LIGHT_GAP_PX, LIGHT_PX, PANEL_BORDER_PX};
 pub use tokens::{
-    by_name, Token, DARK, MONO, BACKGROUND, BORDER, DIVIDER, ERROR, FAILURE, FOCUS_RING, HIGHLIGHT,
-    INFO, INVERSE_BACKGROUND, INVERSE_TEXT, PRIMARY, SECONDARY, SUCCESS, SURFACE, TERTIARY, TEXT,
+    by_name, Token, BACKGROUND, BORDER, DARK, DIVIDER, ERROR, FAILURE, FOCUS_RING, HIGHLIGHT, INFO,
+    INVERSE_BACKGROUND, INVERSE_TEXT, MONO, PRIMARY, SECONDARY, SUCCESS, SURFACE, TERTIARY, TEXT,
     TEXT_MUTED, WARNING,
 };
 

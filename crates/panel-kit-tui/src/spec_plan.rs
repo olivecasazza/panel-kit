@@ -5,8 +5,8 @@
 //! approximations in [`ResolvedTuiTheme`], matching terminal host limits.
 
 use panel_kit_core::spec::{
-    Charset as TerminalCharset, ChromeSpec, ExternalComponentSpec, InputSpec, LayoutSpec, PanelSpec,
-    PersistenceSpec, ResolvedWorkspace, SurfaceSpec,
+    Charset as TerminalCharset, ChromeSpec, ExternalComponentSpec, InputSpec, LayoutSpec,
+    PanelSpec, PersistenceSpec, ResolvedWorkspace, SurfaceSpec,
 };
 use panel_kit_core::theme::ThemeTokens;
 

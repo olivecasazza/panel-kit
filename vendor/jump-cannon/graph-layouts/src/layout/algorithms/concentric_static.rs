@@ -13,9 +13,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::layout::layout_trait::{
-    LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout,
-};
+use crate::layout::layout_trait::{LayoutDescriptor, LayoutKind, LayoutRequirements, StaticLayout};
 use crate::types::Graph;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -247,6 +245,9 @@ mod tests {
         // id-sorted order is [a, b, c]; "a" ranks highest → innermost ring.
         let r = |i: usize| (out[i * 3] * out[i * 3] + out[i * 3 + 1] * out[i * 3 + 1]).sqrt();
         assert!((r(0) - s.min_radius).abs() < 1e-3, "a should be innermost");
-        assert!(r(1) > r(0) && r(2) > r(1), "rings should grow with id order");
+        assert!(
+            r(1) > r(0) && r(2) > r(1),
+            "rings should grow with id order"
+        );
     }
 }

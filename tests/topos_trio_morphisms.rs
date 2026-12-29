@@ -80,9 +80,11 @@ fn every_morphism_commutes_over_the_physics_base() {
     let p_membrane = morphism("PANEL_KIT_TRIO_MEMBRANE_PHYSICS");
     let p_agentic = morphism("PANEL_KIT_TRIO_AGENTIC_PHYSICS");
 
-    psi().validate_over(&p_catalog, &p_membrane)
+    psi()
+        .validate_over(&p_catalog, &p_membrane)
         .expect("p_membrane . psi = p_catalog on every sort");
-    chi().validate_over(&p_catalog, &p_agentic)
+    chi()
+        .validate_over(&p_catalog, &p_agentic)
         .expect("p_agentic . chi = p_catalog on every sort");
     omega()
         .validate_over(&p_agentic, &p_catalog)
@@ -90,19 +92,35 @@ fn every_morphism_commutes_over_the_physics_base() {
 
     // Pulled back along each morphism the base sorts are the catalog's own, so
     // all three regimes induce one physics section over the one base.
-    assert_eq!(psi().inverse_image(&p_membrane.object_sorts), p_catalog.object_sorts);
-    assert_eq!(chi().inverse_image(&p_agentic.object_sorts), p_catalog.object_sorts);
+    assert_eq!(
+        psi().inverse_image(&p_membrane.object_sorts),
+        p_catalog.object_sorts
+    );
+    assert_eq!(
+        chi().inverse_image(&p_agentic.object_sorts),
+        p_catalog.object_sorts
+    );
     assert_eq!(
         omega().inverse_image(&p_catalog.object_sorts),
         p_agentic.object_sorts,
         "a policy reads the agentic engine a planner reads"
     );
 
-    let base =
-        BaseTopos::from_json_str(&read("PANEL_KIT_TRIO_BASE")).expect("the base decodes");
-    assert_eq!(base.id, p_catalog.codomain, "p_catalog lands in the one base");
-    assert_eq!(base.stalks.objects.len(), 3, "the base has three engine particles");
-    assert_eq!(base.stalks.morphisms.len(), 3, "the base has three engine bonds");
+    let base = BaseTopos::from_json_str(&read("PANEL_KIT_TRIO_BASE")).expect("the base decodes");
+    assert_eq!(
+        base.id, p_catalog.codomain,
+        "p_catalog lands in the one base"
+    );
+    assert_eq!(
+        base.stalks.objects.len(),
+        3,
+        "the base has three engine particles"
+    );
+    assert_eq!(
+        base.stalks.morphisms.len(),
+        3,
+        "the base has three engine bonds"
+    );
 }
 
 #[test]
@@ -115,18 +133,36 @@ fn the_triangle_commutes_f_after_chi_is_psi() {
 
     assert_eq!(composed.domain, psi.domain);
     assert_eq!(composed.codomain, psi.codomain);
-    assert_eq!(composed.object_sorts, psi.object_sorts, "f . chi = psi on objects");
-    assert_eq!(composed.morphism_sorts, psi.morphism_sorts, "f . chi = psi on morphisms");
+    assert_eq!(
+        composed.object_sorts, psi.object_sorts,
+        "f . chi = psi on objects"
+    );
+    assert_eq!(
+        composed.morphism_sorts, psi.morphism_sorts,
+        "f . chi = psi on morphisms"
+    );
 
     // Every catalog sort is covered on both sides: no sort escapes the law.
     let catalog = catalog();
     for sort in catalog.stalks.objects.keys() {
-        assert!(psi.object_sorts.contains_key(sort), "{sort} missing from psi");
-        assert!(composed.object_sorts.contains_key(sort), "{sort} missing from f . chi");
+        assert!(
+            psi.object_sorts.contains_key(sort),
+            "{sort} missing from psi"
+        );
+        assert!(
+            composed.object_sorts.contains_key(sort),
+            "{sort} missing from f . chi"
+        );
     }
     for sort in catalog.stalks.morphisms.keys() {
-        assert!(psi.morphism_sorts.contains_key(sort), "{sort} missing from psi");
-        assert!(composed.morphism_sorts.contains_key(sort), "{sort} missing from f . chi");
+        assert!(
+            psi.morphism_sorts.contains_key(sort),
+            "{sort} missing from psi"
+        );
+        assert!(
+            composed.morphism_sorts.contains_key(sort),
+            "{sort} missing from f . chi"
+        );
     }
 }
 
@@ -140,14 +176,26 @@ fn the_square_commutes_psi_after_omega_is_f() {
 
     assert_eq!(composed.domain, f.domain);
     assert_eq!(composed.codomain, f.codomain);
-    assert_eq!(composed.object_sorts, f.object_sorts, "psi . omega = f on objects");
-    assert_eq!(composed.morphism_sorts, f.morphism_sorts, "psi . omega = f on morphisms");
+    assert_eq!(
+        composed.object_sorts, f.object_sorts,
+        "psi . omega = f on objects"
+    );
+    assert_eq!(
+        composed.morphism_sorts, f.morphism_sorts,
+        "psi . omega = f on morphisms"
+    );
 
     for sort in topos("PANEL_KIT_TRIO_AGENTIC").stalks.objects.keys() {
-        assert!(composed.object_sorts.contains_key(sort), "{sort} missing from psi . omega");
+        assert!(
+            composed.object_sorts.contains_key(sort),
+            "{sort} missing from psi . omega"
+        );
     }
     for sort in topos("PANEL_KIT_TRIO_AGENTIC").stalks.morphisms.keys() {
-        assert!(composed.morphism_sorts.contains_key(sort), "{sort} missing from psi . omega");
+        assert!(
+            composed.morphism_sorts.contains_key(sort),
+            "{sort} missing from psi . omega"
+        );
     }
 }
 
@@ -162,28 +210,48 @@ fn omega_is_the_map_the_diagram_pins() {
         ("coder", "computation"),
         ("memory", "concept"),
     ] {
-        assert_eq!(omega.object_sorts.get(sort).map(String::as_str), Some(image), "omega {sort}");
+        assert_eq!(
+            omega.object_sorts.get(sort).map(String::as_str),
+            Some(image),
+            "omega {sort}"
+        );
     }
     for (sort, image) in [
         ("continues", "computes"),
         ("shares", "executed_by"),
         ("consolidates", "references"),
     ] {
-        assert_eq!(omega.morphism_sorts.get(sort).map(String::as_str), Some(image), "omega {sort}");
+        assert_eq!(
+            omega.morphism_sorts.get(sort).map(String::as_str),
+            Some(image),
+            "omega {sort}"
+        );
     }
     // Every site kind the agentic regime sorts as one sort lands on that one
     // catalog sort, so the cross morphisms, which are agentic shares, are the
     // catalog's executed_by.
     for sort in ["produces", "verifies"] {
-        assert_eq!(omega.morphism_sorts.get("shares").map(String::as_str), Some("executed_by"), "omega shares");
-        assert_eq!(catalog().morphism_sorting.get(sort).map(String::as_str), Some("executed_by"), "the catalog sorts {sort}");
+        assert_eq!(
+            omega.morphism_sorts.get("shares").map(String::as_str),
+            Some("executed_by"),
+            "omega shares"
+        );
+        assert_eq!(
+            catalog().morphism_sorting.get(sort).map(String::as_str),
+            Some("executed_by"),
+            "the catalog sorts {sort}"
+        );
     }
 
     // The data moves with the sorts: a session's energy is the catalog's trust,
     // its latency the catalog's staleness horizon.
     assert_eq!(omega.attribute("trust"), "energy");
     assert_eq!(omega.attribute("stale_after"), "latency_ms");
-    assert_eq!(omega.attribute("status"), "status", "an unnamed field is the identity");
+    assert_eq!(
+        omega.attribute("status"),
+        "status",
+        "an unnamed field is the identity"
+    );
     // And the other way round, over a knowledge object.
     assert_eq!(chi().attribute("latency_ms"), "stale_after");
     assert_eq!(chi().attribute("energy"), "stale_after");
@@ -197,7 +265,11 @@ fn an_omega_that_maps_the_reviewer_to_a_skill_fails_the_square() {
 
     // The real ω commutes, on both laws.
     let square = omega().compose(&psi()).expect("omega then psi composes");
-    assert_eq!(square.object_sorts, f().object_sorts, "the authored ψ ∘ ω = f");
+    assert_eq!(
+        square.object_sorts,
+        f().object_sorts,
+        "the authored ψ ∘ ω = f"
+    );
     assert!(
         omega().validate_over(&p_agentic, &p_catalog).is_ok(),
         "and it commutes over the base"
@@ -207,13 +279,17 @@ fn an_omega_that_maps_the_reviewer_to_a_skill_fails_the_square() {
     // agrees with the catalog's own sorting of `reviewer` is broken too, but the
     // square is the first law it breaks.
     let mut broken = omega();
-    broken.object_sorts.insert("reviewer".to_owned(), "skill".to_owned());
+    broken
+        .object_sorts
+        .insert("reviewer".to_owned(), "skill".to_owned());
 
-    let composed = broken
-        .compose(&psi())
-        .expect("the square still composes");
+    let composed = broken.compose(&psi()).expect("the square still composes");
     let real = omega().compose(&psi()).expect("the real square composes");
-    assert_eq!(real.object_sorts, f().object_sorts, "the real omega commutes");
+    assert_eq!(
+        real.object_sorts,
+        f().object_sorts,
+        "the real omega commutes"
+    );
     assert_ne!(
         composed.object_sorts, broken.object_sorts,
         "one remapped sort breaks psi . omega = f"
@@ -224,7 +300,9 @@ fn an_omega_that_maps_the_reviewer_to_a_skill_fails_the_square() {
         "reviewer then psi lands on tail, f lands it on head"
     );
     assert!(
-        broken.validate(&topos("PANEL_KIT_TRIO_AGENTIC"), &catalog()).is_err(),
+        broken
+            .validate(&topos("PANEL_KIT_TRIO_AGENTIC"), &catalog())
+            .is_err(),
         "and the catalog's own sorting of reviewer no longer agrees with omega"
     );
     assert!(
@@ -241,12 +319,16 @@ fn a_broken_psi_fails_the_commutation_check() {
     // One object sort remapped: ψ still total into the membrane sorts, but no
     // longer f . chi on that sort nor p_membrane-commuting over the base.
     let mut broken = psi();
-    broken.object_sorts.insert("concept".to_owned(), "tail".to_owned());
+    broken
+        .object_sorts
+        .insert("concept".to_owned(), "tail".to_owned());
 
-    let composed = chi()
-        .compose(&f())
-        .expect("the triangle still composes");
-    assert_eq!(composed.object_sorts, psi().object_sorts, "the real psi commutes");
+    let composed = chi().compose(&f()).expect("the triangle still composes");
+    assert_eq!(
+        composed.object_sorts,
+        psi().object_sorts,
+        "the real psi commutes"
+    );
     assert_ne!(
         composed.object_sorts, broken.object_sorts,
         "one remapped sort breaks f . chi = psi"
@@ -256,7 +338,9 @@ fn a_broken_psi_fails_the_commutation_check() {
         "one remapped sort also breaks p_membrane . psi = p_catalog"
     );
     assert!(
-        broken.validate_over(&p_catalog, &morphism("PANEL_KIT_TRIO_AGENTIC_PHYSICS")).is_err(),
+        broken
+            .validate_over(&p_catalog, &morphism("PANEL_KIT_TRIO_AGENTIC_PHYSICS"))
+            .is_err(),
         "the broken psi is discriminated, not merely different"
     );
 }
@@ -287,7 +371,10 @@ fn the_three_regimes_declare_the_graph_component_and_external_panel() {
             .find(|panel| panel.content.binding_id() == Some(binding))
             .unwrap_or_else(|| panic!("{} mounts {binding}", topos.id));
         assert_eq!(panel.external_component(), Some("graph"));
-        assert_eq!(panel.window.tile_w, 4, "the graph spans the full shelf width");
+        assert_eq!(
+            panel.window.tile_w, 4,
+            "the graph spans the full shelf width"
+        );
     }
 }
 
@@ -300,7 +387,10 @@ fn every_regime_sorts_every_site_kind_of_the_merged_site() {
     let catalog = topos("PANEL_KIT_TRIO_OKF_CATALOG");
     assert_eq!(
         agentic.native_object_kinds(),
-        ["coder", "memory", "planner", "reviewer"].into_iter().map(String::from).collect()
+        ["coder", "memory", "planner", "reviewer"]
+            .into_iter()
+            .map(String::from)
+            .collect()
     );
     assert_eq!(
         catalog.native_object_kinds(),
@@ -321,7 +411,10 @@ fn every_regime_sorts_every_site_kind_of_the_merged_site() {
         .collect()
     );
     let membrane = topos("PANEL_KIT_TRIO_MEMBRANE");
-    assert!(membrane.native_object_kinds().is_empty(), "membrane sorts every kind by transport");
+    assert!(
+        membrane.native_object_kinds().is_empty(),
+        "membrane sorts every kind by transport"
+    );
 
     // ω is checked against the catalog's own sorting of the kinds the agentic
     // regime sorts natively: every other kind the catalog sorts itself.

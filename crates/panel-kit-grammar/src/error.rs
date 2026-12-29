@@ -443,10 +443,16 @@ impl fmt::Display for MorphismError {
                 "cannot compose: left codomain '{codomain}' != right domain '{domain}'"
             ),
             Self::ComposeUndefined { part, sort } => {
-                write!(f, "cannot compose: {part} sort '{sort}' has no second image")
+                write!(
+                    f,
+                    "cannot compose: {part} sort '{sort}' has no second image"
+                )
             }
             Self::UnknownBaseSort { part, sort } => {
-                write!(f, "{part} engine sort '{sort}' is absent from the base topos")
+                write!(
+                    f,
+                    "{part} engine sort '{sort}' is absent from the base topos"
+                )
             }
             Self::DomainMismatch { expected, found } => write!(
                 f,
@@ -488,8 +494,13 @@ pub enum SiteError {
 impl fmt::Display for SiteError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::GlueDisagrees { id } => write!(f, "glued object '{id}' differs between the two sites"),
-            Self::IdCollision { id } => write!(f, "object id '{id}' occurs in both sites outside the gluing kind"),
+            Self::GlueDisagrees { id } => {
+                write!(f, "glued object '{id}' differs between the two sites")
+            }
+            Self::IdCollision { id } => write!(
+                f,
+                "object id '{id}' occurs in both sites outside the gluing kind"
+            ),
             Self::DuplicateMorphism { domain, codomain } => {
                 write!(f, "both sites carry the morphism '{domain}' -> '{codomain}' between glued objects")
             }
@@ -552,16 +563,31 @@ impl fmt::Display for EditError {
             Self::UnknownEdit(edit) => write!(f, "no edit '{edit}'"),
             Self::UnknownObject(id) => write!(f, "no object '{id}'"),
             Self::NotApplicable { edit, object, sort } => {
-                write!(f, "edit '{edit}' does not apply to object '{object}' of sort '{sort}'")
+                write!(
+                    f,
+                    "edit '{edit}' does not apply to object '{object}' of sort '{sort}'"
+                )
             }
-            Self::UnknownField { edit, field } => write!(f, "edit '{edit}' declares no field '{field}'"),
+            Self::UnknownField { edit, field } => {
+                write!(f, "edit '{edit}' declares no field '{field}'")
+            }
             Self::InvalidValue { field, detail } => write!(f, "field '{field}': {detail}"),
             Self::EmptyEdit(edit) => write!(f, "edit '{edit}' was given no fields to set"),
-            Self::GrammarMismatch { edit, expected, actual } => {
-                write!(f, "edit '{edit}' is bound to grammar '{expected}', not '{actual}'")
+            Self::GrammarMismatch {
+                edit,
+                expected,
+                actual,
+            } => {
+                write!(
+                    f,
+                    "edit '{edit}' is bound to grammar '{expected}', not '{actual}'"
+                )
             }
             Self::Emit(error) => write!(f, "{error}"),
-            Self::NothingToWrite(edit) => write!(f, "edit '{edit}' changed nothing; there is nothing to write"),
+            Self::NothingToWrite(edit) => write!(
+                f,
+                "edit '{edit}' changed nothing; there is nothing to write"
+            ),
         }
     }
 }

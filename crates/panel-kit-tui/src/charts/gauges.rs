@@ -57,7 +57,10 @@ fn gauge_widget<'a>(item: &'a GaugeModel, t: &ResolvedTuiTheme) -> Gauge<'a> {
     let ratio = item.ratio.clamp(0.0, 1.0);
     Gauge::default()
         .ratio(ratio)
-        .label(Span::styled(item.text.as_str(), Style::default().fg(t.text)))
+        .label(Span::styled(
+            item.text.as_str(),
+            Style::default().fg(t.text),
+        ))
         // Unfilled track = panel background so an empty gauge reads empty;
         // only the filled fraction shows the fill color.
         .gauge_style(Style::default().fg(gauge_fill(ratio, t)).bg(t.background))

@@ -45,15 +45,17 @@ pub fn graph_svg(
     on_select: EventHandler<String>,
 ) -> Element {
     let placed = placed_nodes(view.nodes, positions);
-    let edges = plotted_edges(view.edges, &placed).into_iter().map(|(from, to)| {
-        rsx! {
-            line {
-                class: "pk-graph-edge",
-                x1: "{from[0]:.2}", y1: "{from[1]:.2}",
-                x2: "{to[0]:.2}", y2: "{to[1]:.2}"
+    let edges = plotted_edges(view.edges, &placed)
+        .into_iter()
+        .map(|(from, to)| {
+            rsx! {
+                line {
+                    class: "pk-graph-edge",
+                    x1: "{from[0]:.2}", y1: "{from[1]:.2}",
+                    x2: "{to[0]:.2}", y2: "{to[1]:.2}"
+                }
             }
-        }
-    });
+        });
 
     let nodes = placed.iter().map(|&(index, point)| {
         let node = &view.nodes[index];

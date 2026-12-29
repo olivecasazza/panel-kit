@@ -79,4 +79,3 @@ fn append_provider_field_diffs(
         ));
     }
 }
-

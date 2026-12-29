@@ -101,10 +101,9 @@ fn spawn_text(
 /// authored text uses the primary text colour.
 fn text_lines(source: &DataSource<TextModel>, theme: &BevyTheme) -> (Vec<String>, Color) {
     match source {
-        DataSource::Inline { value } => (
-            value.text.lines().map(str::to_string).collect(),
-            theme.text,
-        ),
+        DataSource::Inline { value } => {
+            (value.text.lines().map(str::to_string).collect(), theme.text)
+        }
         DataSource::Binding { id } => (vec![format!("text binding: {id}")], theme.text_muted),
     }
 }
@@ -178,12 +177,15 @@ fn spawn_editor_shell(
         placeholder: placeholder.to_string(),
     };
 
-    parent
-        .spawn((shell, column_node()))
-        .with_children(|shell| {
-            spawn_line(shell, &format!("editor binding: {binding}"), theme.text, true);
-            spawn_line(shell, placeholder, theme.text_muted, true);
-        });
+    parent.spawn((shell, column_node())).with_children(|shell| {
+        spawn_line(
+            shell,
+            &format!("editor binding: {binding}"),
+            theme.text,
+            true,
+        );
+        spawn_line(shell, placeholder, theme.text_muted, true);
+    });
 }
 
 /// Placeholder for application-native content addressed by a binding.
@@ -195,7 +197,12 @@ fn spawn_custom_placeholder(parent: &mut ChildSpawnerCommands, theme: &BevyTheme
     parent
         .spawn((placeholder, column_node()))
         .with_children(|shell| {
-            spawn_line(shell, &format!("native binding: {binding}"), theme.text_muted, true);
+            spawn_line(
+                shell,
+                &format!("native binding: {binding}"),
+                theme.text_muted,
+                true,
+            );
         });
 }
 
@@ -299,7 +306,10 @@ mod tests {
         let mut inline = paint(inline_text("hello", ScrollPolicy::Wrap));
         let inline_node = content_node(&mut inline);
         assert_eq!(child_texts(&inline, inline_node), ["hello"]);
-        assert_eq!(child_colours(&inline, inline_node), [BevyTheme::default().text]);
+        assert_eq!(
+            child_colours(&inline, inline_node),
+            [BevyTheme::default().text]
+        );
 
         let mut bound = paint(bound_text("notes.body", ScrollPolicy::Wrap));
         let bound_node = content_node(&mut bound);
@@ -307,7 +317,10 @@ mod tests {
             child_texts(&bound, bound_node),
             ["text binding: notes.body"]
         );
-        assert_eq!(child_colours(&bound, bound_node), [BevyTheme::default().text_muted]);
+        assert_eq!(
+            child_colours(&bound, bound_node),
+            [BevyTheme::default().text_muted]
+        );
     }
 
     // Ported from the TUI canary's `render_text`: authored text splits into
@@ -433,7 +446,10 @@ mod tests {
             child_texts(&app, node),
             ["editor binding: editor.body", "type here"]
         );
-        assert_eq!(child_colours(&app, node), [BevyTheme::default().text, BevyTheme::default().text_muted]);
+        assert_eq!(
+            child_colours(&app, node),
+            [BevyTheme::default().text, BevyTheme::default().text_muted]
+        );
 
         let shell = app
             .world()
@@ -477,10 +493,7 @@ mod tests {
         });
         let node = content_node(&mut app);
 
-        assert_eq!(
-            child_texts(&app, node),
-            ["native binding: procgen.forge"]
-        );
+        assert_eq!(child_texts(&app, node), ["native binding: procgen.forge"]);
         assert_eq!(child_colours(&app, node), [BevyTheme::default().text_muted]);
 
         let placeholder = app

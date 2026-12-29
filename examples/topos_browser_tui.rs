@@ -129,8 +129,7 @@ mod browser {
         let mut terminal = ratatui::Terminal::new(backend)?;
         let host = Rc::new(RefCell::new(BrowserHost::new()?));
 
-        install_wheel(host.clone())
-            .map_err(|error| std::io::Error::other(format!("{error:?}")))?;
+        install_wheel(host.clone()).map_err(|error| std::io::Error::other(format!("{error:?}")))?;
         terminal.on_key_event({
             let host = host.clone();
             move |key| {

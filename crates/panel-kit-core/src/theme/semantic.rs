@@ -46,7 +46,7 @@ pub enum ThemeColor {
 
 impl ThemeColor {
     /// Every colour slot, in declaration order.
-pub const ALL: &'static [ThemeColor] = &[
+    pub const ALL: &'static [ThemeColor] = &[
         ThemeColor::Background,
         ThemeColor::Surface,
         ThemeColor::Text,

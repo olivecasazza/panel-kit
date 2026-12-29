@@ -158,8 +158,10 @@ pub struct PanelProjectionInput<'a> {
     pub chrome: &'a ChromeProjectionInput,
     /// Tile grid values to use when tiling is effective.
     pub tile_grid: Option<&'a TileGridProjection>,
-    /// Tiled origin for independently projected panels; `None` means `(0, 0)`.
-    pub tiled_origin: Option<(u8, u16)>,
+    /// The packed tile placement for independently projected panels, as the
+    /// full projector produced it; `None` means the panel's authored spans at
+    /// `(0, 0)`.
+    pub tiled_placement: Option<super::Placement>,
 }
 
 /// Inputs required to project a borrowed frame.

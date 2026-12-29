@@ -10,10 +10,10 @@ use pest::iterators::Pair;
 use pest_meta::ast::RuleType;
 use pest_vm::Vm;
 
-use crate::error::GrammarError;
 use crate::emitter::CompiledTemplate;
-use crate::site::{Morphism, Site, Object};
+use crate::error::GrammarError;
 use crate::package::{CaptureRules, Limits, PestSpec};
+use crate::site::{Morphism, Object, Site};
 
 /// A pest grammar compiled into an executable VM plus its capture map.
 pub struct CompiledPest {
@@ -51,7 +51,10 @@ fn join_errors<E: std::fmt::Display>(errors: &[E]) -> String {
         .join("\n")
 }
 
-fn validate_bindings(spec: &PestSpec, optimized: &[pest_meta::optimizer::OptimizedRule]) -> Result<(), GrammarError> {
+fn validate_bindings(
+    spec: &PestSpec,
+    optimized: &[pest_meta::optimizer::OptimizedRule],
+) -> Result<(), GrammarError> {
     let mut rules: HashMap<&str, RuleType> = HashMap::new();
     for rule in optimized {
         rules.insert(rule.name.as_str(), rule.ty);
@@ -77,7 +80,11 @@ fn validate_bindings(spec: &PestSpec, optimized: &[pest_meta::optimizer::Optimiz
     Ok(())
 }
 
-fn bound_rule(role: &'static str, name: &str, rules: &HashMap<&str, RuleType>) -> Result<(), GrammarError> {
+fn bound_rule(
+    role: &'static str,
+    name: &str,
+    rules: &HashMap<&str, RuleType>,
+) -> Result<(), GrammarError> {
     let rule_type = rules.get(name).ok_or_else(|| GrammarError::MissingRule {
         role,
         rule: name.to_owned(),
@@ -133,52 +140,99 @@ impl CompiledPest {
         if !self.line_records {
             return None;
         }
-        let mapped = self.map(suffix, limits, (site.objects.len(), site.morphisms.len())).ok()?;
-        let held: HashSet<&str> = site.objects.iter().map(|object| object.id.as_str()).collect();
+        let mapped = self
+            .map(suffix, limits, (site.objects.len(), site.morphisms.len()))
+            .ok()?;
+        let held: HashSet<&str> = site
+            .objects
+            .iter()
+            .map(|object| object.id.as_str())
+            .collect();
         let known = |id: &String| held.contains(id.as_str()) || mapped.ids.contains(id);
-        let fresh = mapped.nodes.iter().all(|node| !held.contains(node.id.as_str()));
-        let resolved = mapped.edges.iter().all(|edge| known(&edge.domain) && known(&edge.codomain));
+        let fresh = mapped
+            .nodes
+            .iter()
+            .all(|node| !held.contains(node.id.as_str()));
+        let resolved = mapped
+            .edges
+            .iter()
+            .all(|edge| known(&edge.domain) && known(&edge.codomain));
         (fresh && resolved).then_some(mapped)
     }
 
     /// Reject a `line_records` declaration the grammar visibly contradicts. Empty input must be
     /// the empty site; when the package can emit, two emitted lines must parse to their two
     /// objects with or without the last newline, and the second must extend the first's site.
-    pub fn check_line_records(&self, template: Option<&CompiledTemplate>, limits: &Limits) -> Result<(), GrammarError> {
+    pub fn check_line_records(
+        &self,
+        template: Option<&CompiledTemplate>,
+        limits: &Limits,
+    ) -> Result<(), GrammarError> {
         let refuse = |detail: String| GrammarError::NotLineRecords(detail);
         match self.parse("", limits) {
             Ok(site) if site.objects.is_empty() && site.morphisms.is_empty() => {}
-            Ok(_) => return Err(refuse("empty input does not parse to the empty site".to_owned())),
+            Ok(_) => {
+                return Err(refuse(
+                    "empty input does not parse to the empty site".to_owned(),
+                ))
+            }
             Err(error) => return Err(refuse(format!("empty input does not parse: {error}"))),
         }
         let Some(template) = template else {
             return Ok(());
         };
         let (first, second) = (probe_object(1), probe_object(2));
-        let line = |objects: &[&Object]| String::from_utf8(template.emit(objects)).expect("a template renders UTF-8");
+        let line = |objects: &[&Object]| {
+            String::from_utf8(template.emit(objects)).expect("a template renders UTF-8")
+        };
         let both = line(&[&first, &second]);
         for text in [both.as_str(), both.trim_end()] {
             match self.parse(text, limits) {
-                Ok(site) if site.objects == [first.clone(), second.clone()] && site.morphisms.is_empty() => {}
-                Ok(_) => return Err(refuse(format!("emitted lines '{}' do not parse to their two objects", text.trim_end()))),
-                Err(error) => return Err(refuse(format!("emitted lines '{}' do not parse: {error}", text.trim_end()))),
+                Ok(site)
+                    if site.objects == [first.clone(), second.clone()]
+                        && site.morphisms.is_empty() => {}
+                Ok(_) => {
+                    return Err(refuse(format!(
+                        "emitted lines '{}' do not parse to their two objects",
+                        text.trim_end()
+                    )))
+                }
+                Err(error) => {
+                    return Err(refuse(format!(
+                        "emitted lines '{}' do not parse: {error}",
+                        text.trim_end()
+                    )))
+                }
             }
         }
-        let site = Site { objects: vec![first], morphisms: Vec::new() };
+        let site = Site {
+            objects: vec![first],
+            morphisms: Vec::new(),
+        };
         match self.extension(&site, &line(&[&second]), limits) {
             Some(added) if added.nodes == [second] && added.edges.is_empty() => Ok(()),
-            _ => Err(refuse("a second emitted line does not extend the site of the first".to_owned())),
+            _ => Err(refuse(
+                "a second emitted line does not extend the site of the first".to_owned(),
+            )),
         }
     }
 
     /// Parse input under the root rule into records, without resolving edge endpoints. `held` is
     /// the node and edge count of the site this input continues; it counts toward the limits.
-    fn map(&self, input: &str, limits: &Limits, held: (usize, usize)) -> Result<Mapped, GrammarError> {
+    fn map(
+        &self,
+        input: &str,
+        limits: &Limits,
+        held: (usize, usize),
+    ) -> Result<Mapped, GrammarError> {
         let root_rule = self.root_rule.as_str();
-        let mut pairs = self.vm.parse(root_rule, input).map_err(|error| GrammarError::Parse {
-            rule: root_rule.to_owned(),
-            message: error.to_string(),
-        })?;
+        let mut pairs = self
+            .vm
+            .parse(root_rule, input)
+            .map_err(|error| GrammarError::Parse {
+                rule: root_rule.to_owned(),
+                message: error.to_string(),
+            })?;
         let root = pairs.next().ok_or_else(|| GrammarError::Parse {
             rule: root_rule.to_owned(),
             message: "parser returned no root capture".to_owned(),
@@ -186,7 +240,10 @@ impl CompiledPest {
         if root.as_rule() != root_rule {
             return Err(GrammarError::Parse {
                 rule: root_rule.to_owned(),
-                message: format!("parser returned unexpected top-level rule '{}'", root.as_rule()),
+                message: format!(
+                    "parser returned unexpected top-level rule '{}'",
+                    root.as_rule()
+                ),
             });
         }
         let span = root.as_span();
@@ -198,12 +255,20 @@ impl CompiledPest {
             });
         }
 
-        let mut mapped = Mapped { held, ..Mapped::default() };
+        let mut mapped = Mapped {
+            held,
+            ..Mapped::default()
+        };
         self.collect(root, &mut mapped, limits)?;
         Ok(mapped)
     }
 
-    fn collect<'a>(&self, pair: Pair<'a, &'a str>, mapped: &mut Mapped, limits: &Limits) -> Result<(), GrammarError> {
+    fn collect<'a>(
+        &self,
+        pair: Pair<'a, &'a str>,
+        mapped: &mut Mapped,
+        limits: &Limits,
+    ) -> Result<(), GrammarError> {
         let rule = pair.as_rule();
         let captures = &self.captures;
 
@@ -261,7 +326,10 @@ fn probe_object(n: u8) -> Object {
         title: format!("t{n}"),
         kind: format!("k{n}"),
         tags: vec![format!("a{n}"), format!("b{n}")],
-        fields: std::collections::BTreeMap::from([("f1".to_owned(), format!("v{n}")), ("f2".to_owned(), format!("w{n}"))]),
+        fields: std::collections::BTreeMap::from([
+            ("f1".to_owned(), format!("v{n}")),
+            ("f2".to_owned(), format!("w{n}")),
+        ]),
     }
 }
 
@@ -272,7 +340,15 @@ fn map_node<'a>(pair: Pair<'a, &'a str>, captures: &CaptureRules) -> Result<Obje
     let mut tags = Vec::new();
     let mut fields = std::collections::BTreeMap::new();
     for child in pair.into_inner() {
-        collect_node_fields(child, captures, &mut id, &mut title, &mut kind, &mut tags, &mut fields)?;
+        collect_node_fields(
+            child,
+            captures,
+            &mut id,
+            &mut title,
+            &mut kind,
+            &mut tags,
+            &mut fields,
+        )?;
     }
     let id = id.ok_or_else(|| invalid("node", "missing id capture"))?;
     if id.is_empty() {
@@ -323,7 +399,10 @@ fn collect_node_fields<'a>(
         return Ok(());
     }
     if rule == captures.node || rule == captures.edge {
-        return Err(invalid("node", format!("nested site record '{rule}' is not allowed")));
+        return Err(invalid(
+            "node",
+            format!("nested site record '{rule}' is not allowed"),
+        ));
     }
     for child in pair.into_inner() {
         collect_node_fields(child, captures, id, title, kind, tags, fields)?;
@@ -331,7 +410,10 @@ fn collect_node_fields<'a>(
     Ok(())
 }
 
-fn map_property<'a>(pair: Pair<'a, &'a str>, captures: &CaptureRules) -> Result<(String, String), GrammarError> {
+fn map_property<'a>(
+    pair: Pair<'a, &'a str>,
+    captures: &CaptureRules,
+) -> Result<(String, String), GrammarError> {
     let mut key = None;
     let mut value = None;
     collect_property_fields(pair, captures, &mut key, &mut value)?;
@@ -362,7 +444,10 @@ fn collect_property_fields<'a>(
     Ok(())
 }
 
-fn map_edge<'a>(pair: Pair<'a, &'a str>, captures: &CaptureRules) -> Result<Morphism, GrammarError> {
+fn map_edge<'a>(
+    pair: Pair<'a, &'a str>,
+    captures: &CaptureRules,
+) -> Result<Morphism, GrammarError> {
     let mut source = None;
     let mut target = None;
     let mut kind = None;
@@ -372,14 +457,21 @@ fn map_edge<'a>(pair: Pair<'a, &'a str>, captures: &CaptureRules) -> Result<Morp
     let source = source.ok_or_else(|| invalid("edge", "missing source capture"))?;
     let target = target.ok_or_else(|| invalid("edge", "missing target capture"))?;
     if source.is_empty() || target.is_empty() {
-        return Err(invalid("edge", "source and target captures must be non-empty"));
+        return Err(invalid(
+            "edge",
+            "source and target captures must be non-empty",
+        ));
     }
     if let Some(edge_kind) = &kind {
         if edge_kind.is_empty() {
             return Err(invalid("edge", "edge_kind capture is empty"));
         }
     }
-    Ok(Morphism { domain: source, codomain: target, kind })
+    Ok(Morphism {
+        domain: source,
+        codomain: target,
+        kind,
+    })
 }
 
 fn collect_edge_fields<'a>(
@@ -402,7 +494,10 @@ fn collect_edge_fields<'a>(
         }
     }
     if rule == captures.node || rule == captures.edge {
-        return Err(invalid("edge", format!("nested site record '{rule}' is not allowed")));
+        return Err(invalid(
+            "edge",
+            format!("nested site record '{rule}' is not allowed"),
+        ));
     }
     for child in pair.into_inner() {
         collect_edge_fields(child, captures, source, target, kind)?;
@@ -410,7 +505,12 @@ fn collect_edge_fields<'a>(
     Ok(())
 }
 
-fn set_scalar(slot: &mut Option<String>, value: &str, record: &'static str, role: &'static str) -> Result<(), GrammarError> {
+fn set_scalar(
+    slot: &mut Option<String>,
+    value: &str,
+    record: &'static str,
+    role: &'static str,
+) -> Result<(), GrammarError> {
     if slot.replace(value.to_owned()).is_some() {
         return Err(invalid(record, format!("multiple {role} captures")));
     }

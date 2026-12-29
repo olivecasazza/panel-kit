@@ -210,7 +210,10 @@ mod tests {
     /// The default theme is the dark seed, matching the web and TUI defaults.
     #[test]
     fn default_is_the_dark_seed() {
-        assert_eq!(BevyTheme::default(), BevyTheme::from_tokens(&ThemeTokens::dark()));
+        assert_eq!(
+            BevyTheme::default(),
+            BevyTheme::from_tokens(&ThemeTokens::dark())
+        );
     }
 
     /// Every metric follows its typography or density token, and labels
@@ -240,6 +243,9 @@ mod tests {
             (3.0, 7.0, 11.0)
         );
         assert_eq!((metrics.panel_radius, metrics.badge_radius), (2.0, 9.0));
-        assert_eq!(BevyTheme::from_tokens(&tokens).panel, PanelPaint::css_px(&tokens));
+        assert_eq!(
+            BevyTheme::from_tokens(&tokens).panel,
+            PanelPaint::css_px(&tokens)
+        );
     }
 }
